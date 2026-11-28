@@ -25,6 +25,7 @@ Physical correctness and honest labelling of limitations matter more than featur
 | `tests/bwr*.test.mjs` | BWR regression tests, one file per system (`bwr-helpers.mjs` holds the shared runners and rated state). `npm test` runs every `tests/*.test.mjs`. |
 | `docs/bwr.md` | BWR model equations, constants, controllers, validation numbers, what is not modelled. |
 | `tools/screenshot.mjs` | Playwright (Node): renders both pages at 3 widths × light/dark (`--page` for one), fails on JS errors or horizontal overflow. Serves the repo itself over http. |
+| `.github/workflows/test.yml` | GitHub Actions: runs `npm test` (Node 22) on every pull request and on pushes to `main`; shows as the "Tests" check on PRs. |
 | `version.js` | `VERSION` ('0.1.x'), shown in the footer of both pages so the owner can tell whether the browser has the latest. ES module, no imports. |
 | `tools/vapour-table.mjs` | Regenerates the superheated-steam table `VT` in sim.js from IAPWS-IF97 region 2. |
 | `tools/serve.mjs` | Dependency-free static server for `npm run serve` (port 8000, or `node tools/serve.mjs <port>`); also exports `serve(port)`. |
