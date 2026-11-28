@@ -1,4 +1,4 @@
-// BWR core tests: point kinetics, feedback, fuel, decay heat, control rod groups. Run: node --test tests/
+// BWR core tests: 1-D kinetics, feedback, fuel, decay heat, control rod groups. Run: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { B, K, near, runPlant, run, rated, RATED_U, RATED_C, Q0, P0, QL0, ISO, rodsC, ALLIN } from './bwr-helpers.mjs';

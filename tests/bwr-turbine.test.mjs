@@ -55,8 +55,8 @@ test('load rejection at rated: fast closure and scram, speed peaks about 105 %, 
     assert.ok(s.scram, 'scrammed');
     assert.ok(!s.rps.lat.ovsp, `no overspeed trip: peak ${pk} dt=${dt}`);
     assert.ok(pk > 1.02 && pk < 1.08, `speed peak ${pk} dt=${dt}`);
-    // the bottom-entry rods' scram worth builds up more slowly at first than the old uniform lever's (about
-    // −0.8 $ at 1 s), so the peak is higher than before (7.39/7.48 MPa): 7.54 MPa, and at dt 2 7.62 with a few SRVs lifting
+    // the peak (about 6 s) comes from the fuel's stored heat against 25 % bypass, not the scram speed: 7.52 MPa,
+    // 7.60 at dt 2 (the lowest SRVs set at 7.62); point kinetics on the eigenvalue shape gave 7.54 / 7.62
     assert.ok(pm < 7.7e6, `pressure peak ${pm} dt=${dt}`);
     run(s, k, c, 600, dt);
     near(s.tg.w, 1, 0.006, `back near 1800 rpm dt=${dt}`);
