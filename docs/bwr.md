@@ -161,11 +161,25 @@ restored few voids: 54 K colder feed gave +33 % (a real BWR/4: some 15–20 %, n
 bottom-peaked fixed shape (+25 to +38 %) or subcooled boiling (+29 to +32 %) did not change that; letting the
 shape move down to where the voids were lost does (+17 %).
 
-Core voids (`voids(Q, W, Δh_in, P, s)`): the heat goes in along the shape s; equilibrium quality from the
-heat so far, x = (Q·∫s − W·Δh_in)/(W·h_fg) (W at least 100 kg/s); boiling boundary zb where it reaches 0;
-α(x) = x/(C0(x + (1 − x)ρ″/ρ′) + ρ″·Vgj/G), G = W/AF; each node's void the mean over four points in it,
-the core average the mean of the nodes (each relaxes with TAUV). Without s, the steady shape (`steady`).
-Rated: zb 0.239, x_e 0.138, average 39.5 %, exit 67.7 %.
+Core voids (`voids(Q, W, Δh_in, P, s, L)`): the core sits under the water and the chimney, so it boils at the core
+exit pressure P_c = P + g·ρ_m·(L − TAF), ρ_m = (1 − α_e)ρ′ + α_e·ρ″ the chimney mixture, L the level (default the
+normal water level). Its water needs the extra enthalpy Δh_hd = h′(P_c) − h′(P) on top of the inlet subcooling to
+boil. The heat goes in along the shape s; equilibrium quality from the heat so far,
+x = (Q·∫s − W·(Δh_in + Δh_hd))/(W·h_fg) (properties at P_c, W at least 100 kg/s); boiling boundary zb where it
+reaches 0; α(x) = x/(C0(x + (1 − x)ρ″/ρ′) + ρ″·Vgj/G), G = W/AF; each node's void the mean over four points in
+it, the core average the mean of the nodes (each relaxes with TAUV). The node subcooling for the moderator
+feedback is counted below saturation at the dome pressure. The chimney is at the dome pressure (its own head left
+out): the core water flashes there, so its void α_e is that of x_d = (Q − W·Δh_in)/(W·h_fg(P)); the vessel's
+flashing term counts W·x_d as the core's steaming. Without s, the steady shape (`steady`).
+Rated: zb 0.242, x_e 0.138, average 39.3 %, exit 67.7 %, P_c − P 13 kPa.
+
+Why the head: without it the core boiled at the dome pressure, and at 0.1 MPa (ρ′/ρ″ ≈ 1600) heat-up power of
+10–30 MW made 30–50 % voids (−7 to −11 $), which collapsed as the pressure rose and outweighed Doppler and
+moderator (about −1.3 $ from 100 to 286 °C): with the rods held the power rose during heat-up. A real core
+heats its water only a few kelvin at heat-up power and boils up to about 10 K above the dome's saturation temperature
+at 0.1 MPa (less once the chimney flashes) (1.2 K at 1.5 MPa, 0.3 K at 7 MPa), so it stays subcooled and the reactivity falls as it heats; the
+rods come out during heat-up. With the head, groups 1–2 out and group 3 at 40 %, 10 MW and 20 % core flow:
++1.3 $ at 100 °C, +0.6 $ at 200 °C, −0.1 $ hot, no voids until about 250 °C.
 
 `coreStep(k, inp, dt, flow)` runs ceil(dt/0.05) substeps with P, T_sat, Δh_in and T_in held: rods (to
 `inp.rods` at the drive speed while `inp.crd`, or the scram),
