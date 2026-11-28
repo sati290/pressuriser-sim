@@ -5,6 +5,9 @@
 // regions: the downcomer, which carries the feedwater's subcooling, and the core region, which may be
 // subcooled (after cooling or a pressure rise) but never stays above saturation: water above saturation
 // flashes at once. Subcooled core-region water condenses steam at a finite rate.
+// The dome may also hold air (s.Ma kg; none at power): after a cold shutdown with the head vent open the
+// space above the water is air at atmospheric pressure. The air shares the steam's volume at the steam
+// temperature (Dalton), so the solve is the same and only the pressure changes: P = p_sat(T) + Ma·R·T/V_steam.
 // Part of the steam is in transit as bubbles in the core and chimney (the voids): they occupy volume
 // inside the two-phase mixture and so raise the level (swell) without changing the pressure.
 import {sat,Tsat,liqRho,Tuf,T0,THI} from './common.js';
@@ -50,12 +53,14 @@ const solve=o=>{
 };
 // derived quantities the page and the controller read: Tl the core-region water (saturated while it
 // boils), sub its subcooling; Tdc the downcomer water, subdc its subcooling; Tm the mean water
-// temperature; E the downcomer's energy deficit below saturation (J), Mdc its mass. The level is the
+// temperature; P the dome pressure, ps the steam's partial pressure and pa the air's (Ma kg); E the downcomer's energy deficit below saturation (J), Mdc its mass. The level is the
 // downcomer water surface, where the instrument taps are: water plus the voids inside the shroud,
 // which push their volume of water out into the downcomer, over the uniform cross-section.
+const RAIR=287;
 const derive=(s,e)=>{
+  const pa=s.Ma>0?s.Ma*RAIR*e.T/Math.max(1e-6,V-e.Vl):0;
   const Vb=(s.Mb+(s.Mbf||0))/e.rg,level=Math.min(H,(e.Vl+Vb)/A),Mc=e.Ml-e.Md,Tl=Math.min(Tuf((e.Ul-e.Md*e.ue)/Mc),e.T),Tdc=e.Md?Math.min(Tuf(e.ue),e.T):Tl,q=sat(Tl);
-  return {P:e.P,T:e.T,Tl,sub:e.T-Tl,Tdc,subdc:e.T-Tdc,Tm:e.Tm,E:e.Md*(e.uf-e.ue),Mdc:e.Md,udc:e.ue,level,collapsed:e.Vl/A,Vb,Vl:e.Vl,Vv:V-e.Vl,Ml:e.Ml,Mv:s.Mv,Mb:s.Mb,rg:e.rg,rl:e.Ml/e.Vl,hf:q.hf};
+  return {P:e.P+pa,ps:e.P,pa,Ma:s.Ma||0,T:e.T,Tl,sub:e.T-Tl,Tdc,subdc:e.T-Tdc,Tm:e.Tm,E:e.Md*(e.uf-e.ue),Mdc:e.Md,udc:e.ue,level,collapsed:e.Vl/A,Vb,Vl:e.Vl,Vv:V-e.Vl,Ml:e.Ml,Mv:s.Mv,Mb:s.Mb,rg:e.rg,rl:e.Ml/e.Vl,hf:q.hf};
 };
 // downcomer mass at temperature T, pressure P, for liquid mass Ml in the vessel (at most 60 % of it)
 const dcMass=(T,P,Ml)=>Math.min(VDC*liqRho(T,P),0.6*Ml);
@@ -76,7 +81,21 @@ const vesselInit=(s,o)=>{
     Ml*=1+(o.L-s.d.level)*A/Vl;
   }
 };
-export {V,H,A,Z,TAU,VDC,at,solve,derive,dcMass,vesselInit};
+// Reactor head vent: a line from the top of the vessel head to the drywell (generic BWR/4: in plants it goes
+// to the drywell equipment drain sump or a main steam line), open in cold shutdown so the dome stays at
+// atmospheric pressure, shut during the heat-up once the steam has pushed the air out. Effective flow area
+// KHV (Cd·A) 1.2e-3 m², about a 2-in line; illustrative. Flow √(2ρ|P − PATM|)·KHV: the dome gas out (air and
+// steam in their proportion), or drywell air at TDW in while the dome is below atmospheric. Each step's
+// flow is capped at what brings the dome to atmospheric pressure (the flow is steep near zero
+// difference). Returns {wa air out (negative: in), ws steam out} (kg/s).
+const KHV=1.2e-3,PATMV=0.101325e6;
+const vent=(s,x,dt)=>{
+  const d=s.d,Vv=Math.max(1e-6,V-d.Vl),Ma=s.Ma||0;if(!(x>0))return {wa:0,ws:0};
+  const ra=Ma/Vv,rs=sat(d.T).rg,dP=d.P-PATMV;
+  if(dP>=0){const r=ra+rs,w=Math.min(x*KHV*Math.sqrt(2*r*dP),dP*Vv*r/(d.P*dt));return {wa:w*ra/r,ws:w*rs/r}}
+  const Ti=TDW,w=Math.min(x*KHV*Math.sqrt(2*PATMV/(RAIR*Ti)*-dP),-dP*Vv/(RAIR*d.T*dt));return {wa:-w,ws:0};
+};
+export {V,H,A,Z,TAU,VDC,at,solve,derive,dcMass,vesselInit,RAIR,KHV,vent};
 // ---- vessel steel and level instruments (roadmap step 12) ----
 // Vessel and internals steel as one node: heat capacity CST (about 1200 t of steel at 500 J/kg/K:
 // vessel ~800 t plus internals; illustrative), exchanging UAS with the water (time constant CST/UAS =

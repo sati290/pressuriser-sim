@@ -13,7 +13,7 @@
 //   bwr-recirc.js    recirculation pump on its MG set, jet pump, core flow, natural circulation
 // Equations and constants are described in docs/bwr.md.
 import {sat,Tsat,clamp,hLiq,cpL,liqRho} from './common.js';
-import {V,H,A,Z,TAU,VDC,solve,derive,dcMass,vesselInit} from './bwr-vessel.js';
+import {V,H,A,Z,TAU,VDC,solve,derive,dcMass,vesselInit,RAIR,KHV,vent} from './bwr-vessel.js';
 import {CST,UAS,UAL,TDW,steelStep,INCH,IZ,LV,toIn,fromIn,TAUF,RWMAX} from './bwr-vessel.js';
 import {SP,MODES,TRIPS,GROUP,inHgVac,rpsInit,rpsCheck,rpsReset,rpsMode,bpBlock,rpsActive,groups} from './bwr-rps.js';
 import {MPOOL,APOOL,TP0,UAP,TSW,TPMAX,PLIM,poolStep,poolLevel} from './bwr-containment.js';
@@ -50,8 +50,11 @@ const motiveP=s=>s.Pl??s.d.P;
 // reject valves, vac false for a condenser open to atmosphere (full of air at 0.1 MPa; default: under vacuum,
 // air at its steady value with the SJAE in service), ts °C vessel steel (default steady between water and
 // drywell), tpool °C suppression pool (default 32), mode switch 'shutdown' | 'startup' | 'run' (default run at
-// 6 MPa and above, else startup), rps false to run without protection (tests of the bare physics), tau overrides}
+// 6 MPa and above, else startup), rps false to run without protection (tests of the bare physics), tau overrides,
+// air true for a vessel vented to atmosphere (cold shutdown): the water at Tl, saturated steam at Tl and air
+// filling the dome to atmospheric pressure (P is then ignored)}
 const init=o=>{
+  if(o.air)o={...o,P:sat((o.Tl??20)+273.15).p};
   const s={t:0,wcw:WCW,vb:0,ms:[o.ms??1,o.ms??1],sv:o.sv??1,cv:o.cv||0,bp:o.bp||0,fv:o.fv||0,sfv:o.sfv||0,n:o.n||0,
     xr:o.xr||0,fpt:false,tlo:0,xdh:o.xdh??XD0,xdl:o.xdl??XD0,Mhs:(o.hs??0.5)*MHS,Mls:(o.ls??0.5)*MLS,fail:{},
     Mcst:(o.cst??0.7)*CSTM,Tcst:TMK,xmu:o.xmu||0,xrj:o.xrj||0,
@@ -65,30 +68,32 @@ const init=o=>{
   let dh0;
   {const P=o.P,T=Tsat(P),q=sat(T),uf=q.uf,hg=q.hg,rf=q.rf,rg=q.rg,Tfw=o.tfw!=null?o.tfw+273.15:T,hfw=hLiq(Tfw,P),ufw=hfw-P/liqRho(Tfw,P),fw=o.gen||0,Q=o.q??(fw>0?fw*(hg-hfw)+UAL*UAS/(UAS+UAL)*(T-TDW):0),cp=cpL(T);
    let W=WCR,v,dh,rc;const rp=o.rp??true,mg=o.mg??1;
-   for(let i=0;i<8;i++){dh=Math.max(0,fw*(uf-ufw))/Math.max(W,WMIN,fw);v=voids(Q,W,dh,P);
+   // vented (air in the dome): the core water boils at the saturation temperature of atmospheric pressure
+   const Pv=o.air?PATM:P,dha=o.air?sat(Tsat(PATM)).uf-uf:0;
+   for(let i=0;i<8;i++){dh=Math.max(0,fw*(uf-ufw))/Math.max(W,WMIN,fw);v=voids(Q,W,dh+dha,Pv);
      rc=recircInit(rp,mg,{rd:liqRho(T-dh/cp,P),rc:rf,rg,ac:v.ac,ae:v.ae,xe:v.xe});W=rc.Wc}
-   s.rc=rc;s.core=coreInit(Q,T,T-dh/cp,v,o.rods);s.core.W=W;s.core.dh=dh;s.Mb=rg*voidVol(s.core);s.Mfl=0;dh0=dh}
+   s.rc=rc;s.core=coreInit(Q,T,T-dh/cp,v,o.rods);s.core.W=W;s.core.dh=dh+dha;s.Mb=rg*voidVol(s.core);s.Mfl=0;dh0=dh}
   vesselInit(s,{...o,dh:dh0});
+  if(o.air){const e=solve({M:s.M,U:s.U,Mv:s.Mv,T0:s.d.T,Mdc:s.d.Mdc,udc:s.udc});s.Ma=Math.max(0,PATM-e.P)*(V-e.Vl)/(RAIR*e.T);s.d=derive(s,e)}
   s.rps=rpsInit(o.mode??(o.P>=6e6?'run':'startup'),o.rps===false);
   s.Ts=o.ts!=null?o.ts+273.15:(UAS*s.d.Tl+UAL*TDW)/(UAS+UAL);s.pool={M:MPOOL,T:o.tpool!=null?o.tpool+273.15:TP0};
   // condenser and hotwell start steady for the initial steam flow (turbine exhaust; the heater drains are
   // pumped forward)
-  const P=s.d.P,hg=sat(s.d.T).hg;let Tc=TCW+0.1,ht=null,sl=steamLine(P,PCD,s);
+  const P=s.d.P,hg=sat(s.d.T).hg,vac=o.vac!==false,sjf=pc=>vac?Pl=>sjSteam(Pl,pc):null;let Tc=TCW+0.1,ht=null,sl=steamLine(P,PCD,s,P,sjf(PCD));
   // air: steady against the SJAE in service (in-leakage plus radiolytic gas, taken ∝ the initial steam
   // flow), or (vac false) a shell open to atmosphere, full of air at the circulating water temperature
-  const vac=o.vac!==false,wsj0=vac?Math.min(sjSteam(P,0),sl.w):0;
   const MaV=T=>{const c=sjCap(P,sat(T).p+PA0);return c>0?(WLK+WRAD*Math.min(1,sl.w/WR))*VC/(VSJ*c):0};
   // the turbine's stage pressures depend on the extraction flows and these on the stage pressures: iterate,
   // starting from the extractions in their rated proportion; the windage heat goes to the exhaust steam
   // (breaker closed, at grid speed, when steam passes the turbine)
-  const brk=o.brk??Math.max(0,sl.wt-wsj0)>0.02*WR;
+  const brk=o.brk??sl.wt>0.02*WR;
   let wsH=0,wsL=0,w0=0,line=null,pc=PCD,wk={hp:0,lp:0};
-  for(let i=0;i<10;i++){const pa=pAir(MaV(Tc),Tc);pc=sat(Tc).p+pa;sl=steamLine(P,pc,s);w0=Math.max(0,sl.wt-wsj0);
+  for(let i=0;i<10;i++){const pa=pAir(MaV(Tc),Tc);pc=sat(Tc).p+pa;sl=steamLine(P,pc,s,P,sjf(pc));w0=sl.wt;
     if(!i){wsH=w0/WTR*WSD;wsL=w0/WTR*WSLD}
     line=turbineLine(stagePs(TK,w0,wsH,wsL,pc,sl.Pl),hg);
     ht=train(w0,o.exl??o.ext??1,o.ext??1,sl.w,Tc,line);wsH=Math.min(ht.hp.ws,w0);wsL=Math.min(ht.lp.ws,w0-wsH);
     const wx=w0-wsH-wsL,hx=line(pc)+(brk&&wx>10?PW0F*PGR/wx:0);wk=w0>0?work(w0,hg,line,wsH,wsL,line(pc)):{hp:0,lp:0};
-    Tc=sl.w>0?condSteady([[wx,hx],[sl.wb,hg],[wsj0,hg]],undefined,pa):TCW+0.1}
+    Tc=sl.w>0?condSteady([[wx,hx],[sl.wb,hg],[sl.wsj,hg]],undefined,pa):TCW+0.1}
   // shaft and generator: on the grid at rated speed, the LP power steady
   s.tg=tgInit({brk,w:o.spd??(brk?1:0),PL:wk.lp});
   if(!vac)Tc=TCW;
@@ -108,7 +113,7 @@ const init=o=>{
     Ts:s.Ts,Qs:0,Ql:0,Tp:s.pool.T,Mp:s.pool.M,Lp:0,Qpc:0,pc:false,lin:toIn(s.d.level),wrw:0,trip:groups(s.rps),
     exl:0,pel:0,psl:0,Tlp:Tc,Ps:Pc,Pcd:Pc,wp:0,wr:0,wcp:0,xr:s.xr,cp:false,fp:false,fpt:false,npsh:0,phi:1,cav:false,
     Tm:s.Tsu,wdh:0,wd:0,wduh:0,wdul:0,LH:s.Mhs/MHS,LL:s.Mls/MLS,aH:1,aL:1,xdh:s.xdh,xdl:s.xdl,hdp:false,hdvf:false,
-    wmu:0,wrj:0,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd:false,wcd:0};
+    wmu:0,wrj:0,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd:false,wcd:0,hv:!!o.air,whva:0,whvs:0,wam:0};
   coreF(s.f,s.core,s.rc);
   return s;
 };
@@ -171,7 +176,13 @@ const step=(s,u,dt)=>{
   // SRVs: spring on pressure (with blowdown), or opened by hand
   const {open,wsrv,nsrv}=srvStep(s.spr,u.srv||[],P);
   // main steam line: header pressure and the turbine and bypass flows at the start-of-step pressures
-  const sl=steamLine(P,pc0,s,s.Pl),wst=sl.w;s.Pl=sl.Pl;
+  // the SJAE's motive steam is tapped off the header (downstream of the MSIVs, upstream of the stop and
+  // bypass valves): a third outlet of the header, so it has steam whenever the MSIVs are open
+  const sj=u.sj??true,sl=steamLine(P,pc0,s,s.Pl,sj?Pl=>sjSteam(Pl,pc0):null),wst=sl.w;s.Pl=sl.Pl;
+  // reactor head vent (u.hv open), and the dome air (if any) that the steam line and the SRVs carry off
+  // with their steam, in the dome's proportion (the steam flows are solved as steam: rough with much air)
+  const hv=u.hv?1:0,vn=vent(s,hv,dt),Ma0=s.Ma||0;
+  let wam=0;if(Ma0>0&&wst+wsrv>0)wam=Math.min((wst+wsrv)*Ma0/Math.max(1e-6,V-d.Vl)/rg,Math.max(0,Ma0/dt-vn.wa));
   // feedwater train: valve travel, pump and valve flow against the vessel pressure, hotwell, heater
   const ext=clamp(u.ext||0,0,1),exl=clamp(u.exl??u.ext??0,0,1);
   // condensate storage tank: makeup by the tank's head and the condenser vacuum; the reject valve
@@ -207,7 +218,8 @@ const step=(s,u,dt)=>{
   // (undefined keeps it).
   const k=s.core,rc=s.rc,fix=Number.isFinite(u.heat),W0=k.W,gc0=k.W*k.xe;
   if(u.rp!=null)rc.on=!!u.rp;if(u.mg!=null)rc.dm=clamp(u.mg,0,1);
-  k.dh=Math.max(0,uf-Math.min(s.udc,uf));
+  // (with air in the dome the core water boils at the saturation temperature of the whole pressure)
+  k.dh=Math.max(0,(Ma0>0?sat(Tsat(P)).uf:uf)-Math.min(s.udc,uf));
   const Tin=d.Tdc,lpc={rd:liqRho(Tin,P),rc:rf,rg,ac:0,ae:0,xe:0};
   const hq=coreStep(k,{P,Tc:d.T,dh:k.dh,Tin,rods:u.rods,crd:u.crd===true,scram:!!s.scram,heat:fix?(s.scram?s.scram.P0*decayFrac(s.t-s.scram.t):u.heat):undefined},dt,
     (h,c)=>{mgStep(rc,h);lpc.ac=c.ac;lpc.ae=c.ae;lpc.xe=c.xe;loopStep(rc,lpc,h);return rc.Wc});
@@ -222,12 +234,11 @@ const step=(s,u,dt)=>{
    if(Wi>0){const ut=(fw*ufw+wcd*ucd+Math.max(0,W-fi)*ur)/Wi;s.udc=ut+(s.udc-ut)*Math.exp(-Wi*dt/Md)}}
   // circulating water (flow lags the pump and valve) and condenser air: in-leakage, radiolytic gas with the
   // main steam, vacuum breaker; removal by the SJAE and the mechanical vacuum pump. The SJAE motive steam is
-  // tapped off the steam header (downstream of the MSIVs, so isolated with them): it is taken out of the
-  // line flow ahead of the turbine (then the bypass) and reaches the condenser at its supply enthalpy.
+  // tapped off the steam header (downstream of the MSIVs, so isolated with them, upstream of the stop and
+  // bypass valves; solved with the steam line above) and reaches the condenser at its supply enthalpy.
   const cwp=u.cwp??true,cwv=clamp(u.cwv??1,0,1),Tcwi=u.tcw??TCW;s.wcw=cwStep(s.wcw,cwp,cwv,dt);
   s.vb+=clamp((u.vb?1:0)-s.vb,-VBRATE*dt,VBRATE*dt);
-  const Pm=motiveP(s),sj=u.sj??true,vp=!!u.vp,wsjD=sj?sjSteam(Pm,pc0):0,wsj=Math.min(wsjD,wst),fsj=wsjD>0?wsj/wsjD:0;
-  const wt=sl.wt-Math.min(wsj,sl.wt),wb=sl.wb-Math.max(0,wsj-sl.wt);
+  const Pm=motiveP(s),vp=!!u.vp,wsj=sl.wsj,fsj=wsj>0?1:0,wt=sl.wt,wb=sl.wb;
   const af=airFlows(pc0,s.cd.Tc,{Q,share:wst+wsrv>0?wst/(wst+wsrv):0,sj:fsj,Pm,vp,vb:s.vb,dt});
   // turbine (bwr-turbine.js): stage pressures from the turbine flow, the last step's extraction flows and the
   // condenser pressure (Stodola), the expansion line through the HP turbine, the MSR and the LP turbine;
@@ -258,11 +269,11 @@ const step=(s,u,dt)=>{
   const mk=wmu-nw.wrj;
   s.Mh=hw.M;s.Thw=hw.T;
   // flows at the start-of-step pressure: steam leaves at h″, feedwater joins the water, heat into the water
-  const mo=Math.min((wst+wsrv)*dt,0.5*s.M);
+  const mo=Math.min((wst+wsrv+vn.ws)*dt,0.5*s.M);
   // vessel steel: heat from (or to) the water, losses to the drywell
   const st=steelStep(s.Ts,d.Tl,dt);s.Ts=st.Ts;
   // suppression pool: the SRV steam condenses in it
-  const pl=poolStep(s.pool,wsrv*Math.min(1,mo/((wst+wsrv)*dt||1)),hg,!!u.pc,dt);s.pool={M:pl.M,T:pl.T};
+  const pl=poolStep(s.pool,wsrv*Math.min(1,mo/((wst+wsrv+vn.ws)*dt||1)),hg,!!u.pc,dt);s.pool={M:pl.M,T:pl.T};
   let M=s.M+(fw+wcd-wrw)*dt-mo,U=s.U+fw*dt*hfw+wcd*dt*hcd-wrw*dt*hrw-mo*hg+(Q+st.Qw)*dt,Mv=Math.max(0,s.Mv-mo);
   // subcooled core-region water condenses steam, relaxing towards saturation at the start-of-step steam
   // temperature (the downcomer's subcooling is carried into the core first)
@@ -281,6 +292,9 @@ const step=(s,u,dt)=>{
   s.Mfl=g+(s.Mfl-g)*Math.exp(-dt/TAUF);
   s.Mb=Math.min(sat(e.T).rg*voidVol(k)+s.Mfl,0.9*e.Mv);
   Object.assign(s,{M,U,Mv:e.Mv});s.t+=dt;
+  // dome air: out through the vent (in, below atmospheric) and with the steam; the steam line's share goes
+  // to the condenser shell's air, the SRVs' to the pool (lost)
+  if(Ma0>0||vn.wa<0){s.Ma=Math.max(0,Ma0-(vn.wa+wam)*dt);if(s.Ma<1e-3)s.Ma=0;s.cd.Ma+=wam*dt*(wst>0?wst/(wst+wsrv):0)}
   s.d=derive(s,e);
   s.f={Q,fw,Tfw,hfw,hg,wst,wsrv,nsrv,open,spr:s.spr.slice(),gen,cond:mc/dt,
     ms:s.ms.slice(),sv:s.sv,cv:s.cv,bp:s.bp,Pl:sl.Pl,wt,wb,
@@ -291,7 +305,7 @@ const step=(s,u,dt)=>{
     Ts:s.Ts,Qs:st.Qw,Ql:st.Ql,Tp:pl.T,Mp:pl.M,Lp:poolLevel(pl.M),Qpc:pl.Qc,pc:!!u.pc,lin:toIn(s.d.level),wrw,hrw,trip:pr,
     exl,pel:lp.pe,psl:lp.ps,wsl,Tlp:lp.T,Ps:nw.Ps,Pcd:nw.Pcd,wp:nw.wp,wr:nw.wr,wcp:nw.wcp,xr:s.xr,cp,fp,fpt:s.fpt,npsh:nw.A,phi:nw.phi,cav:nw.cav,
     Tm,wdh,wd:nw.wd,wduh,wdul,wv,LH:s.Mhs/MHS,LL:s.Mls/MLS,aH,aL,xdh:s.xdh,xdl:s.xdl,hdp,hdvf:!!s.fail.hdv,
-    wmu,wrj:nw.wrj,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd,wcd};
+    wmu,wrj:nw.wrj,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd,wcd,hv:!!hv,whva:vn.wa,whvs:vn.ws,wam};
   coreF(s.f,k,rc);
 };
 // scram from heat q (W; default the last applied net heat, taken as core power; none if not positive);
@@ -332,12 +346,13 @@ const fault=s=>{
 };
 // the condensate pump suction pressure the page reads for the shutoff-head message
 const PC=PCD;
-const API=14;
+const API=15;
 export {CST,UAS,UAL,TDW,INCH,IZ,LV,toIn,fromIn,TAUF,MPOOL,APOOL,TP0,UAP,TSW,TPMAX,PLIM,poolLevel};
 export {UA0,RA,PATM,WLK,WRAD,VSJ,WSJ,VVP,WVB,PA0,PSB0,PSB1,PSJ0,PSJ1,PVP0,PVP1,pAir,yAir,blanket,sjSteam,sjCap,vpCap,cwTarget,TAUCW,motiveP};
 export {PEL,KXL,TLPD,HC0,HF0,KCP,KPOL,KLP,KFP,ZS,HWD,NPR,PLO,TLO,WMINF as WMIN,KR,RRATE,network,shutoff,heaterL,train,suction,cpFlow,
   THPI,HDP0,KDPP,KDVL,KDVH,KDDH,KDDL,WSD,WSLD,WDD,VHS,VLS,LFL,LDU,XD0,MHS,MLS,DRATE,DPD,tubes,dumpX,dpFlow,fail,
   CSTM,HCST,CRATE,KMU,KRJ,muFlow,rjBack};
+export {RAIR,KHV,vent};
 export {API,V,H,A,Z,QR,PR,TFR,SRV,NV,PB,BD,TAU,H0,KPU,KLN,KV,RSU,FRATE,NRATE,HWM,MKMAX,TMK,THW,PC,PCD,TTD,WR,PE,KXT,
   ETAG,VC,WCW,TCW,CPW,UA,PCMAX,expansion,condense,condSteady,breaker,
   turbineLine,stagePs,work,P1R,PXR,PLIR,ETAH,ETAL,NR,HIN,PW0F,TRH,IVRATE,PLU,SYNC,TRP,TK,PGR,lineAt,

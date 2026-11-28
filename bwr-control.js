@@ -14,7 +14,7 @@
 // condenser air removal (manual only). The rods, heater extraction, the MSIV and stop valve switches and the
 // SRVs are always manual (the SRV springs are in the plant). The command is SI:
 // {rods array 0–1 (withdrawn fraction), crd, heat W (undefined unless c.heat is set), rp, mg 0–1 (undefined unless c.mg is set), n 0–1, fv 0–1,
-// ext 0–1, ms1, ms2, sv, cv 0–1, bp 0–1, rw 0–1, srv array, cwp, cwv 0–1, tcw K, sj, vp, vb}.
+// ext 0–1, ms1, ms2, sv, cv 0–1, bp 0–1, rw 0–1, srv array, cwp, cwv 0–1, tcw K, sj, vp, vb, hv reactor head vent open}.
 // Condensate and feed train (step 5): exl % LP heater extraction (manual; absent: the same as ext);
 // cp, fp condensate and feed pump run switches (booleans, plain on/off, absent: on); rv % feed pump
 // minimum-flow valve, with M/A.
@@ -233,6 +233,7 @@ const command=(k,c)=>{
   // line-up). cwp CW pump, sj SJAE motive steam, vp vacuum pump, vb vacuum breaker (booleans); cwv % CW
   // valve; tcw °C CW inlet temperature (an operator input standing for the river or tower).
   for(const k of ['cwp','sj','vp','vb'])if(c[k]!=null)u[k]=!!c[k];
+  u.hv=!!c.hv;
   if(c.cwv!=null)u.cwv=c.cwv/100;if(c.tcw!=null)u.tcw=c.tcw+273.15;
   return u;
 };

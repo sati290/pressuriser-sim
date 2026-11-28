@@ -109,7 +109,7 @@ test('feed pump speed in A holds the discharge-to-dome differential pressure, at
 test('mass and energy are conserved: closed vessel, then with feed and steam', () => {
   // the vessel steel exchanges heat with the water and loses some to the drywell: count both
   const s = B.init({ P: 7e6, L: 14.3, tfw: 177 }), M0 = s.M, U0 = s.U + B.CST * s.Ts;let lost = 0;
-  runPlant(s, { heat: 10e6, ...NOFEED, cv: 0, srv: [] }, 600, 1, x => { lost += x.f.Ql; return true; });
+  runPlant(s, { heat: 10e6, ...NOFEED, cv: 0, sj: false, srv: [] }, 600, 1, x => { lost += x.f.Ql; return true; });
   assert.equal(s.f.nsrv, 0, 'no SRV lifted');
   near(s.M, M0, 1e-6 * M0, 'mass');
   near(s.U + B.CST * s.Ts - U0, 10e6 * 600 - lost, 1e-6 * U0, 'energy (water + steel − losses)');
