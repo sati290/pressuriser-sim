@@ -1,4 +1,4 @@
-// BWR core: point kinetics with reactivity feedback through a quasi-static axial power shape, control rod
+// BWR core: 1-D axial kinetics (one-group diffusion with delayed neutrons by node) with local reactivity feedback, control rod
 // groups that enter from the bottom, one lumped fuel node, decay heat, and the axial void distribution from the core thermal-hydraulics. Pure functions, no DOM. An ES module; imports
 // common.js and bwr-vessel.js. bwr-sim.js composes it with the other systems. See docs/bwr.md.
 //
@@ -58,8 +58,8 @@ const voids=(Q,W,dh,P,s)=>{
   const xe=Q1>w*dh1?Math.min(1,(Q1-w*dh1)/(w*hfg)):0;
   return {ac,ae:al(xe),xe,zb,a,hs};
 };
-// Axial power shape (roadmap: the fix for the cold-feed response). The fission power is one point-kinetics
-// amplitude n times a quasi-static axial shape from one-group diffusion over the NZ nodes:
+// Axial power shape (roadmap: the fix for the cold-feed response). One-group diffusion over the NZ nodes; the
+// static (eigenvalue) form, used for the steady states and the rod pattern searches, is
 // −M²·φ″ + φ = (k∞(z)/k)·φ, zero flux DEXT beyond the ends of the active fuel (extrapolation distance).
 // k∞(z) = G(z)·(1 + f(z)), f the local feedback: AV·100·α(z) + AD·(T_fuel(z) − TREF) + AM·(T_water(z) − TREF),
 // with the lumped fuel temperature spread along the shape (T_fuel = Tc + (Tf − Tc)·s) and the water below
@@ -70,7 +70,8 @@ const voids=(Q,W,dh,P,s)=>{
 // (first order in the shape error); the shape follows the feedback and the rods by two shifted inverse
 // (Wielandt) iterations per substep. Without the shape a colder feed lost voids low in the core but the
 // extra power went in all along it, so the power rose about twice as much as in a real core (docs/bwr.md,
-// "Axial shape"). The zoning that keeps the rated shape off the bottom makes the shape sit high with no
+// "Axial shape"). In a transient the shape is not this eigenvalue shape: coreStep solves the same diffusion
+// operator with the delayed neutrons node by node (1-D kinetics, below). The zoning that keeps the rated shape off the bottom makes the shape sit high with no
 // voids, and rods in from the bottom push it higher still (as in a real BWR at startup). M² 65 cm² (hot,
 // voided BWR lattice, round textbook value), DEXT 0.1 m; illustrative.
 const M2=0.0065,DEXT=0.1,SHIFT=0.003,DZ=LC/NZ,CZ=M2/(DZ*DZ),CB=M2/(DZ*(DZ/2+DEXT));
@@ -155,15 +156,21 @@ const peak=s=>{let m=0,j=0;for(let i=0;i<NZ;i++)if(s[i]>m){m=s[i];j=i}return {pk
 // with v.s, v.a, v.hs), rods x (array of NG, 0–1): fission power n with the decay groups at equilibrium (long
 // operation at n), precursors at β_i·n, fuel at its steady temperature, and the rods along the sequence that
 // make it so (net reactivity −SRC/n, the source's share), or rods x given (the shape then solved for them).
-// With no heat (q ≤ 0) the core is shut down: rods at x (default all in), source level n = SRC/(β − ρ), no
+// With no heat (q ≤ 0) the core is shut down: rods at x (default all in), at the source-driven level (n ≈ −SRC/ρ), no
 // decay heat. Tin is not used (the node water temperatures come from v.hs); kept for the call signature.
 const coreInit=(q,Tc,Tin,v,x)=>{
   const s=[...(v.s||STGT)],a=[...v.a],hs=[...v.hs],base={per:Infinity,pc:false,st:null};
-  if(!(q>0)){const xs=x?[...x]:Array(NG).fill(0),f=localFb(a,hs,Tc,Tc,s),r=shapeAt(f,xs,s),n=r<0?SRC/(BETA-r):SRC/BETA;
-    return {...base,n,c:BI.map(b=>b*n),D:DF.map(()=>0),Tf:Tc,x:xs,ac:0,ae:0,xe:0,zb:1,s,a,hs,f,...peak(s),rho:r,q:n}}
+  if(!(q>0)){const xs=x?[...x]:Array(NG).fill(0),f=localFb(a,hs,Tc,Tc,s),r=shapeAt(f,xs,s),F=kinf(f,rodR(xs));
+    // the source-driven steady state, (A − F)·φ = SRC with the precursors at β_i·F·φ (subcritical; else the
+    // eigenvalue shape at SRC/β)
+    let ph=r<0?tri(F,1,Array(NZ).fill(SRC)):null;if(!ph||!ph.every(v=>v>0&&isFinite(v)))ph=s.map(v=>v*SRC/BETA);
+    const n=ph.reduce((p,v)=>p+v,0)/NZ;for(let j=0;j<NZ;j++)s[j]=ph[j]/n;
+    return {...base,n,c:BI.map(b=>b*n),cz:BI.map(b=>ph.map((v,j)=>b*F[j]*v)),D:DF.map(()=>0),Tf:Tc,x:xs,ac:0,ae:0,xe:0,zb:1,s,a,hs,f,...peak(s),
+      rho:-SRC/n,q:n}}
   const n=q/(1+DSUM),c=BI.map(b=>b*n),D=DF.map(f=>f*n),Tf=fuelT(q,Tc),f=localFb(a,hs,Tf,Tc,s);
   let xs;if(x){xs=[...x];shapeAt(f,xs,s)}else xs=rodsFor(f,s,-SRC/n);
-  return {...base,n,c,D,Tf,x:xs,ac:v.ac,ae:v.ae,xe:v.xe,zb:v.zb,s,a,hs,f,...peak(s),rho:1-lam(kinf(f,rodR(xs)),s),q};
+  const F=kinf(f,rodR(xs)),cz=BI.map(b=>s.map((si,j)=>b*F[j]*si*n));
+  return {...base,n,c,cz,D,Tf,x:xs,ac:v.ac,ae:v.ae,xe:v.xe,zb:v.zb,s,a,hs,f,...peak(s),rho:1-lam(F,s),q};
 };
 // Advance the core by dt in substeps of at most HSUB. inp: {P dome pressure, Tc coolant (saturation)
 // temperature, dh core inlet subcooling J/kg, Tin inlet temperature, rods array of NG 0–1 group position
@@ -171,10 +178,16 @@ const coreInit=(q,Tc,Tin,v,x)=>{
 // moved; the scram still works on the accumulators), scram true while scrammed, heat W fixed heat to coolant (test hook:
 // no kinetics, the fuel node and kinetics stand still)}. flow(h, k) advances the core flow by h given the core
 // state k (voids) and returns the core flow W (kg/s). Returns the mean heat to the coolant over dt (W).
-// Kinetics: prompt-jump approximation with the precursors c_i in power units (c_i = Λ·λ_i·C_i):
-// n = (Σc_i + SRC)/(β − ρ), dc_i/dt = λ_i·(β_i·n − c_i); implicit Euler for c_i, solved together with n.
-// ρ = 1 − 1/k from the shape of the last substep with the rods where they are now (the shape then follows).
-// ρ ≥ β (prompt critical; the approximation fails there) latches k.pc, which the plant reports as a fault.
+// Kinetics: 1-D (space-time) prompt-jump kinetics on the axial nodes, precursors per node and group in power
+// units (cz_i(z) = Λ·λ_i·C_i(z)): −M²·φ″ + φ = (1 − β)·F·φ + Σ_i cz_i + SRC, F = k∞(z) with the feedback and the
+// rods, dcz_i/dt = λ_i·(β_i·F·φ − cz_i); implicit Euler for cz_i, solved together with φ (one tridiagonal solve
+// per substep). φ is the fission power by node; n its mean, s = φ/n the shape. The precursors stay where the
+// power was, so when rods enter from the bottom the flux there falls with the delayed neutrons instead of
+// moving at once to the new eigenvalue shape (the earlier point kinetics on that shape gave a scram only −0.8 $
+// at 1 s). ρ reported (k.rho) is what a reactivity meter on the core power reads: inverse point kinetics on n,
+// ρ = β − (Σc_i + SRC)/n, dc_i/dt = λ_i·(β_i·n − c_i) (k.c); in a steady state it equals the eigenvalue's 1 − 1/k.
+// Prompt critical (the shape-weighted 1 − 1/k at β or above, or a solve that loses positivity; the prompt-jump
+// approximation fails there) latches k.pc, which the plant reports as a fault.
 const HSUB=0.05;
 const coreStep=(k,inp,dt,flow)=>{
   const N=Math.max(1,Math.ceil(dt/HSUB-1e-9)),h=dt/N,fix=typeof inp.heat==='number',n0=k.n;let qs=0;
@@ -187,12 +200,15 @@ const coreStep=(k,inp,dt,flow)=>{
     let q;
     if(fix){q=inp.heat;k.q=q;k.Tf=fuelT(Math.max(0,q),inp.Tc);k.rho=1-lam(kinf(k.f,R),k.s)}
     else{
-      const rho=1-lam(kinf(k.f,R),k.s);k.rho=rho;
-      let S=SRC,B=0;const a=LAM.map(l=>1/(1+h*l));
-      for(let i=0;i<6;i++){S+=a[i]*k.c[i];B+=a[i]*h*LAM[i]*BI[i]}
-      const den=BETA-rho-B;
-      if(rho>=BETA||den<=0.01*BETA)k.pc=true;
-      else{const n1=S/den;k.n=n1;for(let i=0;i<6;i++)k.c[i]=a[i]*(k.c[i]+h*LAM[i]*BI[i]*n1)}
+      const F=kinf(k.f,R),a=LAM.map(l=>1/(1+h*l));let B=0;for(let i=0;i<6;i++)B+=a[i]*h*LAM[i]*BI[i];
+      // (A − (1 − β + B)·F)·φ = SRC + Σ a_i·cz_i, B the delayed neutrons born within the substep
+      const b=new Array(NZ);for(let j=0;j<NZ;j++){let v=SRC;for(let i=0;i<6;i++)v+=a[i]*k.cz[i][j];b[j]=v}
+      const ph=tri(F,1-BETA+B,b);
+      if(1-lam(F,k.s)>=BETA||!ph.every(v=>v>0&&isFinite(v)))k.pc=true;
+      else{let m=0;for(let j=0;j<NZ;j++)m+=ph[j];m/=NZ;k.n=m;for(let j=0;j<NZ;j++)k.s[j]=ph[j]/m;
+        for(let i=0;i<6;i++){const cz=k.cz[i];for(let j=0;j<NZ;j++)cz[j]=a[i]*(cz[j]+h*LAM[i]*BI[i]*F[j]*ph[j])}
+        // reactivity meter: inverse point kinetics on n
+        let S=SRC;for(let i=0;i<6;i++){k.c[i]=a[i]*(k.c[i]+h*LAM[i]*BI[i]*m);S+=k.c[i]}k.rho=BETA-S/m}
       const n=k.n;
       let Dt=0;for(let i=0;i<DL.length;i++){const e=Math.exp(-h*DL[i]);k.D[i]=DF[i]*n+(k.D[i]-DF[i]*n)*e;Dt+=k.D[i]}
       // fuel node, exact for the substep; the heat to the coolant conserves the fuel's energy
@@ -203,8 +219,8 @@ const coreStep=(k,inp,dt,flow)=>{
     const W=flow(h,k),v=voids(q,W,inp.dh,inp.P,k.s),e=1-Math.exp(-h/TAUV);
     let ac=0;for(let i=0;i<NZ;i++){k.a[i]+=(v.a[i]-k.a[i])*e;ac+=k.a[i]/NZ}
     k.hs=v.hs;k.ac=ac;k.ae+=(v.ae-k.ae)*e;k.xe=v.xe;k.zb=v.zb;k.W=W;
-    // the shape follows the new feedback and the rods (quasi-static)
-    k.f=localFb(k.a,k.hs,k.Tf,inp.Tc,k.s);iterate(kinf(k.f,R),k.s,2);
+    // new feedback; with the fixed-heat hook (no kinetics) the shape follows it quasi-statically
+    k.f=localFb(k.a,k.hs,k.Tf,inp.Tc,k.s);if(fix)iterate(kinf(k.f,R),k.s,2);
   }
   Object.assign(k,peak(k.s));
   // reactor period from the change of the fission power over the step

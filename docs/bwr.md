@@ -12,7 +12,7 @@ re-exports what the page and tests use (so they import `bwr-sim.js` only):
 | Module | System | State it owns |
 |---|---|---|
 | `bwr-vessel.js` | Vessel geometry, water–steam solve with the downcomer region (`at`, `solve`, `derive`, `dcMass`, `vesselInit`) | `M`, `U`, `Mv`, `Mb`, `Mfl`, `udc`, `d` |
-| `bwr-core.js` | Point kinetics, axial shape (`steady`, `localFb`, `peak`, `GZ`, `STGT`), fuel node, decay heat groups, control rod groups (`rodR`, `cov`, `seq`, `rodsFor`, `shapeAt`), CRD pump flow (`WCRD`), core voids (`voids`, `voidVol`), `coreInit`, `coreStep` (substeps) | `core {n, c[6], D[7], Tf, x, s[24], a[24], hs[24], fb, pk, zpk, ac, ae, xe, zb, W, dh, rho, per, q, pc}` |
+| `bwr-core.js` | 1-D (axial) kinetics, static axial shape (`steady`, `localFb`, `peak`, `GZ`, `STGT`), fuel node, decay heat groups, control rod groups (`rodR`, `cov`, `seq`, `rodsFor`, `shapeAt`), CRD pump flow (`WCRD`), core voids (`voids`, `voidVol`), `coreInit`, `coreStep` (substeps) | `core {n, c[6], cz[6][24], D[7], Tf, x, s[24], a[24], hs[24], fb, pk, zpk, ac, ae, xe, zb, W, dh, rho, per, q, pc}` |
 | `bwr-recirc.js` | Recirculation pump and MG set (`mgStep`), jet pump (`jet`), natural circulation head, loop momentum (`resid`, `loopStep`), `recircInit` | `rc {on, ng, dm, Wd, Wc}` |
 | `bwr-steam.js` | Rated conditions (`QR`, `PR`, `WR`), main steam line (`steamLine`, `cvPos`, `valveStep`: MSIVs, stop, control and bypass valves), SRVs (`srvStep`), nozzle factor | `ms[2]`, `sv`, `cv`, `bp`, `Pl`, `spr[]` |
 | `bwr-turbine.js` | Turbine (step 15): expansion lines (`expansion`, `turbineLine`), Stodola stage pressures (`calib`, `stagePs`), turbine work (`work`); shaft and generator (`tgStep`), breaker (`breaker`, `brkTrips`), power–load unbalance and intercept valves (`pluStep`) | `tg {w, brk, lock, iv, PL, plu, trp}` |
@@ -97,21 +97,30 @@ All numbers generic BWR/4 class; illustrative unless stated.
 | `TSD`, `VSC`, `TSCRAM` | 0.2 s, 1/2.7 per s, 2.9 s | Scram: pilot valve delay, then the accumulators drive every rod in at VSC; all in from fully out by TSCRAM (BWR/4 technical specifications: 90 % in within about 3 s) |
 | `WCRD` | 3.8 kg/s | CRD pump flow (60 gpm) from the storage tank into the vessel while the pump runs (`u.crd` true) |
 
-Kinetics (prompt-jump, precursors in power units c_i = Λλ_iC_i): n = (Σc_i + SRC)/(β − ρ),
-dc_i/dt = λ_i(β_i n − c_i), implicit Euler for c_i solved together with n; ρ ≥ β (or the implicit
-denominator below 1 % of β) latches `core.pc` → fault `'prompt'`. Decay groups dD_j/dt = λ_j(f_j n − D_j).
+Kinetics: 1-D prompt-jump kinetics on the NZ axial nodes, with the diffusion operator A of the axial shape
+below and precursors per node and group in power units, cz_i(z) = Λλ_iC_i(z):
+A·φ = (1 − β)·F·φ + Σ_i cz_i + SRC, dcz_i/dt = λ_i(β_i·F·φ − cz_i), F(z) = k∞(z) with the feedback and the rods;
+implicit Euler for cz_i, solved together with φ (one tridiagonal solve per 0.05 s substep). φ is the fission
+power by node, n = mean φ, the shape s = φ/n. Because the precursors stay where the power was, the shape in a
+transient is not the eigenvalue shape of the core as it is now: when the rods come in from below, the flux
+there falls with the delayed neutrons rather than moving up at once (see "Control rods" for the scram).
+Reported reactivity `core.rho` is a reactivity meter's reading: inverse point kinetics on n,
+ρ = β − (Σc_i + SRC)/n with dc_i/dt = λ_i(β_i n − c_i) (`core.c`); steady, it equals 1 − 1/k of the static solve
+(subcritical with the source, it reads −SRC/n). Prompt critical (1 − 1/k of the current shape at β or above, or
+a solve that loses positivity) latches `core.pc` → fault `'prompt'`. Decay groups dD_j/dt = λ_j(f_j n − D_j).
 Fuel: MCF·dTf/dt = n + ΣD − (Tf − T_sat)/RF, exact per substep; the heat to the coolant is the fuel
-energy balance over the substep. Reactivity ρ = 1 − 1/k from the axial shape with the feedback and the rods.
+energy balance over the substep.
 
-Axial shape (quasi-static; the fix for the cold-feed response): one-group diffusion over NZ nodes,
+Axial shape (the fix for the cold-feed response): one-group diffusion over NZ nodes; the static (eigenvalue) form,
 −M²φ″ + φ = (k∞(z)/k)φ, φ = 0 at DEXT beyond the fuel ends, finite differences. k∞(z) = G(z)·(1 + f(z))·(1 − R(z)),
 f = AV·100·α(z) + AD·(Tc + (Tf − Tc)·s(z) − TREF) + AM·(Tc − h_sub(z)/c_p − TREF), with the node voids α,
 the node subcooling h_sub and the lumped fuel temperature Tf spread along the shape s. G(z) is computed once:
 G = (A·s*)/(s*·(1 + f_rated)) for the rated target shape s* (STGT) with all rods out (so k = 1 there).
 R(z) = Σ_g GW_g·c_g(z), c_g the fraction of node z the group covers: the rods enter from the bottom, so a
-group at withdrawn fraction x covers the fuel up to (1 − x)·LC. ρ = 1 − 1/k, k from the Rayleigh quotient of
-the current shape with the rods where they are now; each substep two shifted inverse (Wielandt, shift
-0.003 below 1/k) iterations then move the shape towards the new feedback and rods. The fission power
+group at withdrawn fraction x covers the fuel up to (1 − x)·LC. The static form gives the steady states and
+the rod searches (k from the Rayleigh quotient, shifted inverse (Wielandt) iterations); in a transient the
+kinetics above solve the same operator with the delayed neutrons. With the fixed-heat test hook (no kinetics)
+the shape follows the feedback by two Wielandt iterations a substep. The fission power
 is n·s(z) and goes into the coolant along s. `steady(Q, W, Δh, P, x)` solves shape, voids and (without x)
 the critical rods along the withdrawal sequence together (init); `seq(t)` the sequence (groups 1 to 4 one
 after the other), `rodsFor(f, s, ρ)` the sequence point for reactivity ρ with the shape held, `shapeAt(f, x,
@@ -126,11 +135,20 @@ power; the old uniform lever gave 2.1 at 65 %, from the fuel zoning alone): bott
 that, they add to it, as in a real BWR at startup; the voids at power bring it down. Group 4 half in at rated:
 −6 % power, peak moves up. A few notches of group 4 at rated (shallow rods) move the power up, the
 boiling boundary rises and the core-average void falls (0.395 → 0.38 at position 40) enough to cancel their
-worth: +1.6 % power at position 40, +3 % at 32. A real core loses a little power to shallow rods. The same thing makes the scram worth build up slowly at
-first: from rated, −0.13 $ at 0.4 s, −0.8 $ at 1 s, −2 $ at 1.5 s, −35 $ all in (a real BWR/4 scram passes −1 $ in
-well under a second), so pressure transients that scram peak higher than with the old lever. And the
-one-group axial model (M² 65 cm²) is too loosely coupled, so the shape moves too far for a small change in
-k∞. A larger M² (100 cm², closer to a voided lattice) only trims that (+1.2 % at 40), and 150 cm² breaks the
+worth: +1.6 % power at position 40, +3 % at 32. A real core loses a little power to shallow rods. The
+one-group axial model (M² 65 cm²) is loosely coupled, so the shape moves far for a small change in
+k∞.
+
+Scram from rated (reactivity meter, with the feedback): −0.3 $ at 0.5 s, −0.9 $ at 1 s, −3.6 $ at 1.5 s, −11 $
+at 2 s; fission power 77 %, 49 %, 19 %, 6 %. Before the 1-D kinetics (point kinetics on the eigenvalue shape,
+re-converged every substep) it was −0.6 $ at 1 s, −2 $ at 1.5 s, −5 $ at 2 s: the shape moved straight up
+away from the rods as they entered, so they saw little flux. With the rated shape frozen the rods would be worth
+−6.8 $ at 1 s; the delayed neutrons put a real core between the two. A real BWR scram also builds up slowly
+at first (the worth comes mostly past about 40 % insertion); the model's insertion is a little faster than the
+BWR/4 technical specification limits (NUREG-1433: 5 % in by 0.44 s, 20 % by 1.08 s, 50 % by 1.83 s, 90 % by
+3.35 s; here 0.34, 0.74, 1.55, 2.63 s). Not compared with a plant's scram curve. The scram speed hardly sets the
+turbine trip or load rejection pressure peak: that comes at about 6 s, from the fuel's stored heat (about 9 GJ
+in 6 s, fuel time constant 5 s) against 25 % bypass; rods all in at 0.2 s would give 7.40 MPa instead of 7.52. A larger M² (100 cm², closer to a voided lattice) only trims that (+1.2 % at 40), and 150 cm² breaks the
 cold-feed calibration, so M² stays.
 
 CRD hydraulics (minimal): the CRD pump (`u.crd`, absent: stopped, so the other systems' tests run without
@@ -420,15 +438,16 @@ air: `d.P` is the total, `d.ps`, `d.pa`, `d.Ma`; `u.hv` head vent. `API` 15.
   valve failure, +46 % with both valves (scram after ~50 s).
 - Turbine and generator (tests/bwr-turbine.test.mjs): rated 1110 MWe, first stage 5.87 MPa (all rods out leaves the power 0.3 % under the heat balance). Load rejection at
   rated in A: fast closure and scram in the same step, speed peaks 105 % (dt 0.25 and 2 s), no overspeed trip,
-  back to 1800 rpm (1793 rpm at dt 2) on the governor; pressure peaks 7.54 MPa, no SRV lifts (7.62 at dt 2, four SRVs
-  lift); with the old uniform rod lever 7.39 / 7.48 MPa (the bottom-entry rods' scram worth builds up more slowly, see "Control rods").
-  Turbine trip at rated: the breaker trips at once, the intercept valves shut, no overspeed; pressure peaks 7.54 MPa
-  (7.63 at dt 2, four SRVs lift), as for the load rejection; the shaft coasts
+  back to 1800 rpm (1793 rpm at dt 2) on the governor; pressure peaks 7.52 MPa, no SRV lifts (7.60 at dt 2, just
+  under the lowest set pressure 7.62; before the 1-D kinetics 7.54 / 7.62 with four SRVs lifting at dt 2).
+  Turbine trip at rated: the breaker trips at once, the intercept valves shut, no overspeed; pressure peaks 7.52 MPa
+  (7.60 at dt 2), as for the load rejection; the shaft coasts
   down (61 % after 20 min). Load set 800 MWe at rated: output 800 MWe, the bypass 90 % open, HP extraction
   1.79 MPa, feed 200 °C; back to 1200: 1110 MWe. Turbine roll from hot standby at 5 % power: 1800 rpm in
   about 4 min, breaker closes on the sync check.
 - Scram from rated: no motion for 0.2 s, 90 % in by 2.65 s, all in by 2.9 s; 5 % at 10 s, 3.3 % at 60 s (decayFrac 3.3 %).
-- Startup: rods in, 8 W; groups 1, 2 out, group 3 two notches short of critical still subcritical; a notch
+- Startup: rods in, 8 W; groups 1, 2 out, group 3 two notches short of critical still subcritical (about 170 W,
+  the meter reading −1.0 $: the source is spread evenly, much of it where the rods are); a notch
   past critical gives a stable period of about 28 s. Critical near position 19 hot, 11 at 100 °C.
 - Hot standby 1.5 %: groups 1, 2 out, group 3 a few notches above its hot zero power position, group 4 in;
   holds within 5 % for 20 min with the pressure regulator.
@@ -538,7 +557,7 @@ and hydraulic control units (modelled minimally, not drawn), main steam drains t
 
 ## Not modelled
 
-Radial and 3-D neutronics (point kinetics for the level, one-group quasi-static axial shape only: no
+Radial and 3-D neutronics (one-group 1-D axial kinetics only: no
 radial shape, xenon, burnup or pin peaking; generic feedback coefficients), individual rods (four ganged groups with
 illustrative worths; no rod worth minimiser, rod sequence control or rod blocks; shallow rods give back their
 worth through the voids, see "Control rods"), CRD hydraulics beyond the pump flow (accumulators always charged,

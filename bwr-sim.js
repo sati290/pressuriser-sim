@@ -9,7 +9,7 @@
 //                    feed valve, heater drains, condensate storage tank
 //   bwr-containment.js suppression pool
 //   bwr-rps.js       reactor protection: scram, isolation, turbine and feed pump trips (latched, logged)
-//   bwr-core.js      point kinetics, fuel, decay heat, control rod groups and drives, core voids
+//   bwr-core.js      1-D axial kinetics, fuel, decay heat, control rod groups and drives, core voids
 //   bwr-recirc.js    recirculation pump on its MG set, jet pump, core flow, natural circulation
 // Equations and constants are described in docs/bwr.md.
 import {sat,Tsat,clamp,hLiq,cpL,liqRho} from './common.js';
