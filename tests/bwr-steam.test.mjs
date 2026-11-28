@@ -7,8 +7,9 @@ import { B, K, near, MPa, run, runPlant, rated, RATED_U, RATED_C, OPEN, ISO, CV0
 const line = (P, v, pc = 7e3) => B.steamLine(P, pc, { ms: [1, 1], sv: 1, cv: 0, bp: 0, ...v });
 
 test('steam line: 0.3 MPa to the throttle at rated, control valve about 87 % open, 105 % wide open, bypass 25 %', () => {
-  const r = line(P0, { cv: CV0 });
-  near(r.w, W0, 1e-6, 'rated flow at the rated lift');
+  const r = B.steamLine(P0, 7e3, { ms: [1, 1], sv: 1, cv: CV0, bp: 0 }, P0, () => B.WSJ);
+  near(r.w, W0, 1e-6, 'rated flow at the rated lift, with the air ejector');
+  near(r.wt, W0 - B.WSJ, 1e-6, 'turbine flow: the air ejector takes its motive steam off the header');
   near(MPa(P0 - r.Pl), 0.3, 1e-6, 'dome-to-throttle drop');
   assert.ok(CV0 > 0.85 && CV0 < 0.9, `rated lift ${CV0}`);
   near(line(P0, { cv: 1 }).w / B.WR, 1.05, 1e-6, 'valves wide open');
@@ -34,7 +35,7 @@ test('steam line: 0.3 MPa to the throttle at rated, control valve about 87 % ope
 test('controller constants match the plant', () => {
   near(K.WR, B.WR, 1e-9, 'WR'); near(K.PL0, B.PL0, 1e-6, 'PL0'); near(K.KT, B.KT, 1e-15, 'KT'); near(K.BPF, B.BPF, 0, 'BPF');
   for (const x of [0, 0.3, 0.86, 1]) near(K.cvFlow(x) * B.WR, B.KT * B.PL0 * B.fcv(x), 1e-6, `cvFlow ${x}`);
-  near(K.cvLift(1), CV0, 1e-9, 'rated demand gives the rated lift');
+  near(K.cvLift(1), B.cvPos(W0, P0), 1e-9, 'rated demand gives the lift that passes rated steam to the turbine');
 });
 
 test('valve strokes: MSIVs 4 s, stop valve 0.2 s shut, bypass 0.5 s; trip flags override the switches', () => {

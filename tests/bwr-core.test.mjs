@@ -162,7 +162,7 @@ test('rods move a notch per 4 s with the CRD pump running, not at all with it st
 
 test('CRD pump: 3.8 kg/s from the storage tank into the vessel, mass conserved', () => {
   const s = B.init({ P: P0, L: 14.3, q: 0 }), M0 = s.M + s.Mcst;
-  runPlant(s, { ...STILL, ...ISO, rods: ALLIN() }, 100, 1);
+  runPlant(s, { ...STILL, ...ISO, sj: false, rods: ALLIN() }, 100, 1);
   near(s.f.wcd, B.WCRD, 1e-9, 'flow'); near(s.M + s.Mcst, M0, 1e-3, 'vessel + tank');
 });
 

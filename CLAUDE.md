@@ -183,7 +183,7 @@ page's notes in step with its limitations.
 - Generic 4-loop Westinghouse-like numbers; not a VVER.
 
 BWR page: see docs/bwr.md, "Not modelled" (one-group 1-D axial kinetics only and four ganged rod groups, one recirculation loop,
-saturated steam only, no air in the dome, uniform-area level, one steel node, one HP and one LP turbine with a pass-through MSR on an infinite grid, two heater stages,
+saturated steam only, dome air only in cold shutdown (head vent; no dissolved air), uniform-area level, one steel node, one HP and one LP turbine with a pass-through MSR on an infinite grid, two heater stages,
 one pump of each kind, protection on one logic channel without RCIC/HPCI/ECCS, cleanup as a reject placeholder,
 no containment pressure).
 

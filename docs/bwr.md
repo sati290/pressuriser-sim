@@ -50,7 +50,7 @@ and suppression pool, then the vessel mass and energy and the pressure solve.
 | Condenser | Shell `VC` 4000 m³ of steam and air at one temperature Tc: Pc = p_sat(Tc) + Ma·R·Tc/VC (Dalton, R = 287); design circulating water `WCW` 38,000 kg/s at `TCW` 20 °C; bundle `UA0` 2.70×10⁸ W/K clean, `UAD` (`UA`) 2.4×10⁸ W/K at the rated air fraction; blanketing UA = UA0/(1 + (ya/`YA`)²), ya = pa/Pc, YA = 0.1; `PCMAX` 0.135 MPa | Steam saturated at Tc. Inflows `[w, h]` split into vapour w·(h − h′)/h_fg at Tc and liquid. Bundle: Q = m·c_p·(Tc − T_in)·(1 − e^(−UA/(m c_p))), w_c = Q/h_fg. Implicit each step: bisection on Tc for ρ″(Tc)·VC = Ms + (vapour − w_c)·dt, the air mass (updated first) held fixed over the solve, so the solve stays one-dimensional; UA follows ya(Tc) inside it. Liquid to the hotwell = inflow − storage change, at h′(Tc). Rated (two heater stages, drains pumped forward): 6.78 kPa (6.52 kPa steam + 0.26 kPa air), 37.7 °C, 2172 MW, CW out 33.7 °C (one heater stage, before step 5: 7.32 kPa, 39.2 °C, 2374 MW). Illustrative numbers (38 m³/s and ~7 kPa are typical of an 1100 MWe unit; UA chosen to give them). `condSteady(ins, cw, pa)` the steady Tc with air partial pressure pa at the tubes (default `PA0`). Condensate leaves at Tc, i.e. subcooled against Pc when there is air. Fault `'condenser'` above PCMAX (LP exhaust rupture diaphragms) |
 | Circulating water | One pump (`u.cwp` on/off) against a fixed system: w = √(`HCW`/(`KSYS` + `KCV`/x²)), HCW 0.15 MPa flat (no pump curve), 10 % of it across the open valve, so x = 1 passes WCW; x = 0.5 passes 33.3 t/s, 0.3 passes 26.8 t/s. First-order lag `TAUCW` 12 s (run-up and coast-down). Inlet temperature `u.tcw`, an operator input | In/out pipe only (decided): no river, cooling tower or pump curve. Butterfly valve `u.cwv` 0–1, no stroke limit (the flow lag covers it). Illustrative numbers. State `s.wcw` |
 | Air in-leakage | `WLK` 0.009 kg/s (≈ 15 scfm) × nozzle factor from `PATM` 0.101325 MPa (constant at vacuum, zero at atmospheric); radiolytic gas `WRAD` 0.02 kg/s × Q/QR × main steam share of the steam leaving the vessel | Illustrative. The radiolytic H₂/O₂ is counted as air (R = 287) and is not taken out of the vessel inventory (10⁻⁵ of the steam flow). State `s.cd.Ma` |
-| Steam jet air ejector | Removes `VSJ` 10 m³/s of shell-average gas (VSJ·Ma/VC kg/s of air) × clamp((Pm − 0.7 MPa)/0.5 MPa) × clamp((35 kPa − Pc)/10 kPa); motive steam `WSJ` 2.5 kg/s × clamp(Pm/1.2 MPa, 0, 1) | `u.sj` motive steam valve. Pm = `motiveP(s)`, the header pressure Pl (downstream of the MSIVs). The motive steam is taken off the main steam line flow: from the turbine flow first, then the bypass flow, at most wst; with the MSIVs shut the SJAE has no steam. It goes to the condenser at h″. The extraction pressures follow the turbine flow wt; the heaters are designed on the rated turbine flow `WTR` = WR − WSJ. VSJ is an effective volume: a real ejector draws air-rich gas from the air-cooling section through a much smaller suction. Rated air partial pressure `PA0` = (WLK + WRAD)·R·T/VSJ = 260 Pa |
+| Steam jet air ejector | Removes `VSJ` 10 m³/s of shell-average gas (VSJ·Ma/VC kg/s of air) × clamp((Pm − 0.7 MPa)/0.5 MPa) × clamp((35 kPa − Pc)/10 kPa); motive steam `WSJ` 2.5 kg/s × clamp(Pm/1.2 MPa, 0, 1) | `u.sj` motive steam valve. Pm = `motiveP(s)`, the header pressure Pl (downstream of the MSIVs). The motive steam is a third outlet of the steam header beside the turbine and the bypass (solved with the header pressure in `steamLine`), so it flows with the stop, control and bypass valves all shut; with the MSIVs shut the SJAE has no steam. It goes to the condenser at h″. The extraction pressures follow the turbine flow wt; the heaters are designed on the rated turbine flow `WTR` = WR − WSJ. VSJ is an effective volume: a real ejector draws air-rich gas from the air-cooling section through a much smaller suction. Rated air partial pressure `PA0` = (WLK + WRAD)·R·T/VSJ = 260 Pa |
 | Mechanical vacuum pump | `VVP` 2.2 m³/s × clamp((Pc − 7 kPa)/23 kPa, 0, 1) | `u.vp` on/off. From atmosphere (empty condenser, 20 °C water) to 39 kPa in 30 min, 19 kPa in 1 h, 12 kPa in 2 h, ~9 kPa in 5 h |
 | Vacuum breaker | `WVB` 20 kg/s × opening × nozzle factor from atmosphere, never filling past atmospheric within a step; strokes in 20 s (`VBRATE`) | `u.vb` open/shut, manual. From rated vacuum to atmospheric in about 5 min. No reverse flow when the shell is above atmospheric |
 | Hotwell | `HWM` 600 t capacity, normal half full, `HWD` 4 m deep at full (illustrative); its own mass `Mh` and temperature `Thw` | Mixes the condensate (at Tc), makeup at `TMK` 30 °C, and the condensate pump's draw. Design temperature `THW` 37.7 °C (the condenser at rated; the extraction constants are computed with it). Makeup from the condensate storage tank through the makeup valve, reject to it through the reject valve (step 7; the ±100 kg/s `u.mk` input is gone, `MKMAX` is kept as the controller's range) |
@@ -278,6 +278,24 @@ Each step (`step(s, u, dt)`):
    changes, a pressure rise leaves the downcomer further below saturation.
 6. Voids: Mb = ρ″·(AF·LC·ac + VCH·ae) + Mfl, Mfl relaxing to max(0, gen − W·x_e)·τb.
 
+Air in the dome and the head vent (cold shutdown). The dome may hold air `Ma` (none at power): it shares
+the steam's volume at the steam temperature T (Dalton), so the solve above is unchanged and only the pressure
+changes: P = p_sat(T) + Ma·R·T/(V − V_water), R = 287 J/kg/K; `d.ps` is the steam's partial pressure, `d.pa`
+the air's. `init({air: true, Tl})` starts the water and dome at Tl with air filling the dome to atmospheric
+pressure. The water evaporates into the dome (T follows the water as before), but it boils only at the
+saturation temperature of the whole pressure: the core's inlet subcooling is taken against u′(T_sat(P)), so
+there are no core voids at 40 °C under air. The reactor head vent (`u.hv`, an on/off switch, manual only) is a
+line from the top of the head to the drywell, effective area `KHV` = Cd·A 1.2e-3 m² (about a 2-in line;
+illustrative): w = KHV·√(2ρ|P − PATM|), the dome gas out (air and steam in their mass proportion) or drywell
+air in at 50 °C below atmospheric, each step capped at what brings the dome to atmospheric pressure (the
+flow is steep near zero difference). The steam line and the SRVs carry dome air off with their steam in the
+dome's proportion (their flows are solved as steam, rough with much air); the steam line's goes to the
+condenser shell's air, the SRVs' is lost. The vent's steam leaves the plant. On a heat-up with the vent open
+the rising vapour pressure drives the air out; the 2-in vent lags, so at 30 MW (about 40 °C/h) the dome is
+about 0.12 MPa with a fifth of its air left at 99 °C (tests/bwr-vent.test.mjs). `s.f.hv`, `whva` (air out,
+negative in), `whvs` (steam out), `wam` (air with the steam). Not modelled: air dissolved in the water,
+nitrogen, the vent's real routing (to the drywell equipment drain sump or a main steam line in plants).
+
 Level = (V_water + Mb/ρ″)/A, the downcomer level (the voids inside the shroud push their volume into the
 downcomer); collapsed level = V_water/A. `d.Tl`/`d.sub` are the core region, `d.Tdc`/`d.subdc` the
 downcomer, `d.Tm` the mean, `d.E` the downcomer's deficit below saturation. Mass and energy are conserved exactly
@@ -298,7 +316,7 @@ demands (they replace the old mk flow), ms1, ms2, sv booleans (MSIV and stop val
 undefined holds), cv 0–1 control valve and bp 0–1 bypass demands, rw 0–1 cleanup reject, pc pool cooling,
 trip {turbine, msiv, bypass} (extra protection hook; the protection's own trips act whatever it says), srv[],
 cwp CW pump on, cwv 0–1 CW valve, tcw K CW inlet, sj SJAE motive steam open, vp vacuum pump on, vb vacuum
-breaker open}. Absent cwp, cwv, tcw, sj mean the normal running line-up (on, open, 20 °C, in service); absent
+breaker open, hv reactor head vent open}. Absent cwp, cwv, tcw, sj mean the normal running line-up (on, open, 20 °C, in service); absent
 vp, vb mean off and shut. The protection's L8 feed pump trip stops the feed pump while it is latched; an
 outside trip can act through the same fields (cwp false is a CW pump trip, fp false a feed pump trip). `s.f`
 adds `Pl` (header pressure), `wt` (turbine flow), `wb` (bypass flow), and the valve positions; `wst` = wt + wb
@@ -315,7 +333,8 @@ and vpc (capacity factors), wlk, wrad, wvb, wain, waout (air kg/s); core: Pth (f
 {scram, iso, turb, fwp} (latched protection groups). `fault` adds `'prompt'`, `'pool'` and `'cst'`. `fail(s,
 'hdv', on)` fails the HP drain valve shut. Turbine (step 15): p1, pX, pLi (stage pressures), spd (shaft speed,
 fraction), brk, lock (breaker), iv (intercept valves), plu (fast closure), Pm, Pw (shaft power, windage), Php,
-Plp (HP and LP steam work), Pgen (electrical output); `breaker(s, close)` the operator's breaker switch. `API` 13.
+Plp (HP and LP steam work), Pgen (electrical output); `breaker(s, close)` the operator's breaker switch. Vessel
+air: `d.P` is the total, `d.ps`, `d.pa`, `d.Ma`; `u.hv` head vent. `API` 15.
 
 ## Control (bwr-control.js)
 
@@ -550,7 +569,7 @@ RCIC/HPCI/ECCS start on L2/L1, no ADS, no end-of-cycle recirculation pump trip, 
 one-out-of-two-twice voting or channel tests), steam-line inventory and pressure waves (the header is
 algebraic), separate main steam lines (one line stands for four), several control/bypass valves (one each),
 steam superheat,
-air in the dome (below 100 °C the pressure goes sub-atmospheric), separate vessel and internals temperatures
+air dissolved in the water (dome air is modelled, see "State and step"), separate vessel and internals temperatures
 (one steel node), turbine details (one HP and one LP turbine, p·v held in the cone law, choked control valves,
 pass-through MSR, no gland seal, drains, exhaust hood or rotor stresses; an infinite grid, gross output only),
 circulating water pump curve, river or cooling tower
