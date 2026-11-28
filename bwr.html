@@ -722,45 +722,32 @@ const updText=()=>{
   $('gT').textContent=(d.Tl-273.15).toFixed(1);$('gD').textContent=d.sub<0.05?'saturated':`subcooled ${d.sub.toFixed(1)} K`;
   $('gL').textContent=d.level.toFixed(2);{const li=BWRSim.toIn(d.level);$('gLs').textContent=`${li>=0?'+':'−'}${Math.abs(li).toFixed(0)} in · ${(d.level-Z.TAF).toFixed(2)} m above fuel`}
   $('gW').textContent=f.wst.toFixed(0);$('gF').textContent=`feed ${f.fw.toFixed(0)} · ${(f.Tfw-273.15).toFixed(0)} °C`;
-  const h=Math.floor(s.t/3600),mn=Math.floor(s.t%3600/60),rT=rate('T');
-  const nspr=f.spr.filter(x=>x).length,nman=f.open.filter((o,i)=>o&&!f.spr[i]).length;
-  const sv=f.nsrv?`${f.nsrv} of ${NV} open (${[nspr?nspr+' on spring':'',nman?nman+' by hand':''].filter(x=>x).join(', ')})`:'closed';
-  const fwLoad=f.fw*(sat(d.T).hf-f.hfw);
-  const rows=[['State',d.sub<0.05?(f.gen>0.5?'boiling':'saturated'):'water subcooled'],['Water heat-up rate',(Math.abs(rT)<0.5?'0':(rT>0?'+':'−')+Math.abs(rT).toFixed(0))+' °C/h',Math.abs(rT)>55],
-    ['Reactor',s.scram?`scrammed ${fmtT(s.t-s.scram.t)} ago, rods ${f.rods.every(x=>x<1e-6)?'all in':f.rods.map(x=>posT(x*48)).join(' ')}`:f.rho<-0.002?'subcritical':Math.abs(f.per)>1000||!isFinite(f.per)?'critical, steady':f.per>0?'supercritical, power rising':'power falling',!!s.scram||(f.per>0&&f.per<30)],
-    ['Core thermal power',`${(f.Pth/1e6).toFixed(f.Pth<1e8?2:0)} MW · ${(f.Pth/QC*100).toFixed(f.Pth<0.1*QC?3:1)} %`,f.Pth>1.05*QC],['Fission power',f.nf<1e3?f.nf.toFixed(0)+' W':f.nf<1e6?(f.nf/1e3).toFixed(1)+' kW':(f.nf/1e6).toFixed(f.nf<1e8?2:0)+' MW'],['Decay heat',((f.Pth-f.nf)/1e6).toFixed(1)+' MW'],
+  const h=Math.floor(s.t/3600),mn=Math.floor(s.t%3600/60);
+  const fwLoad=f.fw*(sat(d.T).hf-f.hfw),pct=v=>(v*100).toFixed(0)+' %';
+  // only what the gauges, the mimic and the control panel (with the automatic-control boxes) don't already show
+  const rows=[['Reactor',s.scram?`scrammed ${fmtT(s.t-s.scram.t)} ago`:f.rho<-0.002?'subcritical':Math.abs(f.per)>1000||!isFinite(f.per)?'critical, steady':f.per>0?'supercritical, power rising':'power falling',!!s.scram||(f.per>0&&f.per<30)],
+    ['Fission power',f.nf<1e3?f.nf.toFixed(0)+' W':f.nf<1e6?(f.nf/1e3).toFixed(1)+' kW':(f.nf/1e6).toFixed(f.nf<1e8?2:0)+' MW'],['Decay heat',((f.Pth-f.nf)/1e6).toFixed(1)+' MW'],
     ['Heat to coolant',(f.Q/1e6).toFixed(f.Q!==0&&Math.abs(f.Q)<1e8?1:0)+' MW'],['Reactivity',`${(Math.abs(f.rho)<5e-7?0:f.rho/BETA).toFixed(3)} $ · ${(Math.abs(f.rho)<5e-6?0:f.rho*1e5).toFixed(0)} pcm`,f.rho>0.5*BETA],
-    ['Reactor period',Math.abs(f.per)>1000||!isFinite(f.per)?'∞':(f.per>0?'+':'−')+Math.abs(f.per).toFixed(0)+' s',f.per>0&&f.per<30],['Control rod groups 1–4',f.rods.map(x=>posT(x*48)).join(' · ')],['Fuel temperature (average)',(f.Tf-273.15).toFixed(0)+' °C'],
-    ['Core flow',`${f.Wc.toFixed(0)} kg/s · ${(f.Wc/WCR*100).toFixed(0)} %`],['Recirc pump speed',`${f.rp?'':'tripped · '}${(f.ng*100).toFixed(0)} %`,!f.rp],['Jet pump drive flow',f.Wd.toFixed(0)+' kg/s'],
-    ['Core void, average · exit',`${(f.ac*100).toFixed(1)} % · ${(f.ae*100).toFixed(1)} %`],['Axial peaking · at height',`${f.pk.toFixed(2)} · ${(f.zpk*100).toFixed(0)} %`],['Core exit quality',(f.xe*100).toFixed(1)+' %'],
+    ['Fuel temperature (average)',(f.Tf-273.15).toFixed(0)+' °C'],['Jet pump drive flow',f.Wd.toFixed(0)+' kg/s'],
+    ['Core exit void',(f.ae*100).toFixed(1)+' %'],['Axial peaking · at height',`${f.pk.toFixed(2)} · ${(f.zpk*100).toFixed(0)} %`],['Core exit quality',(f.xe*100).toFixed(1)+' %'],
     ['Core inlet subcooling',`${(f.dhin/1e3).toFixed(1)} kJ/kg · ${d.subdc.toFixed(1)} K`],['Downcomer water',(d.Tdc-273.15).toFixed(1)+' °C'],['Steam made in the water',Math.max(0,f.gen).toFixed(0)+' kg/s'],['Condensing',f.cond.toFixed(1)+' kg/s'],
-    ['Main steam flow',f.wst.toFixed(0)+' kg/s'],['Main steam header (throttle)',(f.Pl/1e6).toFixed(3)+' MPa'],
-    ['Turbine flow',f.wt.toFixed(0)+' kg/s'],['Stop · control valve',`${s.sv>0.999?'open':s.sv<0.001?'shut':(s.sv*100).toFixed(0)+' %'} · ${(s.cv*100).toFixed(1)} %`,s.sv<0.999],
-    ['Bypass flow',`${f.wb.toFixed(0)} kg/s · valve ${(s.bp*100).toFixed(1)} %`,s.bp>0.999],
-    ['MSIVs',s.ms.map(x=>x>0.999?'open':x<0.001?'shut':(x*100).toFixed(0)+' %').join(' · '),s.ms[0]<0.999||s.ms[1]<0.999],['Safety/relief valves',sv,f.nsrv>0],['Relief flow',f.wsrv.toFixed(0)+' kg/s'],
-    ['Feedwater',`${f.fw.toFixed(0)} kg/s at ${(f.Tfw-273.15).toFixed(0)} °C`],['Heat to bring feed to saturation',(fwLoad/1e6).toFixed(0)+' MW'],
-    ['Feed pump discharge',(f.Pd/1e6).toFixed(2)+' MPa',f.n>0&&f.Pd<P],['Feed valve position',(s.fv*100).toFixed(1)+' %'],['Startup feed valve',(s.sfv*100).toFixed(1)+' % · '+(f.wsu||0).toFixed(0)+' kg/s'],
-    ['HP extraction steam',f.ws>0.5?`${f.ws.toFixed(0)} kg/s from ${(f.pe/1e6).toFixed(2)} MPa, shell ${(f.ps/1e6).toFixed(2)} MPa`:f.pe>0.01e6&&f.ext>0?`${(f.pe/1e6).toFixed(2)} MPa at the turbine`:'none'],['HP heater outlet',`${(f.Tfw-273.15).toFixed(0)} °C, heading for ${(f.Tt-273.15).toFixed(0)} °C`],['Feed pump speed',(s.n*100).toFixed(1)+' %'],
-    ['Condensate pump',ctl.cp?`${f.wcp.toFixed(0)} kg/s · ${(f.Pcd/1e6).toFixed(2)} MPa out`:'stopped',!ctl.cp],['Condensate pump NPSH',`${f.npsh.toFixed(1)} m available`+(f.phi<0.999?` · head ${(f.phi*100).toFixed(0)} %`:''),f.phi<0.999],
-    ['Feed pump suction',`${(f.Ps/1e6).toFixed(2)} MPa`+(f.cav?' · cavitating':''),f.Ps<PLO||f.cav],['Feed pump',s.fpt?'tripped (low suction)':ctl.fp?'run':'stopped',!!s.fpt],
-    ['LP heater',f.wsl>0.5?`${(f.Tlp-273.15).toFixed(0)} °C out · ${f.wsl.toFixed(0)} kg/s from ${(f.pel/1e6).toFixed(2)} MPa`:`${(f.Tlp-273.15).toFixed(0)} °C out · no extraction`],
-    ['HP heater shell',`${(f.LH*100).toFixed(0)} % full · drains ${f.wdh.toFixed(0)} kg/s to LP`+(f.wduh>0.5?` · dump ${f.wduh.toFixed(0)}`:'')+(f.aH<0.999?` · tubes ${(100-f.aH*100).toFixed(0)} % flooded`:''),f.LH>0.6||f.hdvf],
-    ['LP shell and drain tank',`${(f.LL*100).toFixed(0)} % full · ${f.wd.toFixed(0)} kg/s pumped forward`+(f.wdul>0.5?` · dump ${f.wdul.toFixed(0)}`:'')+(f.aL<0.999?` · tubes ${(100-f.aL*100).toFixed(0)} % flooded`:''),f.LL>0.6],
-    ['HP heater inlet (with drains)',`${(f.Tm-273.15).toFixed(1)} °C`],
-    ['Min-flow recirculation',f.wr>0.5?`${f.wr.toFixed(0)} kg/s · valve ${(s.xr*100).toFixed(0)} %`:'shut'],
-    ['Hotwell',`${(f.hw*100).toFixed(1)} % · ${(f.Mh/1000).toFixed(0)} t · ${(f.Thw-273.15).toFixed(1)} °C`,f.hw<0.1||f.hw>0.9],['Condensate return',f.ret.toFixed(0)+' kg/s'],
-    ['Condenser',`${(f.Pc/1e3).toFixed(2)} kPa abs · ${(f.Tc-273.15).toFixed(1)} °C`,f.Pc>25e3],['Condenser duty',`${(f.Qc/1e6).toFixed(0)} MW · cooling water out ${(f.Tcw-273.15).toFixed(1)} °C`],['Generator',`${(f.Pgen/1e6).toFixed(0)} MWe · breaker ${s.tg.brk?'closed':s.tg.lock?'tripped open':'open'}`,!s.tg.brk&&f.wt>50],
-    ['Turbine speed',`${(f.spd*BWRSim.NR).toFixed(0)} rpm · ${(f.spd*100).toFixed(1)} %`+(f.plu?' · fast closure':''),f.spd>1.03||f.plu],
-    ['First stage · HP exhaust · LP inlet',`${(f.p1/1e6).toFixed(2)} · ${(f.pX/1e6).toFixed(2)} · ${(f.pLi/1e6).toFixed(2)} MPa`],
-    ['Turbine work, HP · LP',`${(f.Php/1e6).toFixed(0)} · ${(f.Plp/1e6).toFixed(0)} MW`+(f.iv<0.999?` · intercept ${(f.iv*100).toFixed(0)} %`:''),f.iv<0.999],['Makeup / reject',`${f.wmu.toFixed(0)} / ${f.wrj.toFixed(0)} kg/s`],['Storage tank',`${(f.cst*100).toFixed(0)} % · ${(f.Mcst/1e3).toFixed(0)} t · ${(f.Tcst-273.15).toFixed(1)} °C`,f.cst<0.1],
-    ['Level (instrument)',`${f.lin>=0?'+':'−'}${Math.abs(f.lin).toFixed(1)} in above instrument zero`,f.lin>LV.L8||f.lin<LV.L3],['Vessel steel',`${(s.Ts-273.15).toFixed(1)} °C · ${(f.Qs/1e6).toFixed(1)} MW to water · ${(f.Ql/1e6).toFixed(2)} MW lost`],
-    ['Suppression pool',`${(f.Tp-273.15).toFixed(1)} °C · level ${f.Lp>=0?'+':'−'}${Math.abs(f.Lp*100).toFixed(0)} cm`,f.Tp>PLIM.normal],['Pool cooling',f.pc?`on · ${(f.Qpc/1e6).toFixed(1)} MW`:'off'],
-    ['Circulating water',f.wcw>1?`${(f.wcw/1000).toFixed(1)} t/s · in ${(f.Tcwi-273.15).toFixed(1)} °C, out ${(f.Tcw-273.15).toFixed(1)} °C`:`stopped · inlet ${(f.Tcwi-273.15).toFixed(1)} °C`,f.wcw<0.5*BWRSim.WCW],
-    ['Air in the condenser',`${f.Ma.toFixed(f.Ma<100?1:0)} kg · ${(f.pa/1e3).toFixed(2)} kPa (${(f.ya*100).toFixed(f.ya<0.1?1:0)} % of the shell)`,f.ya>0.2],['Air in-leakage',`${(f.wain*3600).toFixed(0)} kg/h`+(f.wvb>0?` (breaker ${(f.wvb*3600).toFixed(0)})`:f.wrad>1e-4?` (radiolytic ${(f.wrad*3600).toFixed(0)})`:'')],
-    ['Air ejector (SJAE)',f.sj?(f.sjc>0.01?`${(f.sjc*100).toFixed(0)} % capacity · ${f.wsj.toFixed(1)} kg/s steam`:f.wsj<0.01?'no motive steam (steam valve shut)':f.Pc>BWRSim.PSB1?'broken: suction above 35 kPa':'motive steam below 0.7 MPa: not pumping'):'steam shut',f.sj&&f.sjc<0.01&&f.wst>0.5],['Vacuum pump',f.vp?(f.vpc>0.01?`running · ${(f.vpc*100).toFixed(0)} % capacity`:'running · no capacity below 7 kPa'):'stopped'],
-    ['Air removed',`${(f.waout*3600).toFixed(0)} kg/h`],['Vacuum breaker',f.vb>0.999?'open':f.vb>0.001?`${(f.vb*100).toFixed(0)} % open`:'shut',f.vb>0.001],
     ['Voids',d.Vb.toFixed(1)+' m³'],['Swell (level − collapsed)',(d.level-d.collapsed).toFixed(2)+' m'],['Collapsed level',d.collapsed.toFixed(2)+' m'],
-    ['Water mass',(d.Ml/1000).toFixed(1)+' t'],['Steam mass',(d.Mv/1000).toFixed(2)+' t'],['Sim time',h+' h '+String(mn).padStart(2,'0')+' min']];
+    ['Water mass',(d.Ml/1000).toFixed(1)+' t'],['Steam mass',(d.Mv/1000).toFixed(2)+' t'],
+    ['Vessel steel',`${(s.Ts-273.15).toFixed(1)} °C · ${(f.Qs/1e6).toFixed(1)} MW to water · ${(f.Ql/1e6).toFixed(2)} MW lost`],
+    ['Turbine work, HP · LP',`${(f.Php/1e6).toFixed(0)} · ${(f.Plp/1e6).toFixed(0)} MW`+(f.iv<0.999?` · intercept ${pct(f.iv)}`:''),f.iv<0.999],
+    ['First stage · HP exhaust · LP inlet',`${(f.p1/1e6).toFixed(2)} · ${(f.pX/1e6).toFixed(2)} · ${(f.pLi/1e6).toFixed(2)} MPa`],
+    ['Power–load unbalance',f.plu?'fast closing the valves':'clear',f.plu],
+    ['Startup feed flow',(f.wsu||0).toFixed(0)+' kg/s'],['Heat to bring feed to saturation',(fwLoad/1e6).toFixed(0)+' MW'],
+    ['Feed temperature heading for',(f.Tt-273.15).toFixed(0)+' °C'],['HP heater inlet (with drains)',`${(f.Tm-273.15).toFixed(1)} °C`],
+    ['Extraction pressure, HP · LP',`${(f.pe/1e6).toFixed(2)} · ${(f.pel/1e6).toFixed(2)} MPa`],
+    ['Heater tubes flooded, HP · LP',`${(100-f.aH*100).toFixed(0)} % · ${(100-f.aL*100).toFixed(0)} %`,f.aH<0.999||f.aL<0.999],
+    ['Feed pump cavitation',f.cav?'cavitating':'none',!!f.cav],
+    ['Condensate pump NPSH',`${f.npsh.toFixed(1)} m available`+(f.phi<0.999?` · head ${pct(f.phi)}`:''),f.phi<0.999],
+    ['Hotwell water',`${(f.Mh/1000).toFixed(0)} t · ${(f.Thw-273.15).toFixed(1)} °C`],['Storage tank water',(f.Tcst-273.15).toFixed(1)+' °C'],
+    ['Air in the condenser',`${f.Ma.toFixed(f.Ma<100?1:0)} kg · ${(f.ya*100).toFixed(f.ya<0.1?1:0)} % of the shell`,f.ya>0.2],['Air in-leakage',`${(f.wain*3600).toFixed(0)} kg/h`+(f.wvb>0?` (breaker ${(f.wvb*3600).toFixed(0)})`:f.wrad>1e-4?` (radiolytic ${(f.wrad*3600).toFixed(0)})`:'')],
+    ['Air ejector capacity',f.sj?pct(f.sjc):'steam shut'],['Vacuum pump capacity',f.vp?pct(f.vpc):'stopped'],
+    ['Suppression pool level',`${f.Lp>=0?'+':'−'}${Math.abs(f.Lp*100).toFixed(0)} cm`],['Pool cooling',f.pc?(f.Qpc/1e6).toFixed(1)+' MW':'off'],
+    ['Sim time',h+' h '+String(mn).padStart(2,'0')+' min']];
   $('stats').innerHTML=rows.map(r=>`<div><dt>${r[0]}</dt><dd${r[2]?' class="bad"':''}>${r[1]}</dd></div>`).join('');
 };
 
