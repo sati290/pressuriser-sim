@@ -5,6 +5,18 @@ import { common, B, near, runPlant, rated, RATED_U } from './bwr-helpers.mjs';
 
 const COLD = { heat: 0, n: 0, fv: 0, ext: 0, mk: 0, cv: 0, srv: [] };
 
+test('SJAE motive steam comes off the header upstream of the stop and bypass valves: it runs with both shut', () => {
+  for (const dt of [0.5, 2]) {
+    const s = B.init({ P: 7e6, L: 14.3, vac: false });
+    runPlant(s, { ...COLD, vp: true, sj: true, bp: 0, ms1: true, ms2: true }, 3600, dt);
+    near(s.f.wsj, B.WSJ, 1e-6, `motive steam with the turbine and bypass valves shut dt=${dt}`);
+    near(s.f.wst, s.f.wsj, 1e-9, 'the line carries only the motive steam');
+    assert.ok(s.f.sjc > 0.99 && s.f.Pc < 12e3, `ejector pulls the vacuum: ${s.f.Pc} dt=${dt}`);
+    runPlant(s, { ...COLD, vp: false, sj: true, bp: 0, ms1: false, ms2: false }, 60, dt);
+    near(s.f.wsj, 0, 1e-9, 'no motive steam with the MSIVs shut');
+  }
+});
+
 test('rated design point: SJAE holds a few hundred Pa of air, back pressure about 7 kPa, steady', () => {
   near(B.PA0, 260, 10, 'design air partial pressure');
   for (const dt of [0.25, 2]) {
@@ -34,8 +46,8 @@ test('vacuum pull from atmosphere with the mechanical vacuum pump: below 25 kPa 
 test('startup: vacuum pump, then steam to the condenser with the SJAE in service pulls rated vacuum', () => {
   for (const dt of [0.5, 2]) {
     const s = B.init({ P: 7e6, L: 14.3, vac: false });
-    runPlant(s, { ...COLD, vp: true, sj: true }, 3600, dt);
-    assert.ok(s.f.Pc < 22e3 && s.f.wsj === 0, `SJAE idle with the steam valve shut: ${s.f.Pc}`);
+    runPlant(s, { ...COLD, vp: true, sj: false }, 3600, dt);
+    assert.ok(s.f.Pc < 22e3 && s.f.wsj === 0, `SJAE idle with its steam valve shut: ${s.f.Pc}`);
     runPlant(s, { ...COLD, vp: true, sj: true, bp: 30 / (B.KB * 7e6), ms1: true, ms2: true, heat: 45e6 }, 1800, dt);
     assert.equal(B.fault(s), '');
     assert.ok(s.f.sjc > 0.99, 'SJAE at full capacity');

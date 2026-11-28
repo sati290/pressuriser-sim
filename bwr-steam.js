@@ -28,20 +28,22 @@ const fcv=x=>1-(1-Math.min(1,Math.max(0,x)))**1.5,fcvInv=f=>1-(1-Math.min(1,Math
 // on a turbine trip). Illustrative except the MSIV closure time.
 const MSRATE=0.25,SVCLOSE=5,SVOPEN=0.2,CVRATE=0.2,BPRATE=2;
 // header pressure and flows for dome pressure P, condenser pressure pc and valve positions
-// v {ms:[a1,a2], sv, cv, bp}; Pl0 the last header pressure (kept while the header is shut in at both ends).
-// Returns {Pl, w line flow, wt turbine, wb bypass} (kg/s); w = wt + wb exactly.
-const steamLine=(P,pc,v,Pl0=P)=>{
-  const g1=v.ms[0]**2,g2=v.ms[1]**2,K=KT*v.sv*fcv(v.cv)+KB*v.bp,none={w:0,wt:0,wb:0};
-  if(!(g1>0&&g2>0))return {Pl:K>0?pc:Math.min(P,Math.max(pc,Pl0)),...none};
-  if(!(K>0)||!(P>pc))return {Pl:P,...none};
-  const Rs=RL+RM/g1+RM/g2,g=Pl=>Math.sqrt((P*P-Pl*Pl)/Rs)-K*Pl*subF(Pl,pc);
+// v {ms:[a1,a2], sv, cv, bp}; Pl0 the last header pressure (kept while the header is shut in at both ends);
+// sj (optional) the steam jet air ejector's motive steam draw at header pressure Pl (kg/s), a third outlet of
+// the header beside the turbine and the bypass, so it has steam whenever the MSIVs are open.
+// Returns {Pl, w line flow, wt turbine, wb bypass, wsj air ejector} (kg/s); w = wt + wb + wsj exactly.
+const steamLine=(P,pc,v,Pl0=P,sj)=>{
+  const g1=v.ms[0]**2,g2=v.ms[1]**2,K=KT*v.sv*fcv(v.cv)+KB*v.bp,none={w:0,wt:0,wb:0,wsj:0},out=K>0||!!sj;
+  if(!(g1>0&&g2>0))return {Pl:out?pc:Math.min(P,Math.max(pc,Pl0)),...none};
+  if(!out||!(P>pc))return {Pl:P,...none};
+  const Rs=RL+RM/g1+RM/g2,ws=Pl=>sj?sj(Pl):0,g=Pl=>Math.sqrt((P*P-Pl*Pl)/Rs)-K*Pl*subF(Pl,pc)-ws(Pl);
   let a=pc,b=P;for(let i=0;i<50;i++){const m=(a+b)/2;if(g(m)>0)a=m;else b=m}
-  const Pl=(a+b)/2,w=K*Pl*subF(Pl,pc),wt=KT*v.sv*fcv(v.cv)*Pl*subF(Pl,pc);
-  return {Pl,w,wt,wb:w-wt};
+  const Pl=(a+b)/2,wsj=ws(Pl),wv=K*Pl*subF(Pl,pc),wt=KT*v.sv*fcv(v.cv)*Pl*subF(Pl,pc);
+  return {Pl,w:wv+wsj,wt,wb:wv-wt,wsj};
 };
-// control valve lift that passes w (kg/s) at dome pressure P, MSIVs and stop valve open, bypass shut
-// (choked); null if wide open would not pass it
-const cvPos=(w,P)=>{const Pl=Math.sqrt(P*P-RS0*w*w),f=w/(KT*Pl);return Pl>0&&f<=1?fcvInv(f):null};
+// control valve lift that passes w − wsj (kg/s) to the turbine at dome pressure P, MSIVs and stop valve open,
+// bypass shut (choked), with wsj (default none) going to the air ejector; null if wide open would not pass it
+const cvPos=(w,P,wsj=0)=>{const Pl=Math.sqrt(P*P-RS0*w*w),f=(w-wsj)/(KT*Pl);return Pl>0&&f<=1?fcvInv(Math.max(0,f)):null};
 // valve travel: each moves toward its target at its stroke rate. u.trip is the hook for reactor
 // protection (bwr-rps.js): trip.turbine shuts the stop valve, trip.msiv the MSIVs, trip.bypass the bypass
 // valve, whatever the switches and demands.
