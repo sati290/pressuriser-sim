@@ -459,12 +459,11 @@ ids.push('cwv','tcw'); // condenser: circulating water valve %, inlet °C (manua
 // sliders with an M/A switch → key in ctl.auto
 const AK={mg:'mg',n:'n',fv:'fv',sfv:'sfv',rv:'rv',hdv:'hdv',ldv:'ldv',mu:'mu',rj:'rj',rw:'rw',cv:'cv',bp:'bp'},auto={mg:false,n:false,fv:false,sfv:false,rv:false,hdv:false,ldv:false,mu:false,rj:false,rw:false,cv:false,bp:false};
 // second line of each M/A switch's tooltip: what drives the automatic demand
-const AKT={mg:'Auto: core flow against the core flow setpoint.',n:'Auto: pump discharge pressure above the dome, against its setpoint.',
-  fv:'Auto: vessel level against its setpoint, plus steam flow in three-element.',sfv:'Auto: vessel level against its setpoint, single-element.',
-  rv:'Auto: forward feed flow; opens below 25 % of rated.',hdv:'Auto: HP heater shell level, held half full.',ldv:'Auto: LP heater and drain tank level, held half full.',
-  mu:'Auto: hotwell level, held half full; opens when it is low.',rj:'Auto: hotwell level, held half full; opens when it is high.',
-  rw:'Auto: vessel level; opens from 0.1 m above the level setpoint.',cv:'Auto: dome pressure against its setpoint, capped by the load limit and the load or speed set.',
-  bp:'Auto: dome pressure against its setpoint; takes the steam the turbine does not.'};
+const AKT={mg:'Auto: recirculation flow control, core flow.',n:'Auto: feed pump speed control, discharge pressure above the dome.',
+  fv:'Auto: feedwater level control, vessel level and steam flow.',sfv:'Auto: feedwater level control, vessel level.',
+  rv:'Auto: feed pump minimum flow, forward feed flow.',hdv:'Auto: heater drain levels, HP heater shell level.',ldv:'Auto: heater drain levels, LP heater shell level.',
+  mu:'Auto: hotwell level control, hotwell level.',rj:'Auto: hotwell level control, hotwell level.',
+  rw:'Auto: cleanup reject, vessel level.',cv:'Auto: pressure regulator, dome pressure, load and speed.',bp:'Auto: pressure regulator, dome pressure.'};
 const pct=v=>+v?(+v).toFixed(v<10?2:1)+' %':'shut',pct0=v=>+v?Math.round(v)+' %':'shut';
 const posT=v=>{const r=Math.round(v*10)/10;return (Number.isInteger(r)?String(r):r.toFixed(1)).padStart(2,'0')};
 const fmt={r1:posT,r2:posT,r3:posT,r4:posT,mg:v=>(+v).toFixed(1)+' %',wset:v=>Math.round(v)+' %',n:v=>+v?(+v).toFixed(1)+' %':'stopped',fv:pct,sfv:pct,ext:pct0,exl:pct0,rv:pct0,hdv:pct0,ldv:pct0,mu:pct0,rj:pct0,

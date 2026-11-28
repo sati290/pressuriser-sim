@@ -278,9 +278,9 @@ const ids=['set','dT','lset','heat','ch','ld','hp','hb','sp','relSet','relMan','
 // sliders with an M/A switch → key in ctl.auto (as control.js names the actuator)
 const AK={ch:'ch',ld:'ld',hp:'hp',hb:'hb',sp:'sp',relMan:'rel'},auto={ch:false,ld:false,hp:false,hb:false,sp:false,rel:true};
 // second line of each M/A switch's tooltip: what drives the automatic demand
-const AKT={ch:'Auto: pressuriser level, or pressure when water-solid, as selected under Charging and letdown.',ld:'Auto: pressure when water-solid, or level with a bubble, as selected under Charging and letdown.',
-  hp:'Auto: pressure (or pressuriser − coolant ΔT) against its setpoint.',hb:'Auto: pressure (or ΔT) below its setpoint switches the groups on.',
-  sp:'Auto: pressure (or ΔT) above its setpoint opens the spray.',relMan:'Auto: opens above the relief opening pressure.'};
+const AKT={ch:'Auto: charging and letdown, level or pressure.',ld:'Auto: charging and letdown, pressure or level.',
+  hp:'Auto: heaters and spray, pressure or ΔT.',hb:'Auto: heaters and spray, pressure or ΔT.',
+  sp:'Auto: heaters and spray, pressure or ΔT.',relMan:'Auto: relief valve, pressure.'};
 const fmt={set:v=>(+v).toFixed(1)+' MPa',dT:v=>v+' K',lset:v=>v+' %',heat:v=>(v>0?'+':'')+(+v).toFixed(1)+' MW',ch:v=>(+v).toFixed(1)+' kg/s',ld:v=>(+v).toFixed(1)+' kg/s',hp:v=>Math.round(v)+' %',hb:v=>Math.round(v)+' of '+NB,sp:v=>(+v).toFixed(1)+' kg/s',relMan:v=>+v?v+' %':'closed',n2:v=>+v?v+' %':'shut',relSet:v=>(+v).toFixed(1)+' MPa'};
 const ctl={};
 const invR=[...document.querySelectorAll('input[name=inv]')],pzR=[...document.querySelectorAll('input[name=pzMode]')];
