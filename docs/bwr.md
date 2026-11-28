@@ -403,7 +403,8 @@ Plp (HP and LP steam work), Pgen (electrical output); `breaker(s, close)` the op
   rated in A: fast closure and scram in the same step, speed peaks 105 % (dt 0.25 and 2 s), no overspeed trip,
   back to 1800 rpm (1793 rpm at dt 2) on the governor; pressure peaks 7.54 MPa, no SRV lifts (7.62 at dt 2, four SRVs
   lift); with the old uniform rod lever 7.39 / 7.48 MPa (the bottom-entry rods' scram worth builds up more slowly, see "Control rods").
-  Turbine trip at rated: the breaker trips at once, the intercept valves shut, no overspeed; the shaft coasts
+  Turbine trip at rated: the breaker trips at once, the intercept valves shut, no overspeed; pressure peaks 7.54 MPa
+  (7.63 at dt 2, four SRVs lift), as for the load rejection; the shaft coasts
   down (61 % after 20 min). Load set 800 MWe at rated: output 800 MWe, the bypass 90 % open, HP extraction
   1.79 MPa, feed 200 °C; back to 1200: 1110 MWe. Turbine roll from hot standby at 5 % power: 1800 rpm in
   about 4 min, breaker closes on the sync check.
@@ -414,6 +415,9 @@ Plp (HP and LP steam work), Pgen (electrical output); `breaker(s, close)` the op
   holds within 5 % for 20 min with the pressure regulator.
 - Rods at rated: group 4 to 24 → power −6 %, peak from 44 % to about 60 % height; to 40 → +1.6 % (see above).
 - CRD pump: 3.8 kg/s, vessel + tank mass conserved; rods don't move with it stopped, the scram still works.
+- Startup heat-up with the CRD pump running (fixed heat held to a heat-up rate, page startup line-up): the 3.8 kg/s
+  leaves the 10 kg/s cleanup reject wide open from about 4 MPa even at 40 °C/h; level peaks 14.52 m at 40 °C/h,
+  14.59 at 50, 14.69 at 55 (L8 14.79 m; without the CRD flow 14.50 and 14.52 at 50 and 55 °C/h); about 58 °C/h trips L8.
 - Startup level control (tests/bwr-level.test.mjs): 1 MPa, 200 MW, main three-element: level swing > 0.15 m and feed
   swing > 100 kg/s; on the startup valve < 0.02 m and < 10 kg/s (dt 0.25 and 2 s). Transfer at 300 MW (startup valve
   → main single-element → startup valve closed 2 % per 10 s → three-element): level within 14.22 … 14.38 m, no
