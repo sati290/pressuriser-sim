@@ -1,11 +1,11 @@
 // Shared helpers for the BWR test files (not a test file itself).
 import assert from 'node:assert/strict';
-import * as common from '../../src/common.js';
-import * as BS from '../../src/bwr/sim.js';
+import * as common from '../../src/common.ts';
+import * as BS from '../../src/bwr/sim.ts';
 // The physics tests run the plant without reactor protection (init option rps false), so that a trip does not
 // change what they check; tests/bwr/rps.test.mjs turns it on with rps: true.
 const B = { ...BS, init: o => BS.init({ rps: false, ...o }) };
-import * as K from '../../src/bwr/control.js';
+import * as K from '../../src/bwr/control.ts';
 export { common, B, K };
 export const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: got ${a}, expected ${b} ± ${tol}`);
 export const MPa = p => p / 1e6;
@@ -16,7 +16,7 @@ export const runPlant = (s, u, seconds, dt = 1, onStep) => {
   }
   return s;
 };
-// plant + controller; c in panel units (see src/bwr/control.js)
+// plant + controller; c in panel units (see src/bwr/control.ts)
 export const run = (s, k, c, seconds, dt = 1, onStep) => {
   for (let i = 0; i < Math.round(seconds / dt); i++) {
     B.step(s, K.update(k, s, c, dt), dt); if (B.fault(s)) break; if (onStep && onStep(s) === false) break;

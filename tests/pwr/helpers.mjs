@@ -1,8 +1,8 @@
-// Loads the model headless in Node, with no DOM: common.js (steam tables, limits), sim.js (plant)
-// and control.js (automatic control), each an ES module, exposed here as namespaces.
-import * as common from '../../src/common.js';
-import * as phys from '../../src/pwr/sim.js';
-import * as ctrl from '../../src/pwr/control.js';
+// Loads the model headless in Node, with no DOM: common.ts (steam tables, limits), sim.ts (plant)
+// and control.ts (automatic control), each an ES module, exposed here as namespaces.
+import * as common from '../../src/common.ts';
+import * as phys from '../../src/pwr/sim.ts';
+import * as ctrl from '../../src/pwr/control.ts';
 
 export { common, phys, ctrl };
 
@@ -12,7 +12,7 @@ const ctls = new WeakMap();
 export const ctlOf = s => { if (!ctls.has(s)) ctls.set(s, ctrl.init()); return ctls.get(s); };
 export const engage = (s, c) => ctrl.engage(ctlOf(s), c);
 
-// Run plant + controller for `seconds` with settings c (panel units, see control.js);
+// Run plant + controller for `seconds` with settings c (panel units, see control.ts);
 // optional onStep(s) hook, return false to stop.
 export function run(s, c, seconds, dt = 1, onStep) {
   const k = ctlOf(s), n = Math.round(seconds / dt);
@@ -24,7 +24,7 @@ export function run(s, c, seconds, dt = 1, onStep) {
   return s;
 }
 
-// Run the plant alone with a fixed SI command u (see sim.js step), no controller involved.
+// Run the plant alone with a fixed SI command u (see sim.ts step), no controller involved.
 export function runPlant(s, u, seconds, dt = 1) {
   const n = Math.round(seconds / dt);
   for (let i = 0; i < n && !s.d.err; i++) phys.step(s, u, dt);

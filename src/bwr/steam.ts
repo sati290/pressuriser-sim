@@ -1,9 +1,9 @@
 // BWR main steam: rated conditions, the main steam line with its MSIVs, turbine stop, control and bypass
-// valves, the safety/relief valves (SRVs) and the steam nozzle flow factor. Pure functions, no DOM. An ES module; imports common.js. See docs/bwr.md.
-import {sat,Tsat,hLiq} from '../common.js';
+// valves, the safety/relief valves (SRVs) and the steam nozzle flow factor. Pure functions, no DOM. An ES module; imports common.ts. See docs/bwr.md.
+import {sat,Tsat,hLiq} from '../common.ts';
 // rated conditions (generic BWR/4 class): core thermal power QR, dome pressure PR, feedwater 216 °C;
 // rated steam flow WR from the heat balance: the core's heat plus the recirculation pump's QRP (its shaft
-// power at rated, recirc.js; a test checks the two agree). The feed pump's heat is in the 216 °C.
+// power at rated, recirc.ts; a test checks the two agree). The feed pump's heat is in the 216 °C.
 const QR=3293e6,PR=7.0e6,TFR=216+273.15,QRP=10.7e6;
 const WR=(QR+QRP)/(sat(Tsat(PR)).hg-hLiq(TFR,PR));
 // ---- main steam line and turbine valves ----
@@ -48,9 +48,9 @@ const steamLine=(P,pc,v,Pl0=P,sj,fd)=>{
 // wide open would not pass it
 const cvPos=(w,P,wsj=0)=>{const Pl=Math.sqrt(P*P-RS0*w*w),f=(w-wsj)/(KT*Pl);return Pl>0&&f<=1?fcvInv(Math.max(0,f)):null};
 // valve travel: each moves toward its target at its stroke rate. u.trip is the hook for reactor
-// protection (rps.js): trip.turbine shuts the stop valve, trip.msiv the MSIVs, trip.bypass the bypass
+// protection (rps.ts): trip.turbine shuts the stop valve, trip.msiv the MSIVs, trip.bypass the bypass
 // valve, whatever the switches and demands.
-// trip.cvfast (the turbine's power–load unbalance, turbine.js) fast-closes the control valve within the
+// trip.cvfast (the turbine's power–load unbalance, turbine.ts) fast-closes the control valve within the
 // step (about 0.15 s in a plant), whatever its demand.
 // A switch command left undefined holds its valve where it is.
 const valveStep=(s,u,dt)=>{

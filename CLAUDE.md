@@ -1,7 +1,7 @@
 # Pressuriser simulator — project context for Claude Code
 
-Interactive HTML simulator of a PWR pressuriser coupled to a lumped reactor
-coolant system (RCS). It is a sandbox: **manual control is primary**; automatic controllers are
+Interactive HTML simulators: a BWR plant (the main page, `index.html`) and a PWR pressuriser coupled to a lumped
+reactor coolant system (RCS) (`pwr.html`). The PWR page: It is a sandbox: **manual control is primary**; automatic controllers are
 optional: each actuator has an M/A switch the operator sets, and nothing changes mode by itself. Built to explore how pressure, temperature and level relate, and to run
 startup (water-solid → bubble draw → hot standby) and shutdown (cooldown → refill solid).
 
@@ -10,21 +10,21 @@ Physical correctness and honest labelling of limitations matter more than featur
 
 ## Files
 
-Pages stay at the repo root (so the raw.githack URLs don't change); scripts are under `src/`, tests under `tests/`.
+Pages are at the repo root; the TypeScript sources are under `src/`, tests under `tests/`.
 
 | Path | What |
 |---|---|
-| `index.html` | PWR page. Presentation: CSS, markup, UI wiring, renderers. Its page script is a `<script type="module">` importing `./src/common.js`, `./src/pwr/sim.js`, `./src/pwr/control.js`, `./src/version.js`; nothing else external except Google Fonts. Needs http(s), not `file://`. |
-| `bwr.html` | BWR page: reactor vessel with core kinetics and recirculation, main steam line (MSIVs, stop, control and bypass valves), safety/relief valves, suppression pool, HP and LP turbines and generator with its grid breaker, condenser with circulating water and air removal, condensate and feed train (hotwell, condensate pump, polisher, LP heater, feed pump, HP heater, heater drains, storage tank, feed valve and startup feed valve), reactor protection with an event log. The mimic draws the whole plant: modelled parts solid, layout-only parts dashed grey (docs/bwr.md, "Plant layout"). The mimic spans the full width with the controls in three columns under it; the canvas is at least 1180 px wide, scrolling sideways on small screens (no phone layout; phones use landscape). Module page script importing `./src/common.js`, `./src/bwr/sim.js`, `./src/bwr/control.js`, `./src/version.js`. Same stylesheet as `index.html` (copied; keep the two in step) plus a few BWR rules at its end. |
-| `src/common.js` | What both plants and controllers need: steam tables, liquid properties (`kap`, `liqRho`, `hLiq`, `cpL`, `Tuf`, `inv`), `clamp`, PWR actuator limits `LIM`. ES module, no imports. |
-| `src/version.js` | `VERSION` ('0.1.x'), shown in the footer of both pages so the owner can tell whether the browser has the latest. ES module, no imports. |
-| `src/pwr/sim.js` | PWR plant: pure physics, no DOM, no automatic control. Imports `../common.js`. |
-| `src/pwr/control.js` | PWR automatic control: demands and the final command for the plant. Imports `../common.js`, not `sim.js`. |
-| `src/bwr/sim.js` | BWR plant: pure physics. Composes the per-system modules below and re-exports what the page and tests use. See docs/bwr.md, "Code layout". |
-| `src/bwr/vessel.js`, `core.js`, `recirc.js`, `steam.js`, `turbine.js`, `condenser.js`, `feed.js`, `containment.js`, `rps.js` | BWR systems (vessel solve, downcomer, steel, level instruments; 1-D axial kinetics, fuel, decay heat, bottom-entry rod groups and the CRD pump, core voids; recirculation pump, MG set, jet pump; rated conditions, steam line valves, SRVs; HP and LP turbines with Stodola stage pressures, pass-through MSR, shaft, generator, grid breaker, power–load unbalance; condenser, circulating water, condenser air; condensate and feed train, heaters and drains, storage tank; suppression pool; reactor protection: trips, latches, mode switch, event log). Import `../common.js` and each other (no cycles); one system per module so a roadmap step touches one. |
-| `src/bwr/pumps.js` | BWR pump heat: centrifugal shaft-power curves, the temperature rise each pump gives its water, the feed pump turbine's drive steam (header steam → condenser). Imports `../common.js` and `steam.js`; used by `feed.js`, `recirc.js`, `sim.js`. See docs/bwr.md, "Pump heat". |
-| `src/bwr/control.js` | BWR automatic control (pressure regulator on the control and bypass valves, with the EHC speed/load channel: load set on the grid, speed governor off it, feedwater level (three- or single-element, operator-selected) cascaded onto the feed valve with the scram level setdown, single-element startup level control on the startup feed valve, feed pump speed, core flow on the MG set, min-flow valve, heater drain levels, split-range hotwell makeup/reject, cleanup reject; rods, SRVs and the pump switches are manual; protection is in the plant, not here). Imports `../common.js`, not `sim.js`. |
-| `tests/pwr/helpers.mjs` | Imports the PWR modules in Node as namespaces `common`, `phys` (sim.js), `ctrl` (control.js), plus `run` (plant + controller), `runPlant` (fixed command) and `ctlOf(s)`. Tests never load the pages. |
+| `index.html` | BWR page (the main page): reactor vessel with core kinetics and recirculation, main steam line (MSIVs, stop, control and bypass valves), safety/relief valves, suppression pool, HP and LP turbines and generator with its grid breaker, condenser with circulating water and air removal, condensate and feed train (hotwell, condensate pump, polisher, LP heater, feed pump, HP heater, heater drains, storage tank, feed valve and startup feed valve), reactor protection with an event log. The mimic draws the whole plant: modelled parts solid, layout-only parts dashed grey (docs/bwr.md, "Plant layout"). The mimic spans the full width with the controls in three columns under it; the canvas is at least 1180 px wide, scrolling sideways on small screens (no phone layout; phones use landscape). Module page script importing `./src/common.ts`, `./src/bwr/sim.ts`, `./src/bwr/control.ts`, `./src/version.ts`. Same stylesheet as `pwr.html` (copied; keep the two in step) plus a few BWR rules at its end. |
+| `pwr.html` | PWR page. Presentation: CSS, markup, UI wiring, renderers. Its page script is a `<script type="module">` importing `./src/common.ts`, `./src/pwr/sim.ts`, `./src/pwr/control.ts`, `./src/version.ts`; nothing else external except Google Fonts. Needs `npm run serve` (or the build), not `file://`. |
+| `src/common.ts` | What both plants and controllers need: steam tables, liquid properties (`kap`, `liqRho`, `hLiq`, `cpL`, `Tuf`, `inv`), `clamp`, PWR actuator limits `LIM`, the loose object type `Rec`. ES module, no imports. |
+| `src/version.ts` | `VERSION` ('0.1.x'), shown in the footer of both pages so the owner can tell whether the browser has the latest. ES module, no imports. |
+| `src/pwr/sim.ts` | PWR plant: pure physics, no DOM, no automatic control. Imports `../common.ts`. |
+| `src/pwr/control.ts` | PWR automatic control: demands and the final command for the plant. Imports `../common.ts`, not `sim.ts`. |
+| `src/bwr/sim.ts` | BWR plant: pure physics. Composes the per-system modules below and re-exports what the page and tests use. See docs/bwr.md, "Code layout". |
+| `src/bwr/vessel.ts`, `core.ts`, `recirc.ts`, `steam.ts`, `turbine.ts`, `condenser.ts`, `feed.ts`, `containment.ts`, `rps.ts` | BWR systems (vessel solve, downcomer, steel, level instruments; 1-D axial kinetics, fuel, decay heat, bottom-entry rod groups and the CRD pump, core voids; recirculation pump, MG set, jet pump; rated conditions, steam line valves, SRVs; HP and LP turbines with Stodola stage pressures, pass-through MSR, shaft, generator, grid breaker, power–load unbalance; condenser, circulating water, condenser air; condensate and feed train, heaters and drains, storage tank; suppression pool; reactor protection: trips, latches, mode switch, event log). Import `../common.ts` and each other (no cycles); one system per module so a roadmap step touches one. |
+| `src/bwr/pumps.ts` | BWR pump heat: centrifugal shaft-power curves, the temperature rise each pump gives its water, the feed pump turbine's drive steam (header steam → condenser). Imports `../common.ts` and `steam.ts`; used by `feed.ts`, `recirc.ts`, `sim.ts`. See docs/bwr.md, "Pump heat". |
+| `src/bwr/control.ts` | BWR automatic control (pressure regulator on the control and bypass valves, with the EHC speed/load channel: load set on the grid, speed governor off it, feedwater level (three- or single-element, operator-selected) cascaded onto the feed valve with the scram level setdown, single-element startup level control on the startup feed valve, feed pump speed, core flow on the MG set, min-flow valve, heater drain levels, split-range hotwell makeup/reject, cleanup reject; rods, SRVs and the pump switches are manual; protection is in the plant, not here). Imports `../common.ts`, not `sim.ts`. |
+| `tests/pwr/helpers.mjs` | Imports the PWR modules in Node as namespaces `common`, `phys` (sim.ts), `ctrl` (control.ts), plus `run` (plant + controller), `runPlant` (fixed command) and `ctlOf(s)`. Tests never load the pages. |
 | `tests/pwr/physics.test.mjs` | PWR regression tests (node:test, no deps), one `describe('pwr: physics')` group. |
 | `tests/bwr/*.test.mjs` | BWR regression tests, one file per system, each one `describe('bwr: <system>')` group (`plant.test.mjs` the vessel and whole plant; `helpers.mjs` holds the shared runners and rated state). |
 | `docs/physics.md` | PWR model equations, state variables, controllers, constants, validation numbers. |
@@ -35,24 +35,26 @@ Pages stay at the repo root (so the raw.githack URLs don't change); scripts are 
 | `tools/build.mjs` | `npm run build`: packs each page into one self-contained file in `dist/` (git-ignored): esbuild bundles the page's module script with everything it imports into one inline script, and the Geist font (npm `@fontsource-variable/geist`, latin + latin-ext) is inlined as base64 woff2 in place of the Google Fonts links. The footer gets ` · build <sha>`. Fails if a page still references any file or host. The built pages open from `file://`. Dev dependencies: `esbuild`, `@fontsource-variable/geist` (`npm ci`). |
 | `tools/screenshot.mjs` | Playwright (Node): renders both pages at 3 widths × light/dark (`--page` for one), fails on JS errors or horizontal overflow. Serves the repo itself over http. `--dist` renders the built pages instead and also opens each from `file://` offline, checking that the script finished and the inlined font loaded. |
 | `wrangler.jsonc` | Cloudflare Workers config: static assets from `dist/`, no Worker script. Dev dependency `wrangler` (pinned). |
-| `tools/serve.mjs` | Dependency-free static server for `npm run serve` (port 8000, or `node tools/serve.mjs <port>`); also exports `serve(port)`. |
-| `tools/vapour-table.mjs` | Regenerates the superheated-steam table `VT` in `src/pwr/sim.js` from IAPWS-IF97 region 2. |
-| `.github/workflows/test.yml` | GitHub Actions: runs `npm test` (Node 24) on every pull request and on pushes to `main`; shows as the "Tests" check on PRs. The build is not run here: the host (Cloudflare Workers Builds) builds and checks it. |
+| `tools/serve.mjs` | Static server for `npm run serve` (port 8000, or `node tools/serve.mjs <port>`); serves `.ts` as JavaScript with the types stripped (esbuild); also exports `serve(port)`. |
+| `tsconfig.json` | TypeScript settings for `npm run typecheck` (`tsc`, no output): strict except `noImplicitAny`, `erasableSyntaxOnly` (no `enum`, `namespace` or parameter properties, so Node can strip the types), imports with `.ts` extensions. Covers `src/` only. |
+| `tools/vapour-table.mjs` | Regenerates the superheated-steam table `VT` in `src/pwr/sim.ts` from IAPWS-IF97 region 2. |
+| `.github/workflows/test.yml` | GitHub Actions: runs `npm ci`, `npm run typecheck` and `npm test` (Node 24) on every pull request and on pushes to `main`; shows as the "Tests" check on PRs. The build is not run here: the host (Cloudflare Workers Builds) builds and checks it. |
 
 ## Commands
 
 ```bash
-npm test                      # all regression suites, tests/*/*.test.mjs (~2.5 min)
+npm test                      # all regression suites, tests/*/*.test.mjs (~2.5 min; Node ≥ 22.18 runs the .ts sources directly)
+npm run typecheck             # tsc --noEmit over src/
 npm run test:bwr              # BWR only (tests/bwr); npm run test:pwr for the PWR (~7 s)
 node --test --test-name-pattern='bwr: rps' tests/bwr/*.test.mjs   # one group
 npm run shots                 # screenshots into shots/ (needs: npm i -D playwright && npx playwright install chromium)
 node tools/screenshot.mjs --chrome /usr/bin/google-chrome   # use an existing Chrome
-npm run serve                 # http://localhost:8000 (index.html can't be opened from file://)
+npm run serve                 # http://localhost:8000 and /pwr.html (the pages can't be opened from file://; needs npm ci)
 npm ci && npm run build       # single-file pages into dist/ (these do open from file://)
 npm run shots:dist            # screenshots + file:// check of the built pages
 ```
 
-Always run `npm test` after touching any of the scripts, and the screenshot
+Always run `npm run typecheck` and `npm test` after touching any of the scripts, and the screenshot
 tool after any CSS/markup/drawing change. After changing a page's `<head>`, its font links, its module
 script or `tools/build.mjs`, also run `npm run build && npm run shots:dist`.
 
@@ -60,14 +62,18 @@ script or `tools/build.mjs`, also run `npm run build && npm run shots:dist`.
 
 ### Scripts
 
-Each is an ES module with no build step: browsers and Node load the same files. Everything the page
-or the tests use is in the `export {…}` list at its end — add a new function there to make it
-available. Imports use relative paths with the `.js` extension (`../common.js`). Dependencies:
-each page's `sim.js` and `control.js` import `src/common.js`; neither imports the other. Anything both need
-goes into `common.js`. No globals: in devtools use `await import('./src/pwr/sim.js')`. Modules don't load
+Each is a TypeScript ES module. Node (≥ 22.18) runs them directly by stripping the types, so the tests need
+no build; `npm run serve` strips them for the browser, and `npm run build` bundles them. Only erasable
+syntax: type annotations, `type`/`interface`, `as`, no `enum`, `namespace` or parameter properties
+(`erasableSyntaxOnly`); type-only imports use `import type`. Types are being added module by module:
+`noImplicitAny` is off for now and large state objects are `Rec` (`Record<string, any>`, in common.ts).
+Everything the page or the tests use is in the `export {…}` list at its end — add a new function there to make it
+available. Imports use relative paths with the `.ts` extension (`../common.ts`). Dependencies:
+each page's `sim.ts` and `control.ts` import `src/common.ts`; neither imports the other. Anything both need
+goes into `common.ts`. No globals: in devtools (under `npm run serve`) use `await import('./src/pwr/sim.ts')`. Modules don't load
 from `file://`; the page shows a warning there (and whenever its module script failed to finish).
 
-### src/common.js — shared
+### src/common.ts — shared
 
 - `satX(T)` exact Wagner–Pruss saturation equations → `[p, dp/dT, ρf, ρg, hf, hg]` (SI).
 - `sat(T)` fast linear interpolation in a 0.02 K table built from `satX`; returns a **shared,
@@ -77,7 +83,7 @@ from `file://`; the page shows a warning there (and whenever its module script f
   as one proportional group (`QP` 415 kW, `hp` fraction) and `NB` = 3 on/off backup groups (`QB` 462 kW). The plant clamps commands to `LIM`, and the
   controller's anti-windup uses the same limits.
 
-### src/pwr/sim.js — the PWR plant
+### src/pwr/sim.ts — the PWR plant
 
 **Pure physics, no DOM, no M/A, no setpoints.**
 - `kap(°C)` approximate isothermal compressibility of liquid (1/Pa).
@@ -96,12 +102,12 @@ from `file://`; the page shows a warning there (and whenever its module script f
   `u = {ch, ld, sp kg/s, hp 0–1, hb groups, rel 0–1, n2 0–1, heat W}` (see docs/physics.md). It clamps to `LIM` and
   applies the plant's own protection (heater trip below 12 % level, safety valve); `s.f` records
   what was applied.
-- `API` version number (`const API`, exported): bump it (and `SIM_API` in index.html) when the state or `s.d` fields the page
-  reads change; the page warns when a cached older sim.js is loaded beside it.
+- `API` version number (`const API`, exported): bump it (and `SIM_API` in pwr.html) when the state or `s.d` fields the page
+  reads change; the page warns when a cached older sim.ts is loaded beside it.
 - `fault(s)` why the model must stop (`'dry'|'range'|'critical'|'boiling'`) or `''`; the page maps
   codes to the alert text.
 
-### src/pwr/control.js — PWR automatic control
+### src/pwr/control.ts — PWR automatic control
 
 - `init()` controller memory `cs = {iL, iC, hold, porv, hb, dem}`, kept apart from the plant state.
 - Heaters: `propH(ep)` proportional group from the pressure error; `backH(n, ep)` backup groups staged
@@ -113,13 +119,13 @@ from `file://`; the page shows a warning there (and whenever its module script f
 - `engage(cs,c)` bumpless preload of the inventory integrators (on an inventory-mode change).
 - `relHys(set)` relief reclose hysteresis.
 
-### index.html — presentation
+### pwr.html — presentation
 
 A small classic `<script>` warns in `#alert` on `load` if `window.PZready` is unset (module failed or
 `file://`). Then the page's own `<script type="module">`, which sets `PZready` as its last line. Order:
 
-1. Imports: named from `common.js`; `sim.js` as namespace `PZSim` (so the `API` check sees a stale
-   cached copy as `undefined` rather than a link error), destructured; `control.js` as namespace `Ctl`. The page keeps `s` (plant) and `cs` (controller).
+1. Imports: named from `common.ts`; `sim.ts` as namespace `PZSim` (so the `API` check sees a stale
+   cached copy as `undefined` rather than a link error), destructured; `control.ts` as namespace `Ctl`. The page keeps `s` (plant) and `cs` (controller).
 2. DOM wiring: `ids`/`checks`/`fmt`/`readCtl()` map controls → `ctl` (SI units except where noted:
    `hp` proportional heaters %; `hb` backup heater groups on; `heat` MW, signed net heat to coolant; flows kg/s; `set`, `relSet` stored in Pa; `relMan` relief opening %;
    `inv` is `'pres'|'lev'`; `n2` nitrogen supply valve opening % (always manual, no M/A); `pzMode` is `'pres'|'dT'` (heater/spray logic), `dT` the pressuriser − coolant target in K; `auto` is `{ch,ld,hp,hb,sp,rel}` booleans, one per actuator). Manual controls sit
@@ -138,7 +144,7 @@ A small classic `<script>` warns in `#alert` on `load` if `window.PZready` is un
    `drawVessel()` (canvas mimic: pressuriser + reactor vessel joined by surge and spray lines, zone temperatures, particles). Charts redraw at ~7 Hz; canvas every frame.
 6. `frame()` rAF loop. Sim time step depends on speed: `ctl_dt()` = 0.25/0.5/1/2 s (≤20×, ≤50×, ≤200×, above). Speed buttons (Pause, 1×…1000×) set `speed`/`running`.
 
-### The BWR page (bwr.html, src/bwr/sim.js, src/bwr/control.js)
+### The BWR page (index.html, src/bwr/sim.ts, src/bwr/control.ts)
 
 Same split and conventions as the PWR page: the plant never decides M/A, the controller produces
 demands every step and `command` picks demand or operator value per actuator (`mg` MG set speed, `n` feed pump
@@ -146,16 +152,16 @@ speed, `fv` feed valve, `sfv` startup feed valve, `rv` min-flow valve, `hdv`/`ld
 reject, `rw` cleanup reject, `cv` control valve, `bp` bypass valve have M/A; the rod groups `rods` and the CRD pump `crd`, the recirculation pump
 breaker, MSIV and stop valve switches, the generator breaker (`breaker(s, close)`, an operator action on the plant like `manualScram`; load set `mw` and speed set `nset` are controller settings), extraction valves `ext`/`exl`, pump run switches `cp`/`fp`/`hdp`, the
 condenser line-up and the per-valve SRV toggles `srv[]` are manual only; each SRV's spring opens it on pressure
-in the plant). Every valve, pump and breaker the operator works (switches, and the valve positions and pump speeds with their M/A) is a transparent button over its symbol on the mimic (`MIM` in bwr.html; `drawVessel` places each
-through `hot()`): a click opens its faceplate (docs/mimic-controls.md, the approved design). Those sliders stay as hidden inputs; the control panel keeps the rods and the setpoints. Reactor protection (`src/bwr/rps.js`) runs inside `step()`: latched trips scram, isolate, trip the
+in the plant). Every valve, pump and breaker the operator works (switches, and the valve positions and pump speeds with their M/A) is a transparent button over its symbol on the mimic (`MIM` in index.html; `drawVessel` places each
+through `hot()`): a click opens its faceplate (docs/mimic-controls.md, the approved design). Those sliders stay as hidden inputs; the control panel keeps the rods and the setpoints. Reactor protection (`src/bwr/rps.ts`) runs inside `step()`: latched trips scram, isolate, trip the
 turbine and the feed pump whatever the switches say; `reset(s)` clears only trips whose signal has cleared, the
 page's Scram button is `manualScram`, the mode switch `setMode`. `init({rps:false})` gives the bare physics
 (the physics tests use it through tests/bwr/helpers.mjs). The vessel is one rigid volume: totals `M`, `U`,
 saturated steam `Mv` and its void part `Mb`, with a downcomer region (`udc`); each step solves the saturation
 temperature at which water and steam fill the vessel. Level includes the voids (swell); `d.collapsed` is water
 alone. The core heat comes from 1-D axial kinetics (`u.heat` as a number is a fixed-heat test hook). See
-docs/bwr.md, "Code layout", for the step order and the per-module state. `API` in src/bwr/sim.js and
-`SIM_API` in bwr.html follow the same versioning rule as the PWR `API` (the BWR sim is imported as a namespace too). Equations in docs/bwr.md; keep the
+docs/bwr.md, "Code layout", for the step order and the per-module state. `API` in src/bwr/sim.ts and
+`SIM_API` in index.html follow the same versioning rule as the PWR `API` (the BWR sim is imported as a namespace too). Equations in docs/bwr.md; keep the
 page's notes in step with its limitations.
 
 ## Conventions
@@ -202,34 +208,24 @@ no containment pressure).
 
 ## Publishing
 
-The repo is public; the page is opened straight from GitHub through raw.githack, which serves
-`index.html` and the scripts beside it from any branch or commit with the right content types. There is no build or deploy step:
-pushing a branch is publishing it.
-
-- Branch: `https://raw.githack.com/sati290/pressuriser-sim/<branch>/index.html`
-  (slashes in the branch name stay as-is, e.g. `.../claude/some-branch/index.html`).
-  raw.githack caches branch URLs for a few minutes, so a fresh push may take a moment to show.
-- Exact commit: `https://raw.githack.com/sati290/pressuriser-sim/<commit-sha>/index.html`.
-- `main`: `https://raw.githack.com/sati290/pressuriser-sim/main/index.html`.
-- The BWR page is `bwr.html` at the same places (e.g. `.../<branch>/bwr.html`).
-
-The old claude.ai artifact is no longer the live version; don't republish there.
+The repo is public. Browsers can't run the `.ts` sources, so the pages are published only as the built
+single-file pages.
 
 **Built pages:** `npm run build` writes the single-file pages to `dist/`. Cloudflare Workers (static assets,
 `wrangler.jsonc`, Worker `reactor-sim`; the name there must match the Worker's) builds them from the repo with
 Workers Builds: build command `npm run build`, deploy command `npx wrangler deploy`; other branches run `npx wrangler preview`, which needs the `previews` block in `wrangler.jsonc`.
 
-- `main` (production): `https://reactor-sim.sati290.workers.dev/` and `.../bwr.html`.
+- `main` (production): `https://reactor-sim.sati290.workers.dev/` (BWR) and `.../pwr.html` (PWR).
 - Other branches: preview URL `https://<branch>-reactor-sim.sati290.workers.dev/`, the branch name lower-cased
   with `/` and other non-alphanumerics turned into `-` (e.g. `claude-some-branch-reactor-sim...`). Cloudflare
   shortens long names; its build status on the PR has the exact link.
 
-Once the sources move to TypeScript, raw.githack can no longer run them and these built previews replace it.
+raw.githack no longer works (it serves the `.ts` files as they are), and the old claude.ai artifact is not the
+live version; don't republish there.
 
-**Version:** every change you push bumps the last number of `VERSION` in `src/version.js` by one (0.1.0 →
+**Version:** every change you push bumps the last number of `VERSION` in `src/version.ts` by one (0.1.0 →
 0.1.1 → …), once per push, whatever files changed. Keep `version` in package.json equal to it. Mention the new version in your reply. The owner
 uses the footer to check that the browser isn't showing a cached copy.
 
-**When you finish a task that changed `index.html` or any of the scripts, commit and push it, then end your reply with
-the raw.githack URL for the branch you pushed** (and the commit URL if the owner may want to compare
-versions).
+**When you finish a task that changed a page or any of the scripts, commit and push it, then end your reply with
+the Cloudflare preview URL for the branch you pushed** (as Cloudflare posts it on the PR).

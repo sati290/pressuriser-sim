@@ -1,34 +1,35 @@
 // BWR plant model: pure physics, no DOM, no automatic control. step() takes final actuator commands
-// (from the operator or from control.js; the plant can't tell). An ES module. It composes the
+// (from the operator or from control.ts; the plant can't tell). An ES module. It composes the
 // per-system modules, each with pure functions and its own part of the state:
-//   vessel.js    reactor vessel geometry and the water–steam solve
-//   steam.js     rated conditions, main steam line and turbine/bypass valves, safety/relief valves
-//   turbine.js   HP and LP turbines (stage pressures), MSR, generator, shaft speed, grid breaker
-//   condenser.js main condenser, circulating water, condenser air removal
-//   feed.js      hotwell, condensate pump, polisher, LP heater, feed pump, min-flow line, HP heater,
+//   vessel.ts    reactor vessel geometry and the water–steam solve
+//   steam.ts     rated conditions, main steam line and turbine/bypass valves, safety/relief valves
+//   turbine.ts   HP and LP turbines (stage pressures), MSR, generator, shaft speed, grid breaker
+//   condenser.ts main condenser, circulating water, condenser air removal
+//   feed.ts      hotwell, condensate pump, polisher, LP heater, feed pump, min-flow line, HP heater,
 //                    feed valve, heater drains, condensate storage tank
-//   containment.js suppression pool
-//   rps.js       reactor protection: scram, isolation, turbine and feed pump trips (latched, logged)
-//   core.js      1-D axial kinetics, fuel, decay heat, control rod groups and drives, core voids
-//   recirc.js    recirculation pump on its MG set, jet pump, core flow, natural circulation
+//   containment.ts suppression pool
+//   rps.ts       reactor protection: scram, isolation, turbine and feed pump trips (latched, logged)
+//   core.ts      1-D axial kinetics, fuel, decay heat, control rod groups and drives, core voids
+//   recirc.ts    recirculation pump on its MG set, jet pump, core flow, natural circulation
 // Equations and constants are described in docs/bwr.md.
-import {sat,Tsat,clamp,hLiq,cpL,liqRho} from '../common.js';
-import {V,H,A,Z,TAU,VDC,solve,derive,dcMass,vesselInit,RAIR,KHV,vent} from './vessel.js';
-import {CST,UAS,UAL,TDW,steelStep,INCH,IZ,LV,toIn,fromIn,TAUF,RWMAX} from './vessel.js';
-import {SP,MODES,TRIPS,GROUP,inHgVac,rpsInit,rpsCheck,rpsReset,rpsMode,bpBlock,rpsActive,groups} from './rps.js';
-import {MPOOL,APOOL,TP0,UAP,TSW,TPMAX,PLIM,poolStep,poolLevel} from './containment.js';
-import {QR,QRP,PR,TFR,WR,SRV,NV,PB,BD,subF,wSRV,srvStep} from './steam.js';
-import {DPL,PL0,VWO,KT,BPF,KB,fcv,fcvInv,MSRATE,SVCLOSE,SVOPEN,CVRATE,BPRATE,steamLine,cvPos,valveStep} from './steam.js';
-import {VC,WCW,TCW,CPW,UA,PCMAX,condense,condSteady} from './condenser.js';
-import {expansion,turbineLine,stagePs,work,P1R,PXR,PLIR,ETAH,ETAL,NR,HIN,ETAG,PW0F,TRH,IVRATE,PLU,SYNC,TRP,tgInit,tgStep,breaker as tgBreaker,brkTrips,pluStep} from './turbine.js';
-import {UA0,RA,PATM,WLK,WRAD,VSJ,WSJ,VVP,WVB,VBRATE,PA0,PSB0,PSB1,PSJ0,PSJ1,PVP0,PVP1,pAir,yAir,blanket,sjSteam,sjCap,vpCap,airFlows,cwStep,cwTarget,TAUCW} from './condenser.js';
-import {NZ,STGT,GZ,RATED,steady,localFb,peak,fuelT,TREF,QC,WCR,BETA,LAMBDA,SRC,AV,AD,AM,MCF,RF,NG,NPOS,NOTCH,NROD,rodStep,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,DSUM,DL,DF,VCH,AF,LC,WMIN,voids,voidVol,cov,rodR,seq,rodsFor,coreInit,coreStep} from './core.js';
-import {WDR,HPR,HS,KPP,MGRATE,NMIN,TCD,mgStep,loopStep,recircInit,ERP,RCP,rpHeat,rpHeatAt} from './recirc.js';
-import {C0 as PC0,EMAX,DTMAX,ETAT,KFX,pump,shaft,beta,rise,fptDrop,fptCap} from './pumps.js';
+import {sat,Tsat,clamp,hLiq,cpL,liqRho} from '../common.ts';
+import type {Rec} from '../common.ts';
+import {V,H,A,Z,TAU,VDC,solve,derive,dcMass,vesselInit,RAIR,KHV,vent} from './vessel.ts';
+import {CST,UAS,UAL,TDW,steelStep,INCH,IZ,LV,toIn,fromIn,TAUF,RWMAX} from './vessel.ts';
+import {SP,MODES,TRIPS,GROUP,inHgVac,rpsInit,rpsCheck,rpsReset,rpsMode,bpBlock,rpsActive,groups} from './rps.ts';
+import {MPOOL,APOOL,TP0,UAP,TSW,TPMAX,PLIM,poolStep,poolLevel} from './containment.ts';
+import {QR,QRP,PR,TFR,WR,SRV,NV,PB,BD,subF,wSRV,srvStep} from './steam.ts';
+import {DPL,PL0,VWO,KT,BPF,KB,fcv,fcvInv,MSRATE,SVCLOSE,SVOPEN,CVRATE,BPRATE,steamLine,cvPos,valveStep} from './steam.ts';
+import {VC,WCW,TCW,CPW,UA,PCMAX,condense,condSteady} from './condenser.ts';
+import {expansion,turbineLine,stagePs,work,P1R,PXR,PLIR,ETAH,ETAL,NR,HIN,ETAG,PW0F,TRH,IVRATE,PLU,SYNC,TRP,tgInit,tgStep,breaker as tgBreaker,brkTrips,pluStep} from './turbine.ts';
+import {UA0,RA,PATM,WLK,WRAD,VSJ,WSJ,VVP,WVB,VBRATE,PA0,PSB0,PSB1,PSJ0,PSJ1,PVP0,PVP1,pAir,yAir,blanket,sjSteam,sjCap,vpCap,airFlows,cwStep,cwTarget,TAUCW} from './condenser.ts';
+import {NZ,STGT,GZ,RATED,steady,localFb,peak,fuelT,TREF,QC,WCR,BETA,LAMBDA,SRC,AV,AD,AM,MCF,RF,NG,NPOS,NOTCH,NROD,rodStep,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,DSUM,DL,DF,VCH,AF,LC,WMIN,voids,voidVol,cov,rodR,seq,rodsFor,coreInit,coreStep} from './core.ts';
+import {WDR,HPR,HS,KPP,MGRATE,NMIN,TCD,mgStep,loopStep,recircInit,ERP,RCP,rpHeat,rpHeatAt} from './recirc.ts';
+import {C0 as PC0,EMAX,DTMAX,ETAT,KFX,pump,shaft,beta,rise,fptDrop,fptCap} from './pumps.ts';
 import {WTR,H0,KPU,KLN,KV,FRATE,NRATE,HWM,MKMAX,TMK,THW,PCD,TTD,PE,KXT,fwFlow,fwValve,heater,heaterT,heatBalance,hotwellMix,
   PEL,KXL,TLPD,HC0,HF0,KCP,KPOL,KLP,KFP,ZS,HWD,NPR,PLO,TLO,WMIN as WMINF,KR,RRATE,network,shutoff,heaterL,train,suction,cpFlow,
   THPI,HDP0,ZDT,KDPP,KDVL,KDVH,KDDH,KDDL,WSD,WSLD,WDD,VHS,VLS,LFL,LDU,XD0,MHS,MLS,DPD,mixT,dpFlow,tubes,dumpX,Thf,
-  CSTM,HCST,CRATE,KMU,KRJ,muFlow,rjBack,RSU,TK,PGR,lineAt,WFD,TMD,CPP,FPP,DPP,ECP,EFP,EDP,fpSteam} from './feed.js';
+  CSTM,HCST,CRATE,KMU,KRJ,muFlow,rjBack,RSU,TK,PGR,lineAt,WFD,TMD,CPP,FPP,DPP,ECP,EFP,EDP,fpSteam} from './feed.ts';
 // heater drain valves (HP drain valve, LP drain pump discharge valve) travel at most DRATE per second
 const DRATE=0.1;
 // Scram: the rods go in and core heat falls to the fission tail plus decay heat, a fraction of the
@@ -39,7 +40,7 @@ const DRATE=0.1;
 const decayFrac=t=>{t=Math.max(0,t);return 0.935*(0.93*Math.exp(-t/2)+0.06*Math.exp(-t/10)+0.01*Math.exp(-t/80))+0.065*(1+t)**-0.2};
 // hotwell makeup water enthalpy
 const HMK=sat(TMK).hf;
-// CRD pump (pumps.js): constant speed, from the storage tank to about 1 MPa over the vessel (its
+// CRD pump (pumps.ts): constant speed, from the storage tank to about 1 MPa over the vessel (its
 // flow control valve takes the rest), 50 % efficient; its heat warms the drive water (about 60 kW)
 const CRDP=pump(WCRD,PR+1e6-PATM,995,0.5);
 // SJAE motive steam supply pressure: the main steam header
@@ -59,7 +60,7 @@ const motiveP=s=>s.Pl??s.d.P;
 // filling the dome to atmospheric pressure (P is then ignored)}
 const init=o=>{
   if(o.air)o={...o,P:sat((o.Tl??20)+273.15).p};
-  const s={t:0,wcw:WCW,vb:0,ms:[o.ms??1,o.ms??1],sv:o.sv??1,cv:o.cv||0,bp:o.bp||0,fv:o.fv||0,sfv:o.sfv||0,n:o.n||0,
+  const s:Rec={t:0,wcw:WCW,vb:0,ms:[o.ms??1,o.ms??1],sv:o.sv??1,cv:o.cv||0,bp:o.bp||0,fv:o.fv||0,sfv:o.sfv||0,n:o.n||0,
     xr:o.xr||0,fpt:false,tlo:0,xdh:o.xdh??XD0,xdl:o.xdl??XD0,Mhs:(o.hs??0.5)*MHS,Mls:(o.ls??0.5)*MLS,fail:{},
     Mcst:(o.cst??0.7)*CSTM,Tcst:TMK,xmu:o.xmu||0,xrj:o.xrj||0,
     Mh:(o.hw??0.5)*HWM,spr:Array(NV).fill(false),scram:null,tau:{...TAU,...o.tau}};
@@ -82,7 +83,7 @@ const init=o=>{
      Qp=rpHeat(rc,liqRho(T-dh/cp,P));if(o.q==null)Q=Math.max(0,Q0-Qp)}
    s.rc=rc;s.core=coreInit(Q,T,T-dh/cp,v,o.rods);s.core.W=W;s.core.dh=dh+dha;s.Mb=rg*voidVol(s.core);s.Mfl=0;dh0=dh}
   vesselInit(s,{...o,dh:dh0});
-  if(o.air){const e=solve({M:s.M,U:s.U,Mv:s.Mv,T0:s.d.T,Mdc:s.d.Mdc,udc:s.udc});s.Ma=Math.max(0,PATM-e.P)*(V-e.Vl)/(RAIR*e.T);s.d=derive(s,e)}
+  if(o.air){const e=solve({M:s.M,U:s.U,Mv:s.Mv,T0:s.d.T,Mdc:s.d.Mdc,udc:s.udc}) as Rec;s.Ma=Math.max(0,PATM-e.P)*(V-e.Vl)/(RAIR*e.T);s.d=derive(s,e)}
   s.rps=rpsInit(o.mode??(o.P>=6e6?'run':'startup'),o.rps===false);
   s.Ts=o.ts!=null?o.ts+273.15:(UAS*s.d.Tl+UAL*TDW)/(UAS+UAL);s.pool={M:MPOOL,T:o.tpool!=null?o.tpool+273.15:TP0};
   // condenser and hotwell start steady for the initial steam flow (turbine exhaust; the heater drains are
@@ -92,7 +93,7 @@ const init=o=>{
   const P=s.d.P,hg=sat(s.d.T).hg,vac=o.vac!==false,sjf=pc=>vac?Pl=>sjSteam(Pl,pc):null;
   {const nw=network({cp:true,n:s.n,x:s.fv,xs:s.sfv,xr:s.xr,P,pc:PCD,Mh:s.Mh,Thw:THW,dp:DPD});s.Pfp=shaft(FPP,s.n,nw.wp,nw.Pd-nw.Ps)}
   const fdf=pc=>s.Pfp>0?Pl=>{const dh=fptDrop(Pl,pc);return dh>0?Math.min(fptCap(Pl,pc,WFD),s.Pfp/dh):0}:null;
-  let Tc=TCW+0.1,ht=null,sl=steamLine(P,PCD,s,P,sjf(PCD),fdf(PCD));
+  let Tc=TCW+0.1,ht:Rec={},sl=steamLine(P,PCD,s,P,sjf(PCD),fdf(PCD));
   // air: steady against the SJAE in service (in-leakage plus radiolytic gas, taken ∝ the initial steam
   // flow), or (vac false) a shell open to atmosphere, full of air at the circulating water temperature
   const MaV=T=>{const c=sjCap(P,sat(T).p+PA0);return c>0?(WLK+WRAD*Math.min(1,sl.w/WR))*VC/(VSJ*c):0};
@@ -100,7 +101,7 @@ const init=o=>{
   // starting from the extractions in their rated proportion; the windage heat goes to the exhaust steam
   // (breaker closed, at grid speed, when steam passes the turbine)
   const brk=o.brk??sl.wt>0.02*WR;
-  let wsH=0,wsL=0,w0=0,line=null,pc=PCD,wk={hp:0,lp:0};
+  let wsH=0,wsL=0,w0=0,line:any=null,pc=PCD,wk={hp:0,lp:0};
   for(let i=0;i<10;i++){const pa=pAir(MaV(Tc),Tc);pc=sat(Tc).p+pa;sl=steamLine(P,pc,s,P,sjf(pc),fdf(pc));w0=sl.wt;
     if(!i){wsH=w0/WTR*WSD;wsL=w0/WTR*WSLD}
     line=turbineLine(stagePs(TK,w0,wsH,wsL,pc,sl.Pl),hg);
@@ -265,12 +266,12 @@ const step=(s,u,dt)=>{
   s.vb+=clamp((u.vb?1:0)-s.vb,-VBRATE*dt,VBRATE*dt);
   const Pm=motiveP(s),vp=!!u.vp,wsj=sl.wsj,fsj=wsj>0?1:0,wt=sl.wt,wb=sl.wb;
   const af=airFlows(pc0,s.cd.Tc,{Q,share:wst+wsrv>0?wst/(wst+wsrv):0,sj:fsj,Pm,vp,vb:s.vb,dt});
-  // turbine (turbine.js): stage pressures from the turbine flow, the last step's extraction flows and the
+  // turbine (turbine.ts): stage pressures from the turbine flow, the last step's extraction flows and the
   // condenser pressure (Stodola), the expansion line through the HP turbine, the MSR and the LP turbine;
   // extractions to the LP heater (condensate flow; the cascaded HP drains flash in its shell) and the HP
   // heater (feed flow, entering at the condensate and pumped drains mixed), the rest to the condenser.
   // Flooded tubes heat less.
-  // Pump heat (pumps.js): the condensate pump warms the condensate before the LP heater, the drain pump
+  // Pump heat (pumps.ts): the condensate pump warms the condensate before the LP heater, the drain pump
   // the drains it forwards, the feed pump the feed before the HP heater (Tm its suction, Tp the HP inlet).
   const dpc=nw.Pcd-nw.Pin,Pcp=cp?shaft(CPP,1,nw.wcp,dpc):0,dTcp=rise(Pcp,nw.wcp,dpc,s.Thw,nw.Pin,0.02*CPP.W),Tcp=s.Thw+dTcp;
   const aH=tubes(LH),aL=tubes(LL),line=turbineLine(stagePs(TK,wt,s.f.ws||0,s.f.wsl||0,pc0,sl.Pl),hg),lp=heaterL(wt,exl,nw.wl,Tcp,line,wdh>0?[[wdh,hdH]]:[],aL);

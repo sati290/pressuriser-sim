@@ -5,7 +5,7 @@ import { common, B, near, runPlant, rated, RATED_U, W0, P0, NOFEED } from './hel
 
 describe('bwr: pumps', () => {
   test('pump curves: rated shaft power, about half at shutoff, affinity with speed; the hydraulic power over EMAX at most', () => {
-    near(B.RCP.P / B.QRP, 1, 0.01, 'rated recirculation pump heat in the rated heat balance (src/bwr/steam.js QRP)');
+    near(B.RCP.P / B.QRP, 1, 0.01, 'rated recirculation pump heat in the rated heat balance (src/bwr/steam.ts QRP)');
     near(B.shaft(B.FPP, 1, B.FPP.W, B.FPP.dp), B.FPP.P, 1e-6, 'feed pump at rated');
     near(B.FPP.P / 1e6, 16.3, 0.5, 'feed pump about 16 MW');
     near(B.shaft(B.FPP, 1, 0, B.FPP.dp) / B.FPP.P, B.PC0, 1e-9, 'shutoff');

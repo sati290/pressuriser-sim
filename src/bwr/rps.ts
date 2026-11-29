@@ -1,15 +1,15 @@
 // BWR reactor protection: the reactor protection system (RPS) scram trips, the main steam isolation
-// logic and the turbine and feed pump trips. Pure functions, no DOM. An ES module; imports common.js and
-// the system modules for their constants only. sim.js runs it inside step(): protection is part of the
+// logic and the turbine and feed pump trips. Pure functions, no DOM. An ES module; imports common.ts and
+// the system modules for their constants only. sim.ts runs it inside step(): protection is part of the
 // plant, not a controller, so it has no M/A and acts whatever the operator's switches say. See docs/bwr.md.
 //
 // Each trip compares one signal from the start-of-step state with its setpoint. A trip that fires latches
 // (seals in) and is logged; it stays in until the operator resets it and its signal has cleared. Some trips
 // are bypassed by the mode switch (Shutdown, Startup, Run) or by low power, as in the plant. Setpoints are
 // typical BWR/4 values from technical specifications and training material; plants differ, so they are
-// labelled typical, not those of one plant. Level setpoints are inches above instrument zero (vessel.js).
-import {psig} from './steam.js';
-import {LV} from './vessel.js';
+// labelled typical, not those of one plant. Level setpoints are inches above instrument zero (vessel.ts).
+import {psig} from './steam.ts';
+import {LV} from './vessel.ts';
 // condenser pressure from inches of mercury vacuum (against a standard atmosphere)
 const inHgVac=x=>101325-x*3386.39;
 // Setpoints (Pa abs, fractions of rated, inches above instrument zero):
@@ -65,7 +65,7 @@ const rpsCheck=(r,g,t)=>{
 // reset: clears every latched trip whose signal has cleared (or that its mode now bypasses); those still
 // present stay in. Returns the trips left latched.
 const rpsReset=(r,g,t)=>{
-  g.mode=r.mode;const left=[];
+  g.mode=r.mode;const left:string[]=[];
   for(const tr of TRIPS)if(r.lat[tr.k]){if(on(tr,g)&&tr.f(g))left.push(tr.t);else delete r.lat[tr.k]}
   log(r,t,left.length?`Reset: still in: ${left.join(', ')}`:'Reset');
   return left;

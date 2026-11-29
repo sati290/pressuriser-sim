@@ -35,7 +35,7 @@ nitrogen compression (see docs/physics.md). Follow-ups:
 12. Units toggle (SI / psi-°F).
 13. Annotated recorder (mark mode changes on the time axis).
 
-## BWR page (bwr.html)
+## BWR page (index.html)
 
 docs/roadmap.md orders the BWR work; docs/bwr.md, "Not modelled", lists what is missing. Done from this list
 (feed train, condenser, turbine and bypass valves, kinetics with feedback, recirculation, automatic scram,

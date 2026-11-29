@@ -28,7 +28,7 @@
 - Compressed liquid: u ≈ u_f(T); ρ(T,P) = ρ_f(T) / (1 − κ(T)·(P − p_sat(T))).
   So P(ρ,T) = p_sat(T) + (1 − ρ_f/ρ)/κ. κ from a table (0.44 /GPa at 50 °C … 3 /GPa at 340 °C).
 - Liquid enthalpy at (T,P): h ≈ h_f(T) + (P − p_sat)/ρ_f.
-- Superheated steam (`vap(ρ, u)` in sim.js): at constant density ρ = ρ″(Ts) and T = Ts + θ,
+- Superheated steam (`vap(ρ, u)` in sim.ts): at constant density ρ = ρ″(Ts) and T = Ts + θ,
   P − p_sat(Ts) = a1·θ + a2·θ², u − u″(Ts) = b1·θ + b2·θ², with a1, a2, b1, b2 tabulated against Ts
   (`VT`, 40–365 °C) from IAPWS-IF97 region 2 by `tools/vapour-table.mjs` (slopes at θ → 0, curvature fitted
   at 20 K). Within ~1 % up to 10 K superheat, ~3 % at 40 K. Above ~350 °C (16.5 MPa) saturated steam is in
@@ -42,9 +42,9 @@ Tests: `tests/pwr/physics.test.mjs` (one `describe('pwr: physics')` group; runne
 
 | File | Imported as | Contents |
 |---|---|---|
-| `src/common.js` | named imports | Steam tables (`satX`, `sat`, `Tsat`), `clamp`, actuator limits `LIM`. Used by both of the others (and the BWR side) |
-| `src/pwr/sim.js` | `PZSim` (namespace) | The plant: state, `init`, `step(s, u, dt)`, `fault`. Knows nothing about M/A or setpoints |
-| `src/pwr/control.js` | `Ctl` (namespace) | Automatic control: its own memory, demands, and the final command `u` |
+| `src/common.ts` | named imports | Steam tables (`satX`, `sat`, `Tsat`), `clamp`, actuator limits `LIM`. Used by both of the others (and the BWR side) |
+| `src/pwr/sim.ts` | `PZSim` (namespace) | The plant: state, `init`, `step(s, u, dt)`, `fault`. Knows nothing about M/A or setpoints |
+| `src/pwr/control.ts` | `Ctl` (namespace) | Automatic control: its own memory, demands, and the final command `u` |
 
 Each step the page (and the tests' `run`) calls `u = Ctl.update(cs, s, c, dt)` and then
 `PZSim.step(s, u, dt)`, with the same dt, so the controller sees the plant state at the start of the step.
@@ -95,7 +95,7 @@ last steam (below `MVMIN`, no nitrogen) condenses. As Mn → 0 the gas tends to 
 `init` builds water at Tpz (solid), a bubble with water and steam at T_sat(P), or a cushion with water and
 gas at Tpz, saturated steam plus nitrogen making up P − p_sat(Tpz).
 
-## Control step `Ctl.update(cs, s, c, dt)` (control.js)
+## Control step `Ctl.update(cs, s, c, dt)` (control.ts)
 
 Manual control is primary. The automatic logic runs every step (`demands(cs, s, c, dt)`) and writes a
 demand for each actuator to `cs.dem`. `command(cs, c)` then builds the plant command: an actuator
@@ -139,7 +139,7 @@ value (`c.ch, c.ld, c.sp` kg/s, `c.hp` %, `c.hb` groups, `c.relMan` %), converte
 
 The controller reads the plant state directly (ideal, instantaneous measurements).
 
-## Plant step `PZSim.step(s, u, dt)` (sim.js)
+## Plant step `PZSim.step(s, u, dt)` (sim.ts)
 
 `u = {ch, ld, sp (kg/s), hp (0–1), hb (backup groups on, rounded), rel (0–1), n2 (0–1), heat (W)}`, the final command.
 Heater power Q = hp·QP + hb·QB.
@@ -176,7 +176,7 @@ All transfers carry enthalpy and every region does its own boundary work, so wat
 energy are conserved between regions. The implicit surge solve is essential: RCS stiffness per kg is
 ~4–8 kPa when liquid, so an explicit coupling would oscillate whenever the pressuriser is solid.
 
-## Halts (`fault(s)` in sim.js; `physTick` stops on it)
+## Halts (`fault(s)` in sim.ts; `physTick` stops on it)
 
 Pressuriser dry, state solve error, P > 21.5 MPa, or RCS subcooling margin < 0 (the single-node
 RCS can't represent boiling).

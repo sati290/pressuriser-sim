@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Render the pages (index.html, bwr.html, with their scripts) headless at three widths × light/dark and
+// Render the pages (index.html the BWR, pwr.html the PWR, with their scripts) headless at three widths × light/dark and
 // report JS errors / horizontal overflow. Exits 1 if any page has either.
 //
 // --dist renders the built single-file pages in dist/ (npm run build first) and also opens each one from
 // file://, which they must survive with no server and no network.
 //
-// Usage:  node tools/screenshot.mjs [--dist] [--page index.html|bwr.html] [--wait SECONDS] [--speed 600] [--out shots/] [--chrome PATH]
+// Usage:  node tools/screenshot.mjs [--dist] [--page index.html|pwr.html] [--wait SECONDS] [--speed 600] [--out shots/] [--chrome PATH]
 // Needs:  Playwright for Node with a Chromium it can find: `npm i -D playwright && npx playwright
 //         install chromium`, or a global install on NODE_PATH, or --chrome /path/to/chrome.
 import { createRequire } from 'node:module';
@@ -36,7 +36,7 @@ mkdirSync(a.out, { recursive: true });
 const srv = await serve(0, { quiet: true });
 const b = await chromium.launch(a.chrome ? { executablePath: a.chrome } : {});
 let ok = true;
-for (const page of a.page ? [a.page] : ['index.html', 'bwr.html']) {
+for (const page of a.page ? [a.page] : ['index.html', 'pwr.html']) {
 const dir = a.dist ? 'dist/' : '';
 if (a.dist && !existsSync(join(ROOT, dir, page))) { console.error(`${dir}${page} missing: npm run build first`); process.exit(2); }
 const url = `http://127.0.0.1:${srv.address().port}/${dir}${page}`, pre = (a.dist ? 'dist-' : '') + (page === 'index.html' ? '' : page.replace(/\.html$/, '') + '-');
