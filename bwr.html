@@ -851,9 +851,9 @@ const drawVessel=dtReal=>{
   // heater drains (step 6): HP drain xhd down from the HP heater to the LP heater, its valve at yhdv; LP drain
   // down from the LP heater to the drain tank xdt at the bottom, drain pump xdpp, its valve xdv, into the condensate line at xj
   const xhd=xlh-6,yhdv=(yh1+ymf)/2+4,ydt=Hc-26,xdt=W*0.542,xdpp=W*0.52,xdv=W*0.503,xj=xr+20,xld=xlh-24;
-  // SRVs: a branch off the dome to the left into an inlet header xi; the NV valves side by side (rungs from yr0,
-  // srp apart) into the discharge line xs, down into the pool
-  const xs=30,xi=66,yst=Y(18.2),poolT=Y(7.0),poolB=yb,poolX0=14,poolX1=x0-58,yr0=yst+26,srp=clamp((poolT-yr0-90)/(NV-1),12,16),yr1=yr0+(NV-1)*srp;
+  // SRVs: a line out of the dome to the left at yst; the NV valves stand on it side by side (from qx0, ssp apart),
+  // each up into the discharge header yd over them, which runs left to xs and down into the pool
+  const xs=30,yst=Y(18.2),poolT=Y(7.0),poolB=yb,poolX0=14,poolX1=x0-58,qx0=xs+18,ssp=Math.min(20,(x0-14-qx0)/(NV-1)),qx1=qx0+(NV-1)*ssp,yd=yst-34;
   // the turbine control valve, just before the HP turbine
   const xv=W*0.555;
   // containment wall xc, MSIVs either side, bypass/reheat tee xb, stop valve xsv, HP turbine
@@ -869,8 +869,8 @@ const drawVessel=dtReal=>{
   // pipes first, the vessel drawn over their ends
   pipe([x1-6,ys,xh0+2,ys],14);
   {
-    pipe([x0+rad,yst,xi,yst,xi,yr1],8);pipe([xs,yr0,xs,poolT+20],8);
-    for(let i=0;i<NV;i++)pipe([xi,yr0+i*srp,xs,yr0+i*srp],3);
+    pipe([x0+rad,yst,qx0-4,yst],8);pipe([xs,poolT+20,xs,yd,qx1+2,yd],7);
+    for(let i=0;i<NV;i++)pipe([qx0+i*ssp,yst,qx0+i*ssp,yd],3);
     // CRD pump under the vessel: drive water from the storage tank into the bottom head, where the drives are
     pipe([x0+vw*0.62,yb-20,x0+vw*0.62,yb+18],4);
     // extraction steam from the HP turbine casing down to the heater (functional; the model takes it at a
@@ -1079,8 +1079,8 @@ const drawVessel=dtReal=>{
    cx.textAlign='left'}
   valve(xv,ys,false,vopen,wt>0.5);
   // one valve per SRV on its rung: open (hollow) by hand or on its spring, orange while it blows
-  for(let i=0;i<NV;i++){const y=yr0+i*srp,o=srvMan[i]||!!(f.spr&&f.spr[i]);valve((xs+xi)/2,y,false,o?1:0,o&&f.wsrv>0.5,0.55,true);hot('srv'+i,(xs+xi)/2,y,30,srp)}
-  const yvs=yr1+30;
+  for(let i=0;i<NV;i++){const x=qx0+i*ssp,y=(yst+yd)/2,o=srvMan[i]||!!(f.spr&&f.spr[i]);valve(x,y,true,o?1:0,o&&f.wsrv>0.5,0.55,true);hot('srv'+i,x,y,ssp,30)}
+  const yvs=yst+28;
   const vtxt=`${(vopen*100).toFixed(vopen<0.1&&vopen>0?1:0)} %`;
   cx.textAlign='left';lbl('Stop · control valves',xb+12,ys+40,col.mute);lbl((s.sv<0.001?'Stop shut · ':s.sv<0.999?`Stop ${(s.sv*100).toFixed(0)} % · `:'')+'Control '+vtxt,xb+12,ys+58,col.ink,true);if(wt>0.5)lbl(`${wt.toFixed(0)} kg/s to turbine`,xb+12,ys+76,col.mute);
   cx.textAlign='center';lbl('Main steam',(xm2+xb)/2,ys-34,col.mute);lbl(`${wst.toFixed(0)} kg/s`,(xm2+xb)/2,ys-16,col.ink,true);
