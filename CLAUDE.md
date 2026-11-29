@@ -29,6 +29,7 @@ Pages stay at the repo root (so the raw.githack URLs don't change); scripts are 
 | `tests/bwr/*.test.mjs` | BWR regression tests, one file per system, each one `describe('bwr: <system>')` group (`plant.test.mjs` the vessel and whole plant; `helpers.mjs` holds the shared runners and rated state). |
 | `docs/physics.md` | PWR model equations, state variables, controllers, constants, validation numbers. |
 | `docs/bwr.md` | BWR model equations, constants, controllers, validation numbers, what is not modelled. |
+| `docs/mimic-controls.md` | BWR mimic faceplates and symbols: short spec and the link to the approved design canvas. |
 | `docs/roadmap.md` | BWR roadmap: what is done (one line each) and the steps left, with the owner's decisions. |
 | `docs/backlog.md` | Ideas for next iterations, roughly prioritised. |
 | `tools/build.mjs` | `npm run build`: packs each page into one self-contained file in `dist/` (git-ignored): esbuild bundles the page's module script with everything it imports into one inline script, and the Geist font (npm `@fontsource-variable/geist`, latin + latin-ext) is inlined as base64 woff2 in place of the Google Fonts links. The footer gets ` · build <sha>`. Fails if a page still references any file or host. The built pages open from `file://`. Dev dependencies: `esbuild`, `@fontsource-variable/geist` (`npm ci`). |
@@ -145,9 +146,8 @@ speed, `fv` feed valve, `sfv` startup feed valve, `rv` min-flow valve, `hdv`/`ld
 reject, `rw` cleanup reject, `cv` control valve, `bp` bypass valve have M/A; the rod groups `rods` and the CRD pump `crd`, the recirculation pump
 breaker, MSIV and stop valve switches, the generator breaker (`breaker(s, close)`, an operator action on the plant like `manualScram`; load set `mw` and speed set `nset` are controller settings), extraction valves `ext`/`exl`, pump run switches `cp`/`fp`/`hdp`, the
 condenser line-up and the per-valve SRV toggles `srv[]` are manual only; each SRV's spring opens it on pressure
-in the plant). Every on/off switch (pumps, MSIVs, stop valve, generator breaker, head vent, condenser line-up, SRVs, pool
-cooling) is a transparent button over its symbol on the mimic (`MIM` in bwr.html; `drawVessel` places each
-through `hot()`), with a hover hint saying its state and what a click does; the control panel keeps the sliders. Reactor protection (`src/bwr/rps.js`) runs inside `step()`: latched trips scram, isolate, trip the
+in the plant). Every valve, pump and breaker the operator works (switches, and the valve positions and pump speeds with their M/A) is a transparent button over its symbol on the mimic (`MIM` in bwr.html; `drawVessel` places each
+through `hot()`): a click opens its faceplate (docs/mimic-controls.md, the approved design). Those sliders stay as hidden inputs; the control panel keeps the rods and the setpoints. Reactor protection (`src/bwr/rps.js`) runs inside `step()`: latched trips scram, isolate, trip the
 turbine and the feed pump whatever the switches say; `reset(s)` clears only trips whose signal has cleared, the
 page's Scram button is `manualScram`, the mode switch `setMode`. `init({rps:false})` gives the bare physics
 (the physics tests use it through tests/bwr/helpers.mjs). The vessel is one rigid volume: totals `M`, `U`,
@@ -217,7 +217,7 @@ The old claude.ai artifact is no longer the live version; don't republish there.
 
 **Built pages:** `npm run build` writes the single-file pages to `dist/`. Cloudflare Workers (static assets,
 `wrangler.jsonc`, Worker `reactor-sim`; the name there must match the Worker's) builds them from the repo with
-Workers Builds: build command `npm run build`, deploy command `npx wrangler deploy`.
+Workers Builds: build command `npm run build`, deploy command `npx wrangler deploy`; other branches run `npx wrangler preview`, which needs the `previews` block in `wrangler.jsonc`.
 
 - `main` (production): `https://reactor-sim.sati290.workers.dev/` and `.../bwr.html`.
 - Other branches: preview URL `https://<branch>-reactor-sim.sati290.workers.dev/`, the branch name lower-cased

@@ -1,8 +1,10 @@
 // Cloudflare Workers static assets: the built single-file pages in dist/, no Worker script.
-// Workers Builds runs `npm run build`, then `npx wrangler deploy`; see CLAUDE.md, "Publishing".
+// Workers Builds runs `npm run build`, then `npx wrangler deploy` (main) or `npx wrangler preview` (other branches); see CLAUDE.md, "Publishing".
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "reactor-sim",
   "compatibility_date": "2026-11-29",
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist" },
+  // branch previews: Workers Builds runs `npx wrangler preview` for non-production branches, which needs this block
+  "previews": {}
 }
