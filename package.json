@@ -1,11 +1,13 @@
 {
   "name": "pressuriser-sim",
-  "version": "0.1.56",
+  "version": "0.1.57",
   "private": true,
   "description": "Interactive PWR pressuriser + RCS simulator and BWR vessel page (ES modules, no build step)",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*/*.test.mjs",
+    "test:bwr": "node --test tests/bwr/*.test.mjs",
+    "test:pwr": "node --test tests/pwr/*.test.mjs",
     "shots": "node tools/screenshot.mjs",
     "serve": "node tools/serve.mjs"
   },

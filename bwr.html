@@ -410,14 +410,14 @@ addEventListener('load',()=>{if(window.PZready)return;const a=document.getElemen
   a.classList.add('on')});
 </script>
 <script type="module">
-// steam tables in common.js; plant in bwr-sim.js (pure physics); automatic control in bwr-control.js
-import {sat,Tsat,clamp,hLiq} from './common.js';
-// namespace import: a cached older bwr-sim.js without a newer export gives undefined, not a link error
-import * as BWRSim from './bwr-sim.js';
-import * as Ctl from './bwr-control.js';
-import {VERSION} from './version.js';
+// steam tables in common.js; plant in src/bwr/sim.js (pure physics); automatic control in src/bwr/control.js
+import {sat,Tsat,clamp,hLiq} from './src/common.js';
+// namespace import: a cached older src/bwr/sim.js without a newer export gives undefined, not a link error
+import * as BWRSim from './src/bwr/sim.js';
+import * as Ctl from './src/bwr/control.js';
+import {VERSION} from './src/version.js';
 const {init,step,fault,Z,H,NV,SRV,BD,THW,H0,PC,heatBalance,fwValve,shutoff,PLO,TLO,WMIN,LV,PLIM,cvPos,KB,BPF,WR,WSJ,QC,WCR,BETA,WDR}=BWRSim;
-// bwr-sim.js and this page must be the same version; raw.githack caches each file separately for a few minutes
+// src/bwr/sim.js and this page must be the same version; raw.githack caches each file separately for a few minutes
 const SIM_API=16,simStale=BWRSim.API!==SIM_API;
 
 const $=id=>document.getElementById(id);
@@ -474,9 +474,9 @@ for(const k of ids){
   const m=document.createElement('i');m.className='cmd';m.id=k+'m';m.hidden=true;trk.append(m);
 }
 
-// s: plant state (bwr-sim.js); cs: controller memory (bwr-control.js)
+// s: plant state (src/bwr/sim.js); cs: controller memory (src/bwr/control.js)
 let s,cs,hist=[],running=true,halted='',lastS=0;
-const setAlert=m=>{m=m||(simStale?'bwr-sim.js is an older version than this page, probably a cached copy. Reload in a few minutes, or open the page by commit.':'');$('alert').textContent=m;$('alert').classList.toggle('on',!!m)};
+const setAlert=m=>{m=m||(simStale?'src/bwr/sim.js is an older version than this page, probably a cached copy. Reload in a few minutes, or open the page by commit.':'');$('alert').textContent=m;$('alert').classList.toggle('on',!!m)};
 let speed=1;const SPEEDS=[1,2,5,10,20,50,100,200,500,1000];
 for(const v of SPEEDS){const b=document.createElement('button');b.textContent=v+'×';b.dataset.speed=v;b.setAttribute('aria-pressed','false');
   b.onclick=()=>{speed=v;if(!running&&!halted)running=true;showSpeed()};$('speed').append(b)}
@@ -1029,7 +1029,7 @@ const drawVessel=dtReal=>{
      mlbl('tube bundle',(bx0+bx1)/2,by0-8);cx.textAlign='left';lbl(`${(f.Qc/1e6).toFixed(0)} MW to cooling water`,hwX0+10,yct+58,col.mute)}
     cx.textAlign='left';lbl('Dashed grey: layout draft, not modelled. Click a pump, valve or breaker to switch it.',xc+20,18,col.mute);
   }
-  // ---- circulating water and condenser air removal (bwr-condenser.js) ----
+  // ---- circulating water and condenser air removal (src/bwr/condenser.js) ----
   {
     const xsj=xb-W*0.03,xS0=W*0.93,xS1=W*0.99,xSc=(xS0+xS1)/2,ycw1=hwT-56,ycw2=hwT-26,xvb=hwX0+hwW*0.2;
     // circulating water: out (upper) and in (lower) through the right wall, water-tinted while it flows

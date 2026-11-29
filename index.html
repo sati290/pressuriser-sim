@@ -264,11 +264,11 @@ addEventListener('load',()=>{if(window.PZready)return;const a=document.getElemen
 </script>
 <script type="module">
 // steam tables and limits in common.js; plant in sim.js (pure physics); automatic control in control.js
-import {satX,Tsat,clamp,THI,NB} from './common.js';
+import {satX,Tsat,clamp,THI,NB} from './src/common.js';
 // namespace import: a cached older sim.js without a newer export gives undefined, not a link error
-import * as PZSim from './sim.js';
-import * as Ctl from './control.js';
-import {VERSION} from './version.js';
+import * as PZSim from './src/pwr/sim.js';
+import * as Ctl from './src/pwr/control.js';
+import {VERSION} from './src/version.js';
 const {hLiq,cpL,init,step,fault,VP}=PZSim;
 // sim.js and this page must be the same version; raw.githack caches each file separately for a few minutes
 const SIM_API=3,simStale=PZSim.API!==SIM_API;
@@ -321,7 +321,7 @@ for(const r of pzR)r.addEventListener('change',()=>{readCtl();if(s)syncAuto()});
 
 // s: plant state (sim.js); cs: controller memory (control.js)
 let s,cs,hist=[],running=true,halted='',lastS=0;
-const setAlert=m=>{m=m||(simStale?'sim.js is an older version than this page, probably a cached copy. Reload in a few minutes, or open the page by commit.':'');$('alert').textContent=m;$('alert').classList.toggle('on',!!m)};
+const setAlert=m=>{m=m||(simStale?'src/pwr/sim.js is an older version than this page, probably a cached copy. Reload in a few minutes, or open the page by commit.':'');$('alert').textContent=m;$('alert').classList.toggle('on',!!m)};
 // speed buttons: Pause plus 1×…1000×. Picking a speed resumes (unless the model has halted);
 // while paused the chosen speed stays outlined.
 let speed=1;const SPEEDS=[1,2,5,10,20,50,100,200,500,1000];

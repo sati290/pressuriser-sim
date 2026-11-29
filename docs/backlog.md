@@ -37,39 +37,10 @@ nitrogen compression (see docs/physics.md). Follow-ups:
 
 ## BWR page (bwr.html)
 
-Roadmap order: docs/roadmap.md orders these items (and the rest of the plant layout) into shippable steps.
-The list below is kept for reference. See docs/bwr.md, "Not modelled", for what each one replaces.
+docs/roadmap.md orders the BWR work; docs/bwr.md, "Not modelled", lists what is missing. Done from this list
+(feed train, condenser, turbine and bypass valves, kinetics with feedback, recirculation, automatic scram,
+downcomer, suppression pool, vessel steel): see the roadmap's "Done" table. Left:
 
-### Steam–feedwater loop
-B1. **Feedwater system** (done, 0.1.6) — condenser hotwell as the suction source, feedwater pump,
-    feedwater heater, feed valve, so feed flow and temperature follow from the train instead of being set.
-B2. **Simple condenser** — closes the loop: main steam (and later bypass) condenses into the hotwell
-    that feeds B1; cooling-water heat sink, condenser pressure from the steam load, hotwell level.
-    Replaces `condensate()` in bwr-sim.js (today: the main steam flow back at once at 45.8 °C); the steam
-    valve's back pressure `PC` would then follow the condenser. The mimic already draws it (layout draft)
-    under the LP turbine, with the hotwell as its bottom; see docs/bwr.md, "Plant layout".
-B3. **Turbine and bypass valves** — turbine control valves and a steam bypass to the condenser, so a
-    load rejection has somewhere to send steam besides the SRVs. Already on the layout draft (MSIVs, stop
-    and control valve, bypass valve); docs/bwr.md "Plant layout" lists the other components still missing.
-
-### Core
-B4. **Void and pressure reactivity feedback** — point kinetics (one or six delayed groups) with void,
-    Doppler and moderator-temperature coefficients, so power responds to pressure, voids and feedwater
-    temperature: the pressurisation power spike on valve closure, the power rise with colder feed.
-    Needs sourced coefficients for a BWR/4-like core; don't invent them.
-B5. **Recirculation flow** — recirculation pumps and jet pumps, core flow as a state; power follows flow
-    through the void feedback of B4 (flow control of power along a rod line). Lets void clearance depend on
-    flow instead of one time constant.
-B6. **Automatic scram** — trips on high pressure, low level, main steam valve closure (position switch),
-    high power once B4 exists; scram stays available as the operator button.
-
-### Vessel and containment
-B7. **Downcomer and subcooling** — a separate downcomer node mixing feedwater with separator return, so
-    core inlet subcooling responds to feed temperature with a delay.
-B8. **Suppression pool** — pool temperature and mass rising with SRV discharge, pool cooling; heat-up
-    limits during an isolation.
-B9. **Isolation condenser / RCIC** — decay-heat removal and makeup with the main steam valve shut.
-B10. **Vessel and internals heat capacity** — steel stores heat on heat-up and returns it on cooldown
-    (same idea as PWR item 1).
-B11. **Level by real geometry** — level span on the instrument taps instead of a uniform-area vessel;
-    swell from bulk flashing rising more slowly during depressurisation.
+B9. **Isolation condenser / RCIC** — decay-heat removal and makeup with the MSIVs shut (deferred with
+    emergency cooling).
+B11. **Level by real geometry** — vessel area varying with height instead of a uniform-area vessel.

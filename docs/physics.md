@@ -38,11 +38,13 @@
 
 ## Files
 
+Tests: `tests/pwr/physics.test.mjs` (one `describe('pwr: physics')` group; runners in `tests/pwr/helpers.mjs`).
+
 | File | Imported as | Contents |
 |---|---|---|
-| `common.js` | named imports | Steam tables (`satX`, `sat`, `Tsat`), `clamp`, actuator limits `LIM`. Used by both of the others |
-| `sim.js` | `PZSim` (namespace) | The plant: state, `init`, `step(s, u, dt)`, `fault`. Knows nothing about M/A or setpoints |
-| `control.js` | `Ctl` (namespace) | Automatic control: its own memory, demands, and the final command `u` |
+| `src/common.js` | named imports | Steam tables (`satX`, `sat`, `Tsat`), `clamp`, actuator limits `LIM`. Used by both of the others (and the BWR side) |
+| `src/pwr/sim.js` | `PZSim` (namespace) | The plant: state, `init`, `step(s, u, dt)`, `fault`. Knows nothing about M/A or setpoints |
+| `src/pwr/control.js` | `Ctl` (namespace) | Automatic control: its own memory, demands, and the final command `u` |
 
 Each step the page (and the tests' `run`) calls `u = Ctl.update(cs, s, c, dt)` and then
 `PZSim.step(s, u, dt)`, with the same dt, so the controller sees the plant state at the start of the step.
@@ -179,7 +181,7 @@ energy are conserved between regions. The implicit surge solve is essential: RCS
 Pressuriser dry, state solve error, P > 21.5 MPa, or RCS subcooling margin < 0 (the single-node
 RCS can't represent boiling).
 
-## Validation numbers (from tests/physics.test.mjs)
+## Validation numbers (from tests/pwr/physics.test.mjs)
 
 | Check | Result |
 |---|---|
