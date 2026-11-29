@@ -216,8 +216,14 @@ pushing a branch is publishing it.
 The old claude.ai artifact is no longer the live version; don't republish there.
 
 **Built pages:** `npm run build` writes the single-file pages to `dist/`. Cloudflare Workers (static assets,
-`wrangler.jsonc`) builds them from the repo with Workers Builds: build command `npm run build`, deploy command
-`npx wrangler deploy`; `main` is production, and other branches get preview URLs (non-production branch builds).
+`wrangler.jsonc`, Worker `reactor-sim`; the name there must match the Worker's) builds them from the repo with
+Workers Builds: build command `npm run build`, deploy command `npx wrangler deploy`.
+
+- `main` (production): `https://reactor-sim.sati290.workers.dev/` and `.../bwr.html`.
+- Other branches: preview URL `https://<branch>-reactor-sim.sati290.workers.dev/`, the branch name lower-cased
+  with `/` and other non-alphanumerics turned into `-` (e.g. `claude-some-branch-reactor-sim...`). Cloudflare
+  shortens long names; its build status on the PR has the exact link.
+
 Once the sources move to TypeScript, raw.githack can no longer run them and these built previews replace it.
 
 **Version:** every change you push bumps the last number of `VERSION` in `src/version.js` by one (0.1.0 →
