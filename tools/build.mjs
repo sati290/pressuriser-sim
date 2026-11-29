@@ -20,9 +20,11 @@ const { values: a } = parseArgs({ options: {
 } });
 const PAGES = ['index.html', 'bwr.html'];
 
-// Commit for the footer: Cloudflare Workers Builds and GitHub Actions set it; otherwise ask git
-const sha = (process.env.WORKERS_CI_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || (() => {
-  try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(); }
+// Commit for the footer: the first of these that looks like a commit hash (a CI variable can hold a
+// branch name instead), else git, else nothing
+const isSha = v => /^[0-9a-f]{7,40}$/i.test(v || '');
+const sha = ([process.env.WORKERS_CI_COMMIT_SHA, process.env.CF_PAGES_COMMIT_SHA, process.env.GITHUB_SHA].find(isSha) || (() => {
+  try { const v = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(); return isSha(v) ? v : ''; }
   catch { return ''; }
 })()).slice(0, 7);
 
