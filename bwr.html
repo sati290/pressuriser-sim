@@ -1188,6 +1188,9 @@ const drawVessel=dtReal=>{
    cx.strokeStyle=fl?col.acc:col.metal;cx.lineWidth=3;cx.beginPath();cx.moveTo(hx,yt);cx.lineTo(hx,hy);cx.lineTo(hx+40,hy);cx.stroke();
    valve(hx+20,hy,false,f.hv?1:0,fl);cx.textAlign='left';
    lbl(f.hv?'Head vent open':'Head vent shut',hx+46,hy+5,f.hv?col.ink:col.mute);hot('hv',hx+20,hy,30,26)}
+  // a light wash of the panel colour over everything but the switches, so what can be clicked stands out
+  {cx.save();cx.beginPath();cx.rect(0,0,W,Hc);for(const k in HS){const [x,y,w,h]=HS[k];cx.roundRect(x+1,y+1,w-2,h-2,6)}
+   cx.globalAlpha=0.28;cx.fillStyle=col.panel;cx.fill('evenodd');cx.restore()}
   placeHot();
 };
 
