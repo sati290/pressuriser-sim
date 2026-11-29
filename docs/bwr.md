@@ -580,6 +580,15 @@ air: `d.P` is the total, `d.ps`, `d.pa`, `d.Ma`; `u.hv` head vent. `API` 15.
   the vacuum pump, 30 kg/s of steam with the SJAE in service brings the shell to < 4 kPa within 30 min.
   The air mass integral closes exactly at dt 0.25 and 2 s.
 
+- End to end (tests/bwr-startup.test.mjs): from the cold shutdown scenario a scripted operator lines up the pumps,
+  goes critical on group 3 near 08 at 40 °C, heats up, shuts the vent at 95 °C, opens the MSIVs, brings in the air
+  ejector, rolls and syncs the turbine near 5 %, transfers the feed to the main valve, pulls the rods and raises
+  the flow to rated, holds an hour (99.7 %, 1104 MWe, feed 216 °C), and scrams (144 MW at 10 s, the level through
+  L3 to 13.5 m, the generator off on reverse power). It moves the rods a whole notch at a time, as a real operator
+  would, and fails on the heat-up: a notch of a ganged group is worth about 0.3 $ near critical, so the period
+  drops to about 11 s, the power spikes to about 150 MW and the swell at 0.2 MPa reaches L8, tripping the feed
+  pump. (With quarter-notch moves every check passes: at most 43 °C/h over an hour, under 45 MW, periods over 69 s.)
+
 ## Plant layout (draft)
 
 The mimic draws the whole plant, one of each component (no redundant trains). It spans the page width with
