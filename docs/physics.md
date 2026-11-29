@@ -38,11 +38,13 @@
 
 ## Files
 
+Tests: `tests/pwr/physics.test.mjs` (one `describe('pwr: physics')` group; runners in `tests/pwr/helpers.mjs`).
+
 | File | Imported as | Contents |
 |---|---|---|
-| `common.js` | named imports | Steam tables (`satX`, `sat`, `Tsat`), `clamp`, actuator limits `LIM`. Used by both of the others |
-| `sim.js` | `PZSim` (namespace) | The plant: state, `init`, `step(s, u, dt)`, `fault`. Knows nothing about M/A or setpoints |
-| `control.js` | `Ctl` (namespace) | Automatic control: its own memory, demands, and the final command `u` |
+| `src/common.js` | named imports | Steam tables (`satX`, `sat`, `Tsat`), `clamp`, actuator limits `LIM`. Used by both of the others (and the BWR side) |
+| `src/pwr/sim.js` | `PZSim` (namespace) | The plant: state, `init`, `step(s, u, dt)`, `fault`. Knows nothing about M/A or setpoints |
+| `src/pwr/control.js` | `Ctl` (namespace) | Automatic control: its own memory, demands, and the final command `u` |
 
 Each step the page (and the tests' `run`) calls `u = Ctl.update(cs, s, c, dt)` and then
 `PZSim.step(s, u, dt)`, with the same dt, so the controller sees the plant state at the start of the step.
