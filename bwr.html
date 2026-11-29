@@ -176,7 +176,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .hot{position:absolute;left:0;top:0;width:0;height:0}
 .hot .hs{position:absolute;min-height:0;padding:0;border:0;border-radius:8px;background:transparent}
 .hot .hs:hover,.hot .hs:focus-visible,.hot .hs.open{outline:2px solid var(--acc);outline-offset:1px}
-.row[hidden]{display:none}
+.row[hidden],.grp[hidden]{display:none}
 .fp{position:absolute;z-index:4;width:244px;box-sizing:border-box;display:grid;gap:8px;padding:8px 10px 12px 12px;background:var(--panel);color:var(--ink);border:1px solid var(--ink);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px}
 .fp.sw{width:230px}
 .fp-h{display:flex;align-items:center;gap:2px;height:22px}
@@ -265,38 +265,20 @@ button:disabled{opacity:.45;cursor:not-allowed}
       <div class="row"><label for="r4">Rods, group 4 (power) <output id="r4o"></output></label><input id="r4" type="range" min="0" max="48" step="0.01" value="0"></div>
       <p class="hint">00 in, 48 out; − / + moves a group one notch. Pull 1, 2, 3, 4 in turn.<span class="info" tabindex="0" aria-label="Details">i<span class="tipbox" role="tooltip">The groups enter from the bottom: at 24 a group covers the lower half of the fuel. Each group is 8 rods, moved one at a time, a notch at a time (2 positions, 15 cm, 4 s on the drive), so the group's position (the mean of its rods) moves a quarter position per rod notch, and a group's full travel takes about 13 min. Hot, the reactor goes critical on group 3 near 19 (near 12 at 100 °C, 8 at 40 °C); a notch of the whole group there is about 0.2 $, one rod's notch about 0.03 $. Group 4 is for the power ascension; at rated all rods are out. Manual only, as in a real BWR.</span></span></p>
     </div>
-    <div class="grp">
-      <h2 class="srvh">Recirculation <output id="rcsum"></output></h2>
+    <!-- positions and speeds set on the mimic faceplates: the faceplates drive these inputs -->
+    <div class="grp" hidden>
       <div class="row"><label for="mg">MG set speed <output id="mgo"></output></label><input id="mg" type="range" min="0" max="100" step="0.1" value="100"></div>
-    </div>
-    <div class="grp">
-      <h2 class="srvh">Feedwater <output id="fwsum"></output></h2>
       <div class="row"><label for="n">Feed pump speed <output id="no"></output></label><input id="n" type="range" min="0" max="100" step="0.1" value="0"></div>
       <div class="row"><label for="fv">Feed valve <output id="fvo"></output></label><input id="fv" type="range" min="0" max="100" step="0.01" value="0"></div>
       <div class="row"><label for="sfv">Startup feed valve <output id="sfvo"></output></label><input id="sfv" type="range" min="0" max="100" step="0.01" value="0"></div>
       <div class="row"><label for="ext">HP heater extraction valve <output id="exto"></output></label><input id="ext" type="range" min="0" max="100" step="1" value="0"></div>
       <div class="row"><label for="rw">Cleanup reject <output id="rwo"></output></label><input id="rw" type="range" min="0" max="100" step="1" value="0"></div>
-    </div>
-    <div class="grp">
-      <h2>Condensate and feed pumps</h2>
-      <p id="cpsum" role="status"></p>
       <div class="row"><label for="exl">LP heater extraction valve <output id="exlo"></output></label><input id="exl" type="range" min="0" max="100" step="1" value="0"></div>
       <div class="row"><label for="rv">Feed pump min-flow valve <output id="rvo"></output></label><input id="rv" type="range" min="0" max="100" step="1" value="0"></div>
-    </div>
-    <div class="grp">
-      <h2>Heater drains</h2>
-      <p id="drsum" role="status"></p>
       <div class="row"><label for="hdv">HP heater drain valve <output id="hdvo"></output></label><input id="hdv" type="range" min="0" max="100" step="1" value="50"></div>
       <div class="row"><label for="ldv">Drain pump discharge valve <output id="ldvo"></output></label><input id="ldv" type="range" min="0" max="100" step="1" value="50"></div>
-    </div>
-    <div class="grp">
-      <h2>Condensate storage tank</h2>
-      <p id="cstsum" role="status"></p>
       <div class="row"><label for="mu">Makeup valve <output id="muo"></output></label><input id="mu" title="From the storage tank into the condenser hotwell" type="range" min="0" max="100" step="1" value="0"></div>
       <div class="row"><label for="rj">Reject valve <output id="rjo"></output></label><input id="rj" title="From the condensate pump discharge back to the storage tank" type="range" min="0" max="100" step="1" value="0"></div>
-    </div>
-    <div class="grp">
-      <h2 class="srvh">Main steam line <output id="mssum"></output></h2>
       <div class="row"><label for="cv">Turbine control valve <output id="cvo"></output></label><input id="cv" type="range" min="0" max="100" step="0.01" value="0"></div>
       <div class="row"><label for="bp">Bypass valve <output id="bpo"></output></label><input id="bp" type="range" min="0" max="100" step="0.1" value="0"></div>
     </div>
@@ -314,11 +296,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
   <div class="lower">
     <dl class="stats card" id="stats"></dl>
-    <div class="card chartcard">
-      <div class="chead"><h2>Recorder</h2>
-        <select id="win" aria-label="Time window"><option value="120">Last 2 min</option><option value="600" selected>Last 10 min</option><option value="3600">Last hour</option><option value="21600">Last 6 hours</option></select></div>
-      <div class="fig"><svg id="rec"></svg></div>
-    </div>
     <div class="card assists">
       <div class="chead"><h2>Automatic control <span class="info" tabindex="0" aria-label="Details">i<span class="tipbox" role="tooltip">The MG set speed, the feed pump speed, the feed valve, the startup feed valve, the feed pump's minimum-flow valve, the two heater drain valves, the storage tank's makeup and reject valves, the cleanup reject, the turbine control valve and the bypass valve each have an M/A switch. In A the position follows the automatic demand. In M it is yours and a notch on its bar marks the demand: your value plus the correction the controller would make for the present pressure or level error. It sits on your value when the error is zero, and switching to A starts from the notch. The control rods, the recirculation pump breaker, the two extraction valves, the pump run switches, the isolation and stop valves, the safety/relief valves and the condenser (circulating water pump, valve and inlet temperature, air ejector, vacuum pump, vacuum breaker) are always manual: BWRs have no automatic rod control (power is changed with the rods and with the core flow), and the rest are set once for the operating state. The safety/relief valves' springs open them on pressure, and the reactor protection scrams, isolates and trips whatever you do. Nothing switches between M and A by itself. Each box below is one controller, like a unit in a control rack: the chips at its top right are the actuators it drives (filled while in A), the readouts are the signals it works on, and the sliders are its setpoints.</span></span></h2></div>
       <div class="racks">
@@ -364,6 +341,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
         </section>
       </div>
       <p class="astat" id="astat" role="status"></p>
+    </div>
+    <div class="card chartcard">
+      <div class="chead"><h2>Recorder</h2>
+        <select id="win" aria-label="Time window"><option value="120">Last 2 min</option><option value="600" selected>Last 10 min</option><option value="3600">Last hour</option><option value="21600">Last 6 hours</option></select></div>
+      <div class="fig"><svg id="rec"></svg></div>
     </div>
   </div>
 </main>
@@ -640,8 +622,7 @@ const syncAuto=()=>{
    $('rxsum').textContent=`${(f.Pth/QC*100).toFixed(f.Pth<0.1*QC?2:1)} % · ${(f.Pth/1e6).toFixed(f.Pth<1e8?1:0)} MW`;
    // rod groups: where each one is, and where it is going while the drives move it
    RG.forEach((k,g)=>{const x=f.rods[g]*48,tg=+$(k).value;$(k+'o').textContent=Math.abs(x-tg)>0.05?`${posT(x)} → ${posT(tg)}`:posT(x)});
-   $('rcsum').textContent=`${(f.Wc/WCR*100).toFixed(0)} % flow · ${f.Wc.toFixed(0)} kg/s`}
-  $('mssum').textContent=`${s.f.wst.toFixed(0)} kg/s`;
+   }
   // the switches on the mimic: their labels, and the open hint
   syncHot();
   // protection: mode switch, lit trips, event log (newest first)
@@ -650,13 +631,9 @@ const syncAuto=()=>{
    const n=Object.keys(r.lat).length;$('rpso').textContent=r.off?'off':n?`${n} trip${n>1?'s':''} in`:'clear';
    if(r.log.length!==syncAuto.nlog||r.log.at(-1)!==syncAuto.last){syncAuto.nlog=r.log.length;syncAuto.last=r.log.at(-1);
      $('elog').replaceChildren(...r.log.slice().reverse().map(e=>{const li=document.createElement('li'),tm=document.createElement('time');tm.textContent=fmtClk(e.t);li.append(tm,e.text);return li}))}}
-  {const f=s.f;$('fwsum').textContent=`${f.fw.toFixed(0)} kg/s · ${(f.Tfw-273.15).toFixed(0)} °C`}
   {const f=s.f;$('cdsum').textContent=`${(f.Pc/1e3).toFixed(1)} kPa · air ${(f.pa/1e3).toFixed(2)} kPa`}
   {const f=s.f;
-   $('scHdv').textContent=s.fail.hdv?'Repair HP drain valve':'HP drain valve fails shut';
-   $('drsum').textContent=`HP shell ${(f.LH*100).toFixed(0)} % · LP shell and drain tank ${(f.LL*100).toFixed(0)} % · ${f.wd.toFixed(0)} kg/s pumped forward`;
-   $('cstsum').textContent=`${(f.cst*100).toFixed(0)} % full · ${(f.Mcst/1e3).toFixed(0)} t · makeup ${f.wmu.toFixed(0)} kg/s · reject ${f.wrj.toFixed(0)} kg/s`;
-   $('cpsum').textContent=`Condensate ${f.wcp.toFixed(0)} kg/s · feed pump suction ${(f.Ps/1e6).toFixed(2)} MPa`+(f.wr>0.5?` · min-flow ${f.wr.toFixed(0)} kg/s`:'')}
+   $('scHdv').textContent=s.fail.hdv?'Repair HP drain valve':'HP drain valve fails shut';}
   let m='',bad=false;const fS=s.f,shut=s.n>0.001&&shutoff(s.n,fS.Pc,s.Mh)<d.P;
   const nspr=(s.f.spr||[]).filter(x=>x).length;
   const per=s.f.per;
