@@ -172,7 +172,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .elog:empty::before{content:'No events';color:var(--mute)}
 .vessel canvas{position:static;display:block;width:100%;min-width:1180px;height:clamp(720px,calc(100vh - 170px),980px)}
 /* valves, pumps and breakers on the mimic: transparent buttons over the symbols (the rounded ring on hover or focus,
-   and while its faceplate is open), a hint with the state, and the faceplates (design: docs/mimic-controls.md) */
+   and while its faceplate is open), and the faceplates (design: docs/mimic-controls.md) */
 .hot{position:absolute;left:0;top:0;width:0;height:0}
 .hot .hs{position:absolute;min-height:0;padding:0;border:0;border-radius:8px;background:transparent}
 .hot .hs:hover,.hot .hs:focus-visible,.hot .hs.open{outline:2px solid var(--acc);outline-offset:1px}
@@ -200,10 +200,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .fp-bar::before{right:0;background:var(--rule)}.fp-bar u{background:var(--acc)}.fp.auto .fp-bar u{background:var(--mute)}
 .fp-bar .cmd{left:calc(var(--f,0) * 100%)}
 .fp-f{padding-top:6px;border-top:1px solid var(--rule);color:var(--mute);font-size:11px;line-height:1.4}
-.mhint{display:none;position:fixed;z-index:6;max-width:300px;padding:8px 11px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13px;line-height:1.45;pointer-events:none}
-.mhint.on{display:grid;gap:2px}
-.mhint b{font-weight:600}
-.mhint span{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -623,7 +619,7 @@ const syncAuto=()=>{
    // rod groups: where each one is, and where it is going while the drives move it
    RG.forEach((k,g)=>{const x=f.rods[g]*48,tg=+$(k).value;$(k+'o').textContent=Math.abs(x-tg)>0.05?`${posT(x)} → ${posT(tg)}`:posT(x)});
    }
-  // the switches on the mimic: their labels, and the open hint
+  // the items on the mimic: their labels and faceplates
   syncHot();
   // protection: mode switch, lit trips, event log (newest first)
   {const r=s.rps;for(const m of BWRSim.MODES)$('mode'+m).setAttribute('aria-pressed',String(r.mode===m));
@@ -700,9 +696,10 @@ const updText=()=>{
     ['Feed pump turbine steam',f.wfd>0.01?`${f.wfd.toFixed(1)} kg/s · ${((f.hg-f.hfd)/1e3).toFixed(0)} kJ/kg`:'none',!!f.fsl&&ctl.fp&&!s.fpt],
     ['Extraction pressure, HP · LP',`${(f.pe/1e6).toFixed(2)} · ${(f.pel/1e6).toFixed(2)} MPa`],
     ['Heater tubes flooded, HP · LP',`${(100-f.aH*100).toFixed(0)} % · ${(100-f.aL*100).toFixed(0)} %`,f.aH<0.999||f.aL<0.999],
+    ['Feed pump suction',(f.Ps/1e6).toFixed(2)+' MPa'],['Drain pump forward flow',f.wd.toFixed(0)+' kg/s'],
     ['Feed pump cavitation',f.cav?'cavitating':'none',!!f.cav],
     ['Condensate pump NPSH',`${f.npsh.toFixed(1)} m available`+(f.phi<0.999?` · head ${pct(f.phi)}`:''),f.phi<0.999],
-    ['Hotwell water',`${(f.Mh/1000).toFixed(0)} t · ${(f.Thw-273.15).toFixed(1)} °C`],['Storage tank water',(f.Tcst-273.15).toFixed(1)+' °C'],
+    ['Hotwell water',`${(f.Mh/1000).toFixed(0)} t · ${(f.Thw-273.15).toFixed(1)} °C`],['Storage tank water',`${(f.Mcst/1e3).toFixed(0)} t · ${(f.Tcst-273.15).toFixed(1)} °C`],
     ['Air in the condenser',`${f.Ma.toFixed(f.Ma<100?1:0)} kg · ${(f.ya*100).toFixed(f.ya<0.1?1:0)} % of the shell`,f.ya>0.2],['Air in-leakage',`${(f.wain*3600).toFixed(0)} kg/h`+(f.wvb>0?` (breaker ${(f.wvb*3600).toFixed(0)})`:f.wrad>1e-4?` (radiolytic ${(f.wrad*3600).toFixed(0)})`:'')],
     ['Air ejector capacity',f.sj?pct(f.sjc):'steam shut'],['Vacuum pump capacity',f.vp?pct(f.vpc):'stopped'],
     ['Suppression pool level',`${f.Lp>=0?'+':'−'}${Math.abs(f.Lp*100).toFixed(0)} cm`],['Pool cooling',f.pc?(f.Qpc/1e6).toFixed(1)+' MW':'off'],
@@ -746,10 +743,10 @@ const drawRec=()=>{
 
 // ---------- valves, pumps and breakers on the mimic ----------
 // every valve, pump and breaker the operator works is a transparent button over its symbol (drawVessel places
-// it each frame through hot()). Hovering or focusing one shows its state; a click opens its faceplate beside it,
+// it each frame through hot()). A click opens its faceplate beside it,
 // and only the faceplate's buttons move anything. Design and rules: docs/mimic-controls.md.
 const vpos=x=>x>0.999?'open':x<0.001?'shut':(x*100).toFixed(0)+' % open';
-// on/off items: state() for the hint, cmd() the switch position, go() flips it (or set(v)), held() a tag while
+// on/off items: state() for the label, cmd() the switch position, go() flips it (or set(v)), held() a tag while
 // the protection holds the item against its switch; pump: true labels the switch Start/Stop, lb other labels
 const runSw=k=>({pump:true,state:()=>ctl[k]?'running':'stopped',cmd:()=>ctl[k],go:()=>{ctl[k]=!ctl[k]}});
 const togSw=(k,on,off)=>({state:()=>TOG[k]?on:off,cmd:()=>TOG[k],go:()=>setTog(k,!TOG[k])});
@@ -790,17 +787,9 @@ const fpFmt=k=>k==='rw'?pct0:fmt[k];
 for(const k in FPV)MIM[k]={n:FPV[k],spd:k,state:()=>fpFmt(k)($(k).value)};
 for(const k of [...Object.keys(FPV),'mg','n'])$(k).closest('.row').hidden=true;
 const hotL=document.createElement('div');hotL.className='hot';$('mimic').after(hotL);
-const hintB=document.createElement('div');hintB.className='mhint';hintB.setAttribute('role','tooltip');hintB.id='mhint';document.body.append(hintB);
-let hotK='';
-// the hint: name and state; for an actuator in A, which controller drives it
+// name and state for screen readers; for an actuator in A, which controller drives it
 const hintText=k=>{const m=MIM[k],q=m.spd,a=q in AK&&auto[AK[q]];
   return [`${m.n}: ${m.state()}`+(q&&q!==k?` · ${fpFmt(q)($(q).value)}`:''),a?AKT[q].replace(/\.$/,''):'']};
-const showHint=k=>{if(!s)return;hotK=k;const [a,b]=hintText(k),e=hintB;
-  e.innerHTML='';const h=document.createElement('b');h.textContent=a;e.append(h);if(b){const q=document.createElement('span');q.textContent=b;e.append(q)}
-  e.classList.add('on');const R=MIM[k].b.getBoundingClientRect(),w=e.offsetWidth,ht=e.offsetHeight;
-  let x=R.left+R.width/2-w/2,y=R.bottom+8;if(y+ht>innerHeight-8)y=R.top-ht-8;
-  e.style.left=clamp(x,8,innerWidth-w-8)+'px';e.style.top=Math.max(8,y)+'px'};
-const hideHint=k=>{if(hotK===k){hotK='';hintB.classList.remove('on')}};
 
 // faceplates: FP[k] = {e, pin, …parts}; fpTop the open one that is not pinned (one at a time)
 const FP={};let fpTop='';
@@ -850,12 +839,9 @@ const placeFP=()=>{const W=$('mimic').clientWidth,Hh=$('mimic').clientHeight;
 $('mimic').addEventListener('click',()=>{if(fpTop)fpClose(fpTop)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&fpTop)fpClose(fpTop)});
 for(const k in MIM){const b=document.createElement('button');b.type='button';b.className='hs';b.hidden=true;MIM[k].b=b;
-  b.onclick=()=>{if(!s)return;hideHint(k);fpOpen(k)};
-  b.addEventListener('pointerenter',()=>showHint(k));b.addEventListener('focus',()=>showHint(k));
-  b.addEventListener('pointerleave',()=>hideHint(k));b.addEventListener('blur',()=>hideHint(k));hotL.append(b)}
-addEventListener('scroll',()=>hideHint(hotK),{passive:true});$('mimic').parentElement.addEventListener('scroll',()=>hideHint(hotK),{passive:true});
-// labels for screen readers, the open hint and the faceplates follow the plant
-const syncHot=()=>{for(const k in MIM){const [a,b]=hintText(k);MIM[k].b.setAttribute('aria-label',b?`${a}. ${b}.`:a)}if(hotK)showHint(hotK);syncFP()};
+  b.onclick=()=>{if(s)fpOpen(k)};hotL.append(b)}
+// labels for screen readers and the faceplates follow the plant
+const syncHot=()=>{for(const k in MIM){const [a,b]=hintText(k);MIM[k].b.setAttribute('aria-label',b?`${a}. ${b}.`:a)}syncFP()};
 // hit boxes from drawVessel (canvas px, centred on x, y), applied once it has drawn the frame
 let HS={};const hot=(k,x,y,w,h)=>{HS[k]=[x-w/2,y-h/2,w,h]};
 const placeHot=()=>{for(const k in MIM){const r=HS[k],b=MIM[k].b;b.hidden=!r;if(!r)continue;const st=r.map(v=>Math.round(v)+'px').join(' ');

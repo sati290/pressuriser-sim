@@ -10,8 +10,8 @@ clickable, and "Symbol sheet", the legend). This file is the short spec; the can
   leave the mimic). Clicking the symbol never actuates anything; only the faceplate's buttons do.
 - One unpinned faceplate at a time: opening another, clicking the mimic, × or Esc closes it. The pin keeps a
   faceplate open beside others.
-- The symbol has a rounded ring on hover or focus, and while its faceplate is open. Hovering shows the name
-  and state; in A, also "Auto: <controller>, <signal>".
+- The symbol has a rounded ring on hover or focus, and while its faceplate is open. No hover tooltip: the
+  faceplate shows the state.
 - Modulating faceplate (244 px): title row (name, pin, ×); big position, grey demand "A 11 %", M/A switch;
   − bar + on one row, with the demand notch above and below the bar; footer "Auto: <controller>, <signal>".
   Hand valves (manual only: extraction valves, circulating water valve) have no M/A and no footer.
