@@ -11,16 +11,17 @@
 // and never below the hydraulic power w·ΔP/ρ over EMAX (no pump does better). n speed 0–1, w flow,
 // ΔP developed pressure. Rated flows, pressures and efficiencies are illustrative (BWR/4 class).
 import {sat,Tsat,clamp,liqRho,cpL,satS} from '../common.ts';
+import type {Rec} from '../common.ts';
 import {PL0,subF} from './steam.ts';
 const C0=0.5,EMAX=0.88,DTMAX=50;
 // a pump: rated flow W kg/s, developed pressure dp Pa, density rho, efficiency eta; P its rated shaft power
-const pump=(W,dp,rho,eta)=>Object.freeze({W,dp,rho,eta,P:W*dp/(rho*eta)});
+const pump=(W:number,dp:number,rho:number,eta:number)=>Object.freeze({W,dp,rho,eta,P:W*dp/(rho*eta)});
 type Pump=ReturnType<typeof pump>;
 // shaft power (W) at speed n 0–1, flow w kg/s, developed pressure dp Pa, density rho
-const shaft=(p,n,w,dp,rho=p.rho)=>{if(!(n>0))return 0;const x=Math.max(0,w)/(n*p.W);
+const shaft=(p:Rec,n:number,w:number,dp:number,rho=p.rho)=>{if(!(n>0))return 0;const x=Math.max(0,w)/(n*p.W);
   return Math.max(n**3*p.P*(C0+(1-C0)*x),Math.max(0,w*dp)/(rho*EMAX))};
 // volumetric expansion coefficient of the liquid, 1/K
-const beta=(T,P)=>-(Math.log(liqRho(T+0.5,P))-Math.log(liqRho(T-0.5,P)));
+const beta=(T:number,P:number)=>-(Math.log(liqRho(T+0.5,P))-Math.log(liqRho(T-0.5,P)));
 // temperature rise (K) of water w kg/s at T (suction pressure P) that takes shaft power Psh while its
 // pressure rises by dp. The water's enthalpy rises by Psh/w; of that, (1 − βT)·dp/ρ is the rise in
 // enthalpy that compression alone gives at constant temperature, the rest heats it:
@@ -29,7 +30,7 @@ const beta=(T,P)=>-(Math.log(liqRho(T+0.5,P))-Math.log(liqRho(T-0.5,P)));
 // water a pump passes near shutoff can't carry the heat away (the minimum-flow line is there for that):
 // the flow is taken as at least wmin and the rise capped at DTMAX. No flow, no rise (the model has no
 // pump casing to heat).
-const rise=(Psh,w,dp,T,P,wmin=0)=>{if(!(Psh>0)||!(w>1e-6))return 0;const r=liqRho(T,P),b=beta(T,P);
+const rise=(Psh:number,w:number,dp:number,T:number,P:number,wmin=0)=>{if(!(Psh>0)||!(w>1e-6))return 0;const r=liqRho(T,P),b=beta(T,P);
   return clamp((Psh/Math.max(w,wmin)-(1-b*T)*Math.max(0,dp)/r)/cpL(T),0,DTMAX)};
 // ---- feed pump turbine ----
 // The feed pump is turbine-driven (BWR/4). Its turbine takes steam from the main steam header (beside
@@ -45,9 +46,9 @@ const rise=(Psh,w,dp,T,P,wmin=0)=>{if(!(Psh>0)||!(w>1e-6))return 0;const r=liqRh
 // power ratio, at the feed pump's speed rate).
 const ETAT=0.78,KFX=3;
 // enthalpy drop (J/kg) from header pressure Pl to condenser pressure pc
-const fptDrop=(Pl,pc)=>{if(!(Pl>pc))return 0;const T1=Tsat(Pl),h1=sat(T1).hg,s1=satS(T1)[1],T2=Tsat(pc),q=sat(T2),hf=q.hf,hg=q.hg,[sf,sg]=satS(T2);
+const fptDrop=(Pl:number,pc:number)=>{if(!(Pl>pc))return 0;const T1=Tsat(Pl),h1=sat(T1).hg,s1=satS(T1)[1],T2=Tsat(pc),q=sat(T2),hf=q.hf,hg=q.hg,[sf,sg]=satS(T2);
   return ETAT*Math.max(0,h1-(hf+clamp((s1-sf)/(sg-sf),0,1)*(hg-hf)))};
 // governor valve capacity (kg/s) at header pressure Pl against condenser pc, for rated drive flow wfd
-const fptCap=(Pl,pc,wfd)=>KFX*wfd*Pl/PL0*subF(Pl,pc);
+const fptCap=(Pl:number,pc:number,wfd:number)=>KFX*wfd*Pl/PL0*subF(Pl,pc);
 export {C0,EMAX,DTMAX,ETAT,KFX,pump,shaft,beta,rise,fptDrop,fptCap};
 export type {Pump};

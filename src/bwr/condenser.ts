@@ -2,6 +2,7 @@
 // An ES module; imports common.ts and steam.ts. See docs/bwr.md, "Condenser",
 // "Circulating water" and "Condenser air". (The turbine is in turbine.ts.)
 import {sat,T0,clamp} from '../common.ts';
+import type {Rec} from '../common.ts';
 import {PR,WR,QR as QRA,subF} from './steam.ts';
 // ---- condenser ----
 // One lumped shell of volume VC (m³) over the hotwell, holding steam and air at one temperature Tc
@@ -20,7 +21,7 @@ import {PR,WR,QR as QRA,subF} from './steam.ts';
 // pressure near 7 kPa). UA is chosen to give that, not sourced: UAD 2.4×10⁸ W/K is the blanketed value
 // at the rated design point (shell 39.1 °C with the rated air partial pressure PA0), UA0 the clean bundle.
 const VC=4000,WCW=38000,TCW=20+273.15,CPW=4180,UAD=2.4e8,PCMAX=0.135e6,TCD=39.1+273.15;
-const cwQ=(T,w,Tin,ua)=>w>0&&T>Tin?w*CPW*(T-Tin)*(1-Math.exp(-ua/(w*CPW))):0;
+const cwQ=(T:number,w:number,Tin:number,ua:number)=>w>0&&T>Tin?w*CPW*(T-Tin)*(1-Math.exp(-ua/(w*CPW))):0;
 // ---- condenser air ----
 // Air in-leakage WLK (0.009 kg/s ≈ 15 scfm, a typical design allowance for a large condenser,
 // illustrative) through glands, flanges and the LP turbine casing, scaled by the nozzle factor from
@@ -42,20 +43,20 @@ const cwQ=(T,w,Tin,ua)=>w>0&&T>Tin?w*CPW*(T-Tin)*(1-Math.exp(-ua/(w*CPW))):0;
 // deep vacuum, zero at atmospheric; it breaks vacuum from 7 kPa in about 4 min. All numbers illustrative.
 const RA=287,PATM=0.101325e6,WLK=0.009,WRAD=0.02,VSJ=10,WSJ=2.5,PSJ0=0.7e6,PSJ1=1.2e6,PSB0=25e3,PSB1=35e3,
   VVP=2.2,PVP0=7e3,PVP1=30e3,WVB=20,VBRATE=0.05,YA=0.1;
-const pAir=(Ma,T)=>Math.max(0,Ma||0)*RA*T/VC;
-const blanket=ya=>1/(1+(ya/YA)**2);
-const yAir=(T,pa)=>pa>0?pa/(sat(T).p+pa):0;
+const pAir=(Ma:number,T:number)=>Math.max(0,Ma||0)*RA*T/VC;
+const blanket=(ya:number)=>1/(1+(ya/YA)**2);
+const yAir=(T:number,pa:number)=>pa>0?pa/(sat(T).p+pa):0;
 // rated air partial pressure: in-leakage plus radiolytic gas against the SJAE at the design shell temperature
 const PA0=(WLK+WRAD)*RA*TCD/VSJ,UA0=UAD/blanket(yAir(TCD,PA0)),UA=UAD;
 // SJAE motive steam flow and capacity factor from the motive supply pressure Pm and the suction pressure pc
-const sjSteam=(Pm,pc)=>Pm>pc?WSJ*clamp(Pm/PSJ1,0,1):0;
-const sjCap=(Pm,pc)=>clamp((Pm-PSJ0)/(PSJ1-PSJ0),0,1)*clamp((PSB1-pc)/(PSB1-PSB0),0,1);
-const vpCap=pc=>clamp((pc-PVP0)/(PVP1-PVP0),0,1);
+const sjSteam=(Pm:number,pc:number)=>Pm>pc?WSJ*clamp(Pm/PSJ1,0,1):0;
+const sjCap=(Pm:number,pc:number)=>clamp((Pm-PSJ0)/(PSJ1-PSJ0),0,1)*clamp((PSB1-pc)/(PSB1-PSB0),0,1);
+const vpCap=(pc:number)=>clamp((pc-PVP0)/(PVP1-PVP0),0,1);
 // air flows into and out of the shell at the start-of-step shell pressure pc, temperature Tc, air Ma:
 // o {Q W core heat, share main steam / all steam out, sj fraction of the SJAE motive steam supplied (0–1),
 // Pm motive supply Pa,
 // vp vacuum pump running, vb breaker opening 0–1, dt}. Returns {wlk, wrad, wvb, wi kg/s in, Vsj, Vvp, Vr m³/s}.
-const airFlows=(pc,Tc,o)=>{
+const airFlows=(pc:number,Tc:number,o:Rec)=>{
   const fa=subF(PATM,pc),wlk=WLK*fa,wrad=WRAD*Math.max(0,o.Q)/QRA*clamp(o.share||0,0,1);
   // the breaker cannot fill the shell above atmospheric within the step
   const room=Math.max(0,(PATM-pc)*VC/(RA*Tc)/(o.dt||1));
@@ -64,7 +65,7 @@ const airFlows=(pc,Tc,o)=>{
   return {wlk,wrad,wvb,wi:wlk+wrad+wvb,Vsj,Vvp,Vr:Vsj+Vvp};
 };
 // air mass after dt with inflow wi and volumetric removal Vr of shell gas: dMa/dt = wi − Vr·Ma/VC, exact
-const airStep=(Ma,wi,Vr,dt)=>{const k=Vr/VC;if(!(k>0))return Ma+wi*dt;const Me=wi/k;return Me+(Ma-Me)*Math.exp(-k*dt)};
+const airStep=(Ma:number,wi:number,Vr:number,dt:number)=>{const k=Vr/VC;if(!(k>0))return Ma+wi*dt;const Me=wi/k;return Me+(Ma-Me)*Math.exp(-k*dt)};
 // ---- circulating water ----
 // An in/out pipe through the condenser tubes: one pump (start/stop) against a fixed system resistance and
 // a butterfly valve (opening x). With the pump running, w = √(HCW/(KSYS + KCV/x²)), HCW the pump head taken
@@ -72,22 +73,22 @@ const airStep=(Ma,wi,Vr,dt)=>{const k=Vr/VC;if(!(k>0))return Ma+wi*dt;const Me=w
 // valve. The flow follows that with a first-order lag TAUCW (pump run-up and coast-down, water inertia).
 // Inlet temperature is an operator input (river or tower water, no heat sink model). Illustrative numbers.
 const HCW=1.5e5,KCV=0.1*HCW/WCW**2,KSYS=0.9*HCW/WCW**2,TAUCW=12;
-const cwTarget=(on,x)=>{x=clamp(x,0,1);return on&&x>0?Math.sqrt(HCW/(KSYS+KCV/(x*x))):0};
-const cwStep=(w,on,x,dt)=>{const wt=cwTarget(on,x);return wt+(w-wt)*Math.exp(-dt/TAUCW)};
+const cwTarget=(on:number,x:number)=>{x=clamp(x,0,1);return on&&x>0?Math.sqrt(HCW/(KSYS+KCV/(x*x))):0};
+const cwStep=(w:number,on:number,x:number,dt:number)=>{const wt=cwTarget(on,x);return wt+(w-wt)*Math.exp(-dt/TAUCW)};
 // one step of the shell: c {Tc, Ms, Ma}; ins = [[w kg/s, h J/kg], …]; cw {w, T}; air {wi kg/s, Vr m³/s}
 // (absent: the air mass stays as it is). Updates c, returns {Pc, Tc, pa air partial pressure, ya, wc
 // condensed kg/s, wl liquid to the hotwell kg/s (all at h′(Tc)), Q to the circulating water W, Tout
 // circulating water outlet K, wout air removed kg/s}
-const condense=(c,ins,dt,cw={w:WCW,T:TCW},air)=>{
+const condense=(c:Rec,ins:[number,number][],dt:number,cw={w:WCW,T:TCW},air:Rec)=>{
   const Ma0=c.Ma||0,Ma=air?Math.max(0,airStep(Ma0,air.wi,air.Vr,dt)):Ma0;
-  const vap=T=>{const q=sat(T),hf=q.hf,hfg=q.hg-q.hf;let v=0;for(const[w,h]of ins)v+=w*(h-hf)/hfg;return v};
-  const ua=T=>UA0*blanket(yAir(T,pAir(Ma,T)));
-  const wcT=T=>{const q=sat(T),hfg=q.hg-q.hf;return cwQ(T,cw.w,cw.T,ua(T))/hfg};
-  const f=T=>sat(T).rg*VC-c.Ms-(vap(T)-wcT(T))*dt;
+  const vap=(T:number)=>{const q=sat(T),hf=q.hf,hfg=q.hg-q.hf;let v=0;for(const[w,h]of ins)v+=w*(h-hf)/hfg;return v};
+  const ua=(T:number)=>UA0*blanket(yAir(T,pAir(Ma,T)));
+  const wcT=(T:number)=>{const q=sat(T),hfg=q.hg-q.hf;return cwQ(T,cw.w,cw.T,ua(T))/hfg};
+  const f=(T:number)=>sat(T).rg*VC-c.Ms-(vap(T)-wcT(T))*dt;
   let a=T0+0.01,b=473.15;
   if(f(a)>=0)b=a;else for(let i=0;i<60;i++){const m=(a+b)/2;if(f(m)<0)a=m;else b=m}
   const T=b,wc=wcT(T),q=sat(T),pa=pAir(Ma,T),Pc=q.p+pa,Ms=q.rg*VC,hfg=q.hg-q.hf;
-  const win=ins.reduce((x,[w])=>x+w,0),wl=win-(Ms-c.Ms)/dt;
+  const win=ins.reduce((x:number,[w]:[number,number])=>x+w,0),wl=win-(Ms-c.Ms)/dt;
   const wout=air?(Ma0+air.wi*dt-Ma)/dt:0;
   c.Tc=T;c.Ms=Ms;c.Ma=Ma;
   const Q=wc*hfg;
@@ -95,8 +96,8 @@ const condense=(c,ins,dt,cw={w:WCW,T:TCW},air)=>{
 };
 // the condenser temperature at which the shell is steady for steady inflows ins, with air partial pressure
 // pa at the tubes (default the rated PA0)
-const condSteady=(ins,cw={w:WCW,T:TCW},pa=PA0)=>{
-  const f=T=>{const q=sat(T),hf=q.hf,hfg=q.hg-q.hf;let v=0;for(const[w,h]of ins)v+=w*(h-hf)/hfg;return v-cwQ(T,cw.w,cw.T,UA0*blanket(yAir(T,pa)))/hfg};
+const condSteady=(ins:[number,number][],cw={w:WCW,T:TCW},pa=PA0)=>{
+  const f=(T:number)=>{const q=sat(T),hf=q.hf,hfg=q.hg-q.hf;let v=0;for(const[w,h]of ins)v+=w*(h-hf)/hfg;return v-cwQ(T,cw.w,cw.T,UA0*blanket(yAir(T,pa)))/hfg};
   let a=cw.T+1e-3,b=473.15;if(f(a)<=0)return a;
   for(let i=0;i<60;i++){const m=(a+b)/2;if(f(m)>0)a=m;else b=m}return (a+b)/2};
 export {VC,WCW,TCW,CPW,UA,UA0,UAD,PCMAX,cwQ,condense,condSteady,

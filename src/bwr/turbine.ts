@@ -6,12 +6,12 @@ import type {Rec} from '../common.ts';
 import {PR,PL0} from './steam.ts';
 // ---- expansion lines ----
 // entropy of steam at (p, h): wet from the saturation tables, a little superheat as dh/T
-const sPH=(p,h)=>{const T=Tsat(p),q=sat(T),hf=q.hf,hg=q.hg,[sf,sg]=satS(T);
+const sPH=(p:number,h:number)=>{const T=Tsat(p),q=sat(T),hf=q.hf,hg=q.hg,[sf,sg]=satS(T);
   return h<=hg?sf+(h-hf)/(hg-hf)*(sg-sf):sg+(h-hg)/T};
 // one expansion line from (p0, h0) with isentropic efficiency eta: h at p is h0 − eta·(h0 − h_s(p)),
 // h_s the isentropic enthalpy from the inlet entropy
-const expansion=(p0,h0,eta=ETAH)=>{const s0=sPH(p0,h0);
-  return p=>{if(!(p<p0))return h0;const T=Tsat(p),q=sat(T),hf=q.hf,hg=q.hg,[sf,sg]=satS(T),x=(s0-sf)/(sg-sf);
+const expansion=(p0:number,h0:number,eta=ETAH)=>{const s0=sPH(p0,h0);
+  return (p:number)=>{if(!(p<p0))return h0;const T=Tsat(p),q=sat(T),hf=q.hf,hg=q.hg,[sf,sg]=satS(T),x=(s0-sf)/(sg-sf);
     const hs=x<=1?hf+x*(hg-hf):hg+(s0-sg)*T;return h0-eta*(h0-hs)}};
 // ---- stage pressures ----
 // The steam passes the stop and control valves (throttled at constant enthalpy from the header) into the
@@ -33,21 +33,23 @@ const P1R=0.88*PL0,PXR=1.38e6,DMSR=0.055e6,PLIR=PXR-DMSR;
 const ETAH=0.83,ETAL=0.87;
 // the expansion line of the whole turbine: HP from (p1, h0) to the exhaust pX, the MSR at constant
 // enthalpy, LP from (pLi, hX) to the condenser. A function h(p); it carries the stage pressures as .ps.
-const turbineLine=(ps,h0)=>{const hp=expansion(ps.p1,h0,ETAH),hX=hp(ps.pX),lp=expansion(ps.pLi,hX,ETAL);
-  const f=p=>p>=ps.pX?hp(p):p>=ps.pLi?hX:lp(p);f.ps=ps;f.hX=hX;return f};
+type Stages={p1:number,peH:number,pX:number,pLi:number,peL:number,pc?:number};
+const turbineLine=(ps:Stages,h0:number)=>{const hp=expansion(ps.p1,h0,ETAH),hX=hp(ps.pX),lp=expansion(ps.pLi,hX,ETAL);
+  const f=(p:number)=>p>=ps.pX?hp(p):p>=ps.pLi?hX:lp(p);f.ps=ps;f.hX=hX;return f};
 // Stodola constants from the rated flows: wt turbine flow, wsH, wsL the two extractions, pc condenser,
 // peH, peL the rated extraction pressures
-const calib=({wt,wsH,wsL,pc,peH,peL})=>{const g=(w,a,b)=>w/Math.sqrt(a*a-b*b);
+const calib=({wt,wsH,wsL,pc,peH,peL}:{wt:number,wsH:number,wsL:number,pc:number,peH:number,peL:number})=>{const g=(w:number,a:number,b:number)=>w/Math.sqrt(a*a-b*b);
   return Object.freeze({K1:g(wt,P1R,peH),K2:g(wt-wsH,peH,PXR),K3:g(wt-wsH,PLIR,peL),K4:g(wt-wsH-wsL,peL,pc),W3:wt-wsH})};
 // stage pressures for turbine flow wt, extractions wsH, wsL, condenser pc; the first stage never above the
 // header Pl (the control valves can't make pressure)
-const stagePs=(K,wt,wsH,wsL,pc,Pl=Infinity)=>{
-  const w1=Math.max(0,wt),w2=Math.max(0,w1-wsH),w4=Math.max(0,w2-wsL),up=(p,w,k)=>Math.sqrt(p*p+(w/k)**2);
+type Stodola=ReturnType<typeof calib>;type Line=ReturnType<typeof turbineLine>;
+const stagePs=(K:Stodola,wt:number,wsH:number,wsL:number,pc:number,Pl=Infinity)=>{
+  const w1=Math.max(0,wt),w2=Math.max(0,w1-wsH),w4=Math.max(0,w2-wsL),up=(p:number,w:number,k:number)=>Math.sqrt(p*p+(w/k)**2);
   const peL=up(pc,w4,K.K4),pLi=up(peL,w2,K.K3),pX=pLi+DMSR*(w2/K.W3)**2,peH=up(pX,w2,K.K2),p1=Math.min(up(peH,w1,K.K1),Math.max(Pl,pX));
   return {p1,peH,pX,pLi,peL,pc}};
 // shaft work (W) of the two turbines for turbine flow wt entering at h0 along line (turbineLine), the
 // extractions wsH at line(peH) and wsL at line(peL), the rest exhausting at hx: {hp, lp}
-const work=(wt,h0,line,wsH,wsL,hx)=>{const ps=line.ps,hH=line(ps.peH),hX=line.hX,hL=line(ps.peL);
+const work=(wt:number,h0:number,line:Line,wsH:number,wsL:number,hx:number)=>{const ps=line.ps,hH=line(ps.peH),hX=line.hX,hL=line(ps.peL);
   const w2=Math.max(0,wt-wsH),w4=Math.max(0,w2-wsL);
   return {hp:wt*(h0-hH)+w2*(hH-hX),lp:w2*(hX-hL)+w4*(hL-hx)}};
 // ---- shaft, generator and grid ----
@@ -78,7 +80,7 @@ const PLU=0.4,SYNC=0.005,TRP=10;
 const tgInit=(o:Rec={})=>({w:o.w??(o.brk?1:0),brk:!!o.brk,lock:false,iv:1,PL:o.PL||0,plu:false,trp:0});
 // one step of the shaft: hp, lp the steam's turbine work (W), PGR rated gross output (W), dt. Updates tg;
 // returns {Pe electrical W (step average), Pm shaft W (average), Pw windage W (average)}
-const tgStep=(tg,hp,lp,PGR,dt)=>{
+const tgStep=(tg:Rec,hp:number,lp:number,PGR:number,dt:number)=>{
   const n=Math.max(1,Math.ceil(dt/0.05)),h=dt/n,E0=HIN*PGR,a=Math.exp(-h/TRH),PW=PGR*PW0F;let Pe=0,Pm=0,Pw=0;
   for(let i=0;i<n;i++){
     tg.PL=lp+(tg.PL-lp)*a;const pm=hp+tg.iv*tg.PL,pw=PW*tg.w**3;
@@ -89,7 +91,7 @@ const tgStep=(tg,hp,lp,PGR,dt)=>{
 };
 // the operator's breaker switch: close (sync check against grid speed) or open. Returns '' or why it did
 // not close. log(text) records it.
-const breaker=(tg,close,log:(text:string)=>void=()=>{})=>{
+const breaker=(tg:Rec,close:boolean,log:(text:string)=>void=()=>{})=>{
   if(!close){if(tg.brk)log('Generator breaker opened');tg.brk=false;tg.lock=false;return ''}
   if(tg.brk)return '';
   if(tg.lock){log('Generator breaker: tripped, open it before closing');return 'lock'}
@@ -97,16 +99,17 @@ const breaker=(tg,close,log:(text:string)=>void=()=>{})=>{
   tg.brk=true;tg.trp=0;log('Generator breaker closed');return ''};
 // protective trips of the breaker, once per step before the valves move: sv stop valve position, Pm the
 // last shaft power, Pw the last windage
-const brkTrips=(tg,sv,Pm,Pw,dt,log:(text:string)=>void=()=>{})=>{
+const brkTrips=(tg:Rec,sv:number,Pm:number,Pw:number,dt:number,log:(text:string)=>void=()=>{})=>{
   if(!tg.brk)return;
   if(sv<0.1){tg.brk=false;tg.lock=true;log('Generator trip (turbine tripped)');return}
   tg.trp=Pm<Pw?tg.trp+dt:0;
   if(tg.trp>=TRP){tg.brk=false;tg.lock=true;tg.trp=0;log('Generator trip (reverse power)')}};
 // power–load unbalance and intercept valves: pLi the LP inlet pressure, Pe the generator load (W, 0 with the
 // breaker open), sv the stop valve position: sets tg.plu and moves tg.iv
-const pluStep=(tg,pLi,Pe,PGR,sv,dt)=>{
+const pluStep=(tg:Rec,pLi:number,Pe:number,PGR:number,sv:number,dt:number)=>{
   tg.plu=pLi/PLIR-Math.max(0,Pe)/PGR>PLU;
   const t=tg.plu||sv<0.9?0:tg.brk?1:clamp((1.05-tg.w)/0.03,0,1);
   tg.iv=t<tg.iv?t:Math.min(t,tg.iv+IVRATE*dt)};
+export type {Stages,Stodola,Line};
 export {sPH,expansion,P1R,PXR,DMSR,PLIR,ETAH,ETAL,turbineLine,calib,stagePs,work,
   NR,HIN,ETAG,PW0F,TRH,IVRATE,PLU,SYNC,TRP,tgInit,tgStep,breaker,brkTrips,pluStep};

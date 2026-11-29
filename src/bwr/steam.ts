@@ -1,6 +1,7 @@
 // BWR main steam: rated conditions, the main steam line with its MSIVs, turbine stop, control and bypass
 // valves, the safety/relief valves (SRVs) and the steam nozzle flow factor. Pure functions, no DOM. An ES module; imports common.ts. See docs/bwr.md.
 import {sat,Tsat,hLiq} from '../common.ts';
+import type {Rec} from '../common.ts';
 // rated conditions (generic BWR/4 class): core thermal power QR, dome pressure PR, feedwater 216 °C;
 // rated steam flow WR from the heat balance: the core's heat plus the recirculation pump's QRP (its shaft
 // power at rated, recirc.ts; a test checks the two agree). The feed pump's heat is in the 216 °C.
@@ -23,7 +24,7 @@ const VWO=1.05,PLV=Math.sqrt(PR*PR-RS0*(VWO*WR)**2),KT=VWO*WR/PLV,BPF=0.25,KB=BP
 // control valve characteristic: flow-area fraction at lift x, steep at small lift and flattening near
 // full open as a set of sequentially opening valves does (illustrative shape), and its inverse; with it
 // the valve is about 87 % open at rated
-const fcv=x=>1-(1-Math.min(1,Math.max(0,x)))**1.5,fcvInv=f=>1-(1-Math.min(1,Math.max(0,f)))**(2/3);
+const fcv=(x:number)=>1-(1-Math.min(1,Math.max(0,x)))**1.5,fcvInv=(f:number)=>1-(1-Math.min(1,Math.max(0,f)))**(2/3);
 // strokes (fraction per second): MSIVs 4 s each way (closure 3–5 s is the usual specification); stop
 // valve trips shut in 0.2 s, opens over 5 s; control valve 5 s full stroke; bypass 0.5 s (fast opening
 // on a turbine trip). Illustrative except the MSIV closure time.
@@ -34,11 +35,12 @@ const MSRATE=0.25,SVCLOSE=5,SVOPEN=0.2,CVRATE=0.2,BPRATE=2;
 // the header beside the turbine and the bypass, so it has steam whenever the MSIVs are open.
 // fd (optional) the feed pump turbine's drive steam draw at Pl, a fourth outlet the same way.
 // Returns {Pl, w line flow, wt turbine, wb bypass, wsj air ejector, wfd drive steam} (kg/s); w = wt + wb + wsj + wfd exactly.
-const steamLine=(P,pc,v,Pl0=P,sj,fd)=>{
+type Draw=((Pl:number)=>number)|null;
+const steamLine=(P:number,pc:number,v:Rec,Pl0=P,sj?:Draw,fd?:Draw)=>{
   const g1=v.ms[0]**2,g2=v.ms[1]**2,K=KT*v.sv*fcv(v.cv)+KB*v.bp,none={w:0,wt:0,wb:0,wsj:0,wfd:0},out=K>0||!!sj||!!fd;
   if(!(g1>0&&g2>0))return {Pl:out?pc:Math.min(P,Math.max(pc,Pl0)),...none};
   if(!out||!(P>pc))return {Pl:P,...none};
-  const Rs=RL+RM/g1+RM/g2,ws=Pl=>(sj?sj(Pl):0)+(fd?fd(Pl):0),g=Pl=>Math.sqrt((P*P-Pl*Pl)/Rs)-K*Pl*subF(Pl,pc)-ws(Pl);
+  const Rs=RL+RM/g1+RM/g2,ws=(Pl:number)=>(sj?sj(Pl):0)+(fd?fd(Pl):0),g=(Pl:number)=>Math.sqrt((P*P-Pl*Pl)/Rs)-K*Pl*subF(Pl,pc)-ws(Pl);
   let a=pc,b=P;for(let i=0;i<50;i++){const m=(a+b)/2;if(g(m)>0)a=m;else b=m}
   const Pl=(a+b)/2,wsj=sj?sj(Pl):0,wfd=fd?fd(Pl):0,wv=K*Pl*subF(Pl,pc),wt=KT*v.sv*fcv(v.cv)*Pl*subF(Pl,pc);
   return {Pl,w:wv+wsj+wfd,wt,wb:wv-wt,wsj,wfd};
@@ -46,17 +48,17 @@ const steamLine=(P,pc,v,Pl0=P,sj,fd)=>{
 // control valve lift that passes w − wsj (kg/s) to the turbine at dome pressure P, MSIVs and stop valve open,
 // bypass shut (choked), with wsj (default none) going to the air ejector and the feed pump turbine; null if
 // wide open would not pass it
-const cvPos=(w,P,wsj=0)=>{const Pl=Math.sqrt(P*P-RS0*w*w),f=(w-wsj)/(KT*Pl);return Pl>0&&f<=1?fcvInv(Math.max(0,f)):null};
+const cvPos=(w:number,P:number,wsj=0)=>{const Pl=Math.sqrt(P*P-RS0*w*w),f=(w-wsj)/(KT*Pl);return Pl>0&&f<=1?fcvInv(Math.max(0,f)):null};
 // valve travel: each moves toward its target at its stroke rate. u.trip is the hook for reactor
 // protection (rps.ts): trip.turbine shuts the stop valve, trip.msiv the MSIVs, trip.bypass the bypass
 // valve, whatever the switches and demands.
 // trip.cvfast (the turbine's power–load unbalance, turbine.ts) fast-closes the control valve within the
 // step (about 0.15 s in a plant), whatever its demand.
 // A switch command left undefined holds its valve where it is.
-const valveStep=(s,u,dt)=>{
-  const mv=(x,t,up,dn)=>x+Math.min(Math.max(t-x,-dn*dt),up*dt),tr=u.trip||{};
+const valveStep=(s:Rec,u:Rec,dt:number)=>{
+  const mv=(x:number,t:number,up:number,dn:number)=>x+Math.min(Math.max(t-x,-dn*dt),up*dt),tr=u.trip||{};
   const msT=[u.ms1,u.ms2].map((c,i)=>tr.msiv?0:c==null?(s.ms[i]>0.5?1:0):c?1:0);
-  s.ms=s.ms.map((x,i)=>mv(x,msT[i],MSRATE,MSRATE));
+  s.ms=s.ms.map((x:number,i:number)=>mv(x,msT[i],MSRATE,MSRATE));
   const svT=tr.turbine?0:u.sv==null?(s.sv>0.5?1:0):u.sv?1:0;s.sv=mv(s.sv,svT,SVOPEN,SVCLOSE);
   s.cv=tr.cvfast?0:mv(s.cv,Math.min(1,Math.max(0,u.cv||0)),CVRATE,CVRATE);
   s.bp=mv(s.bp,tr.bypass?0:Math.min(1,Math.max(0,u.bp||0)),BPRATE,BPRATE);
@@ -68,18 +70,18 @@ const valveStep=(s,u,dt)=>{
 // training lesson plan: 4 valves at 1090 psig rated 800,000 lb/h, 4 at 1100 psig 808,000 lb/h,
 // 3 at 1110 psig 815,000 lb/h (the same valve model; capacity ∝ set pressure). Blowdown BD is
 // illustrative (about 3 %); the source gives none.
-const psig=x=>(x+14.696)*6894.757,lbh=x=>x*1.25998e-4;
+const psig=(x:number)=>(x+14.696)*6894.757,lbh=(x:number)=>x*1.25998e-4;
 const SRV=Object.freeze([[1090,800e3],[1090,800e3],[1090,800e3],[1090,800e3],[1100,808e3],[1100,808e3],[1100,808e3],[1100,808e3],[1110,815e3],[1110,815e3],[1110,815e3]]
   .map(([p,w])=>Object.freeze({p:psig(p),w:lbh(w)})));
 const NV=SRV.length,PB=0.1e6,BD=0.25e6;
 // steam nozzle flow factor against a back pressure pb: 1 while choked, ideal-gas subsonic nozzle
 // factor (κ = 1.3) above the critical pressure ratio, 0 at pb
 const KAP=1.3,RCR=(2/(KAP+1))**(KAP/(KAP-1));
-const psi=r=>Math.sqrt(Math.max(0,r**(2/KAP)-r**((KAP+1)/KAP))),PSI=psi(RCR);
-const subF=(P,pb)=>{if(P<=pb)return 0;const r=pb/P;return r<=RCR?1:psi(r)/PSI};
-const wSRV=(i,P)=>SRV[i].w*P/SRV[i].p*subF(P,PB);
+const psi=(r:number)=>Math.sqrt(Math.max(0,r**(2/KAP)-r**((KAP+1)/KAP))),PSI=psi(RCR);
+const subF=(P:number,pb:number)=>{if(P<=pb)return 0;const r=pb/P;return r<=RCR?1:psi(r)/PSI};
+const wSRV=(i:number,P:number)=>SRV[i].w*P/SRV[i].p*subF(P,PB);
 // SRV springs and hand openings at pressure P: updates the spring latches spr[], returns {open, wsrv, nsrv}
-const srvStep=(spr,man,P)=>{
+const srvStep=(spr:boolean[],man:boolean[],P:number)=>{
   const open=SRV.map((v,i)=>{if(P>v.p)spr[i]=true;else if(P<v.p-BD)spr[i]=false;return spr[i]||!!man[i]});
   let wsrv=0,nsrv=0;open.forEach((o,i)=>{if(o){wsrv+=wSRV(i,P);nsrv++}});
   return {open,wsrv,nsrv};

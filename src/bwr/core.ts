@@ -6,6 +6,7 @@
 // shape, Keepin; β lowered to 0.0056 for a mid-cycle core with plutonium); the feedback coefficients
 // are round generic beginning-of-cycle values, illustrative, not from one plant's data.
 import {sat,Tsat,clamp} from '../common.ts';
+import type {Rec} from '../common.ts';
 import {Z} from './vessel.ts';
 import {QRP} from './steam.ts';
 // rated thermal power, dome pressure and core flow (BWR/4 class: 3293 MW, 7.0 MPa, 12,900 kg/s ≈ 102 Mlb/h)
@@ -40,7 +41,7 @@ const DSUM=DF.reduce((a,b)=>a+b,0);
 // Void volume for the level: the core (AF·LC) at the core-average void and the chimney, standpipes and
 // separators (VCH, 30 m³ of mixture, illustrative) at the exit void.
 const AF=7.5,LC=Z.TAF-Z.BAF,C0=1.1,VGJ=0.25,TAUV=0.7,WMIN=100,VCH=30,NZ=24;
-const voidVol=k=>AF*LC*k.ac+VCH*k.ae;
+const voidVol=(k:Rec)=>AF*LC*k.ac+VCH*k.ae;
 // voids along the core for heat Q, flow W, inlet subcooling dh (J/kg, below saturation at the dome pressure),
 // dome pressure P, power shape s and level L (m, default the normal water level).
 // The core sits under the water and the two-phase chimney above it: the voids are worked out at the core exit
@@ -57,10 +58,11 @@ const voidVol=k=>AF*LC*k.ac+VCH*k.ae;
 // quality the core water reaches at the dome pressure: what the core boils plus what flashes in the chimney}.
 // Without s: the steady shape for these conditions (steady()).
 const GRAV=9.81;
-const voids=(Q,W,dh,P,s,L=Z.NWL)=>{
+type Voids={ac:number,ae:number,xe:number,xd:number,zb:number,a:number[],hs:number[],pc:number,s?:number[]};
+const voids=(Q:number,W:number,dh:number,P:number,s?:number[],L=Z.NWL):Voids=>{
   if(!s)return steady(Q,W,dh,P,undefined,L).v;
   const q0=sat(Tsat(P)),hf0=q0.hf,rf0=q0.rf,rg0=q0.rg,hfg0=q0.hg-q0.hf,H=Math.max(0,L-Z.TAF),w=Math.max(W,WMIN),G=w/AF,Q1=Math.max(0,Q),dh0=Math.max(0,dh);
-  const alf=(rg,rf)=>x=>x>0?(x=Math.min(1,x),x/(C0*(x+(1-x)*rg/rf)+rg*VGJ/G)):0;
+  const alf=(rg:number,rf:number)=>(x:number)=>x>0?(x=Math.min(1,x),x/(C0*(x+(1-x)*rg/rf)+rg*VGJ/G)):0;
   // chimney: the water leaving the core flashes as it rises to the dome pressure, so the chimney carries the
   // quality xd the water has at the dome pressure, at its void ae; that mixture is the head over the core
   const xd=Q1>w*dh0?Math.min(1,(Q1-w*dh0)/(w*hfg0)):0,ae=alf(rg0,rf0)(xd);
@@ -93,28 +95,28 @@ const voids=(Q,W,dh,P,s,L=Z.NWL)=>{
 // voids, and rods in from the bottom push it higher still (as in a real BWR at startup). M² 65 cm² (hot,
 // voided BWR lattice, round textbook value), DEXT 0.1 m; illustrative.
 const M2=0.0065,DEXT=0.1,SHIFT=0.003,DZ=LC/NZ,CZ=M2/(DZ*DZ),CB=M2/(DZ*(DZ/2+DEXT));
-const zc=i=>(i+0.5)/NZ;
-const Adiag=i=>i===0||i===NZ-1?1+CZ+CB:1+2*CZ;
-const Amul=p=>p.map((v,i)=>Adiag(i)*v-(i>0?CZ*p[i-1]:0)-(i<NZ-1?CZ*p[i+1]:0));
+const zc=(i:number)=>(i+0.5)/NZ;
+const Adiag=(i:number)=>i===0||i===NZ-1?1+CZ+CB:1+2*CZ;
+const Amul=(p:number[])=>p.map((v:number,i:number)=>Adiag(i)*v-(i>0?CZ*p[i-1]:0)-(i<NZ-1?CZ*p[i+1]:0));
 // solve (A − mu·diag(F))·x = b (Thomas)
-const tri=(F,mu,b)=>{
+const tri=(F:number[],mu:number,b:number[])=>{
   const c=new Array(NZ),d=new Array(NZ),x=new Array(NZ);let m=Adiag(0)-mu*F[0];c[0]=-CZ/m;d[0]=b[0]/m;
   for(let i=1;i<NZ;i++){m=Adiag(i)-mu*F[i]+CZ*c[i-1];c[i]=-CZ/m;d[i]=(b[i]+CZ*d[i-1])/m}
   x[NZ-1]=d[NZ-1];for(let i=NZ-2;i>=0;i--)x[i]=d[i]-c[i]*x[i+1];return x};
 // λ = 1/k for shape p (Rayleigh quotient)
-const lam=(F,p)=>{const Ap=Amul(p);let a=0,f=0;for(let i=0;i<NZ;i++){a+=p[i]*Ap[i];f+=F[i]*p[i]*p[i]}return a/f};
+const lam=(F:number[],p:number[])=>{const Ap=Amul(p);let a=0,f=0;for(let i=0;i<NZ;i++){a+=p[i]*Ap[i];f+=F[i]*p[i]*p[i]}return a/f};
 // it shifted inverse iterations on p in place (kept at mean 1); returns λ of the new shape
-const iterate=(F,p,it)=>{
+const iterate=(F:number[],p:number[],it:number)=>{
   for(let j=0;j<it;j++){
-    const l=lam(F,p);let x=tri(F,l-SHIFT,p.map((v,i)=>F[i]*v));
-    if(!x.every(v=>v>0&&isFinite(v)))x=tri(F,0,p.map((v,i)=>F[i]*v)); // plain inverse iteration
+    const l=lam(F,p);let x=tri(F,l-SHIFT,p.map((v:number,i:number)=>F[i]*v));
+    if(!x.every(v=>v>0&&isFinite(v)))x=tri(F,0,p.map((v:number,i:number)=>F[i]*v)); // plain inverse iteration
     let m=0;for(let i=0;i<NZ;i++)m+=x[i];m/=NZ;for(let i=0;i<NZ;i++)p[i]=x[i]/m;
   }
   return lam(F,p);
 };
 // local feedback along the core: node voids a, node subcooling hs (J/kg), lumped fuel Tf, coolant Tc, shape s
-const localFb=(a,hs,Tf,Tc,s)=>{const cp=sat(Tc+0.5).hf-sat(Tc-0.5).hf;
-  return a.map((ai,i)=>AV*100*ai+AD*(Tc+(Tf-Tc)*s[i]-TREF)+AM*(Tc-hs[i]/cp-TREF))};
+const localFb=(a:number[],hs:number[],Tf:number,Tc:number,s:number[])=>{const cp=sat(Tc+0.5).hf-sat(Tc-0.5).hf;
+  return a.map((ai:number,i:number)=>AV*100*ai+AD*(Tc+(Tf-Tc)*s[i]-TREF)+AM*(Tc-hs[i]/cp-TREF))};
 // Control rods (roadmap step 13). NG rod groups, bottom entry (the drives sit under the vessel). Every rod of
 // a group moves together (a gang, as in an ABWR's gang mode; a BWR/4 moves its rods one at a time through a
 // withdrawal sequence, and a group here stands for a step of that sequence). Positions as on a BWR's rod
@@ -146,47 +148,47 @@ const WCRD=3.8;
 // where a group goes for target t (withdrawn fraction): the rod notch nearest the target, on the grid of rod
 // notches offset by o (init can leave a group between notches, critical where the solve put it; the offset
 // is that, and goes to 0 once the group is fully in or out); fully in and fully out are always reachable
-const RQ=NOTCH/NPOS/NROD,rodStep=(t,o=0)=>t<=RQ/2?0:t>=1-RQ/2?1:clamp(o+Math.round((t-o)/RQ)*RQ,0,1);
-const rodOff=x=>x.map(v=>v-Math.round(v/RQ)*RQ);
+const RQ=NOTCH/NPOS/NROD,rodStep=(t:number,o=0)=>t<=RQ/2?0:t>=1-RQ/2?1:clamp(o+Math.round((t-o)/RQ)*RQ,0,1);
+const rodOff=(x:number[])=>x.map((v:number)=>v-Math.round(v/RQ)*RQ);
 // fraction of node i covered by rods at x
-const cov=(x,i)=>clamp((1-clamp(x,0,1))*NZ-i,0,1);
+const cov=(x:number,i:number)=>clamp((1-clamp(x,0,1))*NZ-i,0,1);
 // rod absorption by node: k∞ multiplier is 1 − R
-const rodR=x=>{const R=new Array(NZ).fill(0);for(let g=0;g<NG;g++)for(let i=0;i<NZ;i++)R[i]+=GW[g]*cov(x[g],i);return R};
-const kinf=(f,R)=>f.map((v,i)=>GZ[i]*(1+v)*(1-R[i]));
+const rodR=(x:readonly number[])=>{const R=new Array(NZ).fill(0);for(let g=0;g<NG;g++)for(let i=0;i<NZ;i++)R[i]+=GW[g]*cov(x[g],i);return R};
+const kinf=(f:number[],R:number[])=>f.map((v:number,i:number)=>GZ[i]*(1+v)*(1-R[i]));
 // the withdrawal sequence: t 0 (all in) … 1 (all out), the groups one after the other
-const seq=t=>[...Array(NG)].map((_,g)=>clamp(NG*t-g,0,1));
+const seq=(t:number)=>[...Array(NG)].map((_,g)=>clamp(NG*t-g,0,1));
 // steady fuel temperature at heat q and coolant temperature Tc
-const fuelT=(q,Tc)=>Tc+q*RF;
+const fuelT=(q:number,Tc:number)=>Tc+q*RF;
 // the generic rated shape: chopped sine with zeros DEXT beyond the fuel, skewed to the bottom by BSK
 const BSK=0.35,STGT=(()=>{const r=[...Array(NZ)].map((_,i)=>Math.sin(Math.PI*(zc(i)*LC+DEXT)/(LC+2*DEXT))*(1+BSK*(1-2*zc(i))));
   const m=r.reduce((a,b)=>a+b,0)/NZ;return Object.freeze(r.map(v=>v/m))})();
 // rated design (feed at 216 °C mixed into the core flow, all rods out; the recirculation pump's heat QRP
 // warms the core inlet and makes part of the steam): G(z) from the rated shape, so the core is exactly
 // critical there
-let GZ;
+let GZ:readonly number[];
 const RATED=(()=>{const q=sat(TREF),hf=q.hf,hfg=q.hg-q.hf,hfw=sat(216+273.15).hf,W=(QC+QRP)/(hfg+hf-hfw),dh=(W*(hf-hfw)-QRP)/WCR,s=[...STGT],v=voids(QC,WCR,dh,PRC,s,Z.NWL);
   const f=localFb(v.a,v.hs,fuelT(QC,TREF),TREF,s),As=Amul(s);GZ=Object.freeze(s.map((si,i)=>As[i]/(si*(1+f[i]))));
   return {dh,v,s:STGT,x:XRATED}})();
 // shape and reactivity with fixed feedback f and rods x, from shape s (converged in place); returns ρ
-const shapeAt=(f,x,s,it=200)=>1-iterate(kinf(f,rodR(x)),s,it);
+const shapeAt=(f:number[],x:number[],s:number[],it=200)=>1-iterate(kinf(f,rodR(x)),s,it);
 // rods along the sequence that give reactivity r with feedback f, shape s held (bisection; ρ rises with t)
-const rodsFor=(f,s,r)=>{let a=0,b=1;for(let i=0;i<40;i++){const m=(a+b)/2;if(1-lam(kinf(f,rodR(seq(m))),s)<r)a=m;else b=m}return seq((a+b)/2)};
+const rodsFor=(f:number[],s:number[],r:number)=>{let a=0,b=1;for(let i=0;i<40;i++){const m=(a+b)/2;if(1-lam(kinf(f,rodR(seq(m))),s)<r)a=m;else b=m}return seq((a+b)/2)};
 // Steady core at heat Q to the coolant, flow W, subcooling dh, pressure P (fuel at its steady temperature),
 // rods x (array of NG, 0–1; default: along the sequence, critical): the shape, the voids and (by default)
 // the rods solved together, level L for the head over the core (see voids). Returns {s, v (voids with v.s), x, rho}.
-const steady=(Q,W,dh,P,x,L=Z.NWL)=>{
-  const Tc=Tsat(P),Tf=fuelT(Math.max(0,Q),Tc),s=[...STGT];let v,xs=x?[...x]:[...XRATED];
+const steady=(Q:number,W:number,dh:number,P:number,x?:number[]|null,L=Z.NWL):{s:number[],v:Voids,x:number[],rho:number}=>{
+  const Tc=Tsat(P),Tf=fuelT(Math.max(0,Q),Tc),s=[...STGT];let v:Voids,xs=x?[...x]:[...XRATED];
   for(let i=0;i<80;i++){v=voids(Q,W,dh,P,s,L);const f=localFb(v.a,v.hs,Tf,Tc,s);if(!x)xs=rodsFor(f,s,0);const sp=[...s];iterate(kinf(f,rodR(xs)),sp,2);
     let e=0;for(let j=0;j<NZ;j++){e=Math.max(e,Math.abs(sp[j]-s[j]));s[j]=0.5*(s[j]+sp[j])}if(e<1e-7&&i>4)break}
   v=voids(Q,W,dh,P,s,L);const f=localFb(v.a,v.hs,Tf,Tc,s);if(!x)xs=rodsFor(f,s,0);v.s=s;return {s,v,x:xs,rho:1-lam(kinf(f,rodR(xs)),s)}};
-const peak=s=>{let m=0,j=0;for(let i=0;i<NZ;i++)if(s[i]>m){m=s[i];j=i}return {pk:m,zpk:zc(j)}};
+const peak=(s:number[])=>{let m=0,j=0;for(let i=0;i<NZ;i++)if(s[i]>m){m=s[i];j=i}return {pk:m,zpk:zc(j)}};
 // Steady core at heat to coolant q (W), coolant temperature Tc, voids v (from voids() without a shape, so
 // with v.s, v.a, v.hs), rods x (array of NG, 0–1): fission power n with the decay groups at equilibrium (long
 // operation at n), precursors at β_i·n, fuel at its steady temperature, and the rods along the sequence that
 // make it so (net reactivity −SRC/n, the source's share), or rods x given (the shape then solved for them).
 // With no heat (q ≤ 0) the core is shut down: rods at x (default all in), at the source-driven level (n ≈ −SRC/ρ), no
 // decay heat. Tin is not used (the node water temperatures come from v.hs); kept for the call signature.
-const coreInit=(q,Tc,Tin,v,x)=>{
+const coreInit=(q:number,Tc:number,Tin:number,v:Rec,x?:number[]|null)=>{
   const s=[...(v.s||STGT)],a=[...v.a],hs=[...v.hs],base={per:Infinity,pc:false,st:null};
   if(!(q>0)){const xs=x?[...x]:Array(NG).fill(0),f=localFb(a,hs,Tc,Tc,s),r=shapeAt(f,xs,s),F=kinf(f,rodR(xs));
     // the source-driven steady state, (A − F)·φ = SRC with the precursors at β_i·F·φ (subcritical; else the
@@ -217,7 +219,7 @@ const coreInit=(q,Tc,Tin,v,x)=>{
 // Prompt critical (the shape-weighted 1 − 1/k at β or above, or a solve that loses positivity; the prompt-jump
 // approximation fails there) latches k.pc, which the plant reports as a fault.
 const HSUB=0.05;
-const coreStep=(k,inp,dt,flow)=>{
+const coreStep=(k:Rec,inp:Rec,dt:number,flow:(h:number,k:Rec)=>number)=>{
   const N=Math.max(1,Math.ceil(dt/HSUB-1e-9)),h=dt/N,fix=typeof inp.heat==='number',n0=k.n;let qs=0;
   for(let j=0;j<N;j++){
     // rods: the scram drives them in after the pilot valve delay; otherwise they follow the demand at the
@@ -256,6 +258,7 @@ const coreStep=(k,inp,dt,flow)=>{
   if(!fix){const r=k.n/n0;k.per=r>0&&Math.abs(Math.log(r))>1e-9?dt/Math.log(r):Infinity}
   return qs/N;
 };
+export type {Voids};
 export {GRAV,NZ,M2,DEXT,BSK,STGT,GZ,steady,localFb,peak,VCH,voidVol,QC,PRC,WCR,LAM,BF,BETA,LAMBDA,BI,SRC,AV,AD,AM,TREF,MCF,RF,DL,DF,DSUM,AF,LC,C0,VGJ,TAUV,WMIN,
   NG,NPOS,NOTCH,NROD,RQ,rodStep,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,HSUB,RATED,cov,rodR,kinf,seq,rodsFor,shapeAt,lam,iterate,
   voids,fuelT,coreInit,coreStep};

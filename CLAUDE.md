@@ -36,7 +36,7 @@ Pages are at the repo root; the TypeScript sources are under `src/`, tests under
 | `tools/screenshot.mjs` | Playwright (Node): renders both pages at 3 widths × light/dark (`--page` for one), fails on JS errors or horizontal overflow. Serves the repo itself over http. `--dist` renders the built pages instead and also opens each from `file://` offline, checking that the script finished and the inlined font loaded. |
 | `wrangler.jsonc` | Cloudflare Workers config: static assets from `dist/`, no Worker script. Dev dependency `wrangler` (pinned). |
 | `tools/serve.mjs` | Static server for `npm run serve` (port 8000, or `node tools/serve.mjs <port>`); serves `.ts` as JavaScript with the types stripped (esbuild); also exports `serve(port)`. |
-| `tsconfig.json` | TypeScript settings for `npm run typecheck` (`tsc`, no output): strict except `noImplicitAny`, `erasableSyntaxOnly` (no `enum`, `namespace` or parameter properties, so Node can strip the types), imports with `.ts` extensions. Covers `src/` only. |
+| `tsconfig.json` | TypeScript settings for `npm run typecheck` (`tsc`, no output): fully strict (`noImplicitAny` on), `erasableSyntaxOnly` (no `enum`, `namespace` or parameter properties, so Node can strip the types), imports with `.ts` extensions. Covers `src/` only. |
 | `tools/vapour-table.mjs` | Regenerates the superheated-steam table `VT` in `src/pwr/sim.ts` from IAPWS-IF97 region 2. |
 | `.github/workflows/test.yml` | GitHub Actions: runs `npm ci`, `npm run typecheck` and `npm test` (Node 24) on every pull request and on pushes to `main`; shows as the "Tests" check on PRs. The build is not run here: the host (Cloudflare Workers Builds) builds and checks it. |
 
@@ -65,8 +65,9 @@ script or `tools/build.mjs`, also run `npm run build && npm run shots:dist`.
 Each is a TypeScript ES module. Node (≥ 22.18) runs them directly by stripping the types, so the tests need
 no build; `npm run serve` strips them for the browser, and `npm run build` bundles them. Only erasable
 syntax: type annotations, `type`/`interface`, `as`, no `enum`, `namespace` or parameter properties
-(`erasableSyntaxOnly`); type-only imports use `import type`. Types are being added module by module:
-`noImplicitAny` is off for now and large state objects are `Rec` (`Record<string, any>`, in common.ts).
+(`erasableSyntaxOnly`); type-only imports use `import type`. `noImplicitAny` is on: every parameter has a type. The large plant states, commands, operator settings and
+readings objects are still the explicitly loose `Rec` (`Record<string, any>`, in common.ts); smaller structures
+(RPS state, trips, turbine line, void profile, PWR controller memory) have real types.
 Everything the page or the tests use is in the `export {…}` list at its end — add a new function there to make it
 available. Imports use relative paths with the `.ts` extension (`../common.ts`). Dependencies:
 each page's `sim.ts` and `control.ts` import `src/common.ts`; neither imports the other. Anything both need

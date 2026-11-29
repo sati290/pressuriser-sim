@@ -23,6 +23,7 @@ import {DPL,PL0,VWO,KT,BPF,KB,fcv,fcvInv,MSRATE,SVCLOSE,SVOPEN,CVRATE,BPRATE,ste
 import {VC,WCW,TCW,CPW,UA,PCMAX,condense,condSteady} from './condenser.ts';
 import {expansion,turbineLine,stagePs,work,P1R,PXR,PLIR,ETAH,ETAL,NR,HIN,ETAG,PW0F,TRH,IVRATE,PLU,SYNC,TRP,tgInit,tgStep,breaker as tgBreaker,brkTrips,pluStep} from './turbine.ts';
 import {UA0,RA,PATM,WLK,WRAD,VSJ,WSJ,VVP,WVB,VBRATE,PA0,PSB0,PSB1,PSJ0,PSJ1,PVP0,PVP1,pAir,yAir,blanket,sjSteam,sjCap,vpCap,airFlows,cwStep,cwTarget,TAUCW} from './condenser.ts';
+import type {Voids} from './core.ts';
 import {NZ,STGT,GZ,RATED,steady,localFb,peak,fuelT,TREF,QC,WCR,BETA,LAMBDA,SRC,AV,AD,AM,MCF,RF,NG,NPOS,NOTCH,NROD,rodStep,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,DSUM,DL,DF,VCH,AF,LC,WMIN,voids,voidVol,cov,rodR,seq,rodsFor,coreInit,coreStep} from './core.ts';
 import {WDR,HPR,HS,KPP,MGRATE,NMIN,TCD,mgStep,loopStep,recircInit,ERP,RCP,rpHeat,rpHeatAt} from './recirc.ts';
 import {C0 as PC0,EMAX,DTMAX,ETAT,KFX,pump,shaft,beta,rise,fptDrop,fptCap} from './pumps.ts';
@@ -37,14 +38,14 @@ const DRATE=0.1;
 // insert, then the delayed-neutron tail (a 10 s and an 80 s group). Decay heat 6.5 % at the scram,
 // falling as (1 + t)^−0.2 (Way–Wigner form, long operation at P0 assumed). Rough: about 7 % at 10 s,
 // 3.3 % at 1 min, 1.3 % at 1 h, 0.6 % at a day.
-const decayFrac=t=>{t=Math.max(0,t);return 0.935*(0.93*Math.exp(-t/2)+0.06*Math.exp(-t/10)+0.01*Math.exp(-t/80))+0.065*(1+t)**-0.2};
+const decayFrac=(t:number)=>{t=Math.max(0,t);return 0.935*(0.93*Math.exp(-t/2)+0.06*Math.exp(-t/10)+0.01*Math.exp(-t/80))+0.065*(1+t)**-0.2};
 // hotwell makeup water enthalpy
 const HMK=sat(TMK).hf;
 // CRD pump (pumps.ts): constant speed, from the storage tank to about 1 MPa over the vessel (its
 // flow control valve takes the rest), 50 % efficient; its heat warms the drive water (about 60 kW)
 const CRDP=pump(WCRD,PR+1e6-PATM,995,0.5);
 // SJAE motive steam supply pressure: the main steam header
-const motiveP=s=>s.Pl??s.d.P;
+const motiveP=(s:Rec)=>s.Pl??s.d.P;
 // o: {P Pa, L m two-phase level, Tl °C water temperature (default saturated), gen kg/s steaming the
 // voids start in equilibrium with, cv control valve and bp bypass valve positions 0–1 (default shut), ms MSIV
 // and sv stop valve positions 0–1 (default open), fv feed valve and sfv startup feed valve positions 0–1, n pump speed 0–1, tfw °C heater
@@ -58,7 +59,7 @@ const motiveP=s=>s.Pl??s.d.P;
 // 6 MPa and above, else startup), rps false to run without protection (tests of the bare physics), tau overrides,
 // air true for a vessel vented to atmosphere (cold shutdown): the water at Tl, saturated steam at Tl and air
 // filling the dome to atmospheric pressure (P is then ignored)}
-const init=o=>{
+const init=(o:Rec)=>{
   if(o.air)o={...o,P:sat((o.Tl??20)+273.15).p};
   const s:Rec={t:0,wcw:WCW,vb:0,ms:[o.ms??1,o.ms??1],sv:o.sv??1,cv:o.cv||0,bp:o.bp||0,fv:o.fv||0,sfv:o.sfv||0,n:o.n||0,
     xr:o.xr||0,fpt:false,tlo:0,xdh:o.xdh??XD0,xdl:o.xdl??XD0,Mhs:(o.hs??0.5)*MHS,Mls:(o.ls??0.5)*MLS,fail:{},
@@ -73,7 +74,7 @@ const init=o=>{
   // (the recirculation pump's heat Qrp warms it).
   let dh0;
   {const P=o.P,T=Tsat(P),q=sat(T),uf=q.uf,hg=q.hg,rf=q.rf,rg=q.rg,Tfw=o.tfw!=null?o.tfw+273.15:T,hfw=hLiq(Tfw,P),ufw=hfw-P/liqRho(Tfw,P),fw=o.gen||0,Q0=fw>0?fw*(hg-hfw)+UAL*UAS/(UAS+UAL)*(T-TDW):0,cp=cpL(T);
-   let W=WCR,v,dh,rc;const rp=o.rp??true,mg=o.mg??1;
+   let W=WCR,v!:Voids,dh!:number,rc!:Rec;const rp=o.rp??true,mg=o.mg??1;
    // the recirculation pump's heat makes part of the steam: the core gives the rest
    let Qp=rp?rpHeatAt(Math.max(mg,NMIN)):0,Q=o.q??Math.max(0,Q0-Qp);
    // vented (air in the dome): the core water boils at the saturation temperature of atmospheric pressure
@@ -90,13 +91,13 @@ const init=o=>{
   // pumped forward)
   // the feed pump's shaft power on the initial train (pumps running, rated condenser and hotwell), and the
   // drive steam that supplies it
-  const P=s.d.P,hg=sat(s.d.T).hg,vac=o.vac!==false,sjf=pc=>vac?Pl=>sjSteam(Pl,pc):null;
+  const P=s.d.P,hg=sat(s.d.T).hg,vac=o.vac!==false,sjf=(pc:number)=>vac?(Pl:number)=>sjSteam(Pl,pc):null;
   {const nw=network({cp:true,n:s.n,x:s.fv,xs:s.sfv,xr:s.xr,P,pc:PCD,Mh:s.Mh,Thw:THW,dp:DPD});s.Pfp=shaft(FPP,s.n,nw.wp,nw.Pd-nw.Ps)}
-  const fdf=pc=>s.Pfp>0?Pl=>{const dh=fptDrop(Pl,pc);return dh>0?Math.min(fptCap(Pl,pc,WFD),s.Pfp/dh):0}:null;
+  const fdf=(pc:number)=>s.Pfp>0?(Pl:number)=>{const dh=fptDrop(Pl,pc);return dh>0?Math.min(fptCap(Pl,pc,WFD),s.Pfp/dh):0}:null;
   let Tc=TCW+0.1,ht:Rec={},sl=steamLine(P,PCD,s,P,sjf(PCD),fdf(PCD));
   // air: steady against the SJAE in service (in-leakage plus radiolytic gas, taken ∝ the initial steam
   // flow), or (vac false) a shell open to atmosphere, full of air at the circulating water temperature
-  const MaV=T=>{const c=sjCap(P,sat(T).p+PA0);return c>0?(WLK+WRAD*Math.min(1,sl.w/WR))*VC/(VSJ*c):0};
+  const MaV=(T:number)=>{const c=sjCap(P,sat(T).p+PA0);return c>0?(WLK+WRAD*Math.min(1,sl.w/WR))*VC/(VSJ*c):0};
   // the turbine's stage pressures depend on the extraction flows and these on the stage pressures: iterate,
   // starting from the extractions in their rated proportion; the windage heat goes to the exhaust steam
   // (breaker closed, at grid speed, when steam passes the turbine)
@@ -135,13 +136,13 @@ const init=o=>{
 // turbine readings into s.f: stage pressures p1 first stage, pX HP exhaust, pLi LP inlet; spd shaft speed
 // (fraction of rated), brk generator breaker closed, lock tripped open, iv intercept valves, plu fast
 // closure in, Pm shaft power, Pw windage, Php, Plp the HP and LP steam work (W)
-const tbF=(ps,tg,q,wk)=>({p1:ps.p1,pX:ps.pX,pLi:ps.pLi,spd:tg.w,brk:tg.brk,lock:tg.lock,iv:tg.iv,plu:tg.plu,Pm:q.Pm,Pw:q.Pw,Php:wk.hp,Plp:wk.lp});
+const tbF=(ps:Rec,tg:Rec,q:Rec,wk:Rec)=>({p1:ps.p1,pX:ps.pX,pLi:ps.pLi,spd:tg.w,brk:tg.brk,lock:tg.lock,iv:tg.iv,plu:tg.plu,Pm:q.Pm,Pw:q.Pw,Php:wk.hp,Plp:wk.lp});
 // core readings into s.f: Pth core thermal power (fission + decay, W), nf fission power, rho reactivity,
 // per period (s), Tf fuel temperature, pk axial peaking, zpk its height (fraction of the core), sh the shape, ac core-average void, ae exit void, xe exit quality, Wc core
 // flow, dhin inlet subcooling (J/kg), rods group positions 0–1 (withdrawn fraction), st time since the scram
 // started driving them (null when not scrammed), pc prompt critical
 // recirculation: rp pump breaker closed, ng pump (MG set) speed 0–1, mg speed demand, Wd drive flow
-const coreF=(f,k,r)=>Object.assign(f,{Pth:k.q,nf:k.n,rho:k.rho,per:k.per,Tf:k.Tf,ac:k.ac,ae:k.ae,xe:k.xe,Wc:k.W,dhin:k.dh,rods:k.x.slice(),pc:k.pc,pk:k.pk,zpk:k.zpk,sh:k.s,
+const coreF=(f:number,k:Rec,r:Rec)=>Object.assign(f,{Pth:k.q,nf:k.n,rho:k.rho,per:k.per,Tf:k.Tf,ac:k.ac,ae:k.ae,xe:k.xe,Wc:k.W,dhin:k.dh,rods:k.x.slice(),pc:k.pc,pk:k.pk,zpk:k.zpk,sh:k.s,
   rp:r.on,ng:r.ng,mg:r.dm,Wd:r.Wd});
 // One step. u is the final command, SI: {rods array of NG control rod group position demands 0–1 (withdrawn
 // fraction; manual only; undefined, or an undefined entry: the group stays where it is); crd CRD pump run
@@ -172,13 +173,13 @@ const coreF=(f,k,r)=>Object.assign(f,{Pth:k.q,nf:k.n,rho:k.rho,per:k.per,Tf:k.Tf
 // the vessel pressure; it enters at the heater outlet temperature. The main steam passes the MSIVs to the
 // header; from there the stop and control valves feed the turbine (HP, MSR, LP), which exhausts to the condenser,
 // and the bypass valve feeds the condenser directly (throttled at constant enthalpy: superheated there); the condensate collects in the hotwell, which the feed pump draws from.
-const step=(s,u,dt)=>{
+const step=(s:Rec,u:Rec,dt:number)=>{
   const d=s.d,P=d.P,tau=s.tau,pc0=s.f.Pc;
   const q=sat(d.T),hg=q.hg,ug=q.ug,uf=q.uf,hf=q.hf,rf=q.rf,rg=q.rg; // sat() reuses one object: copy fields first
   // turbine and generator on the start-of-step state: the breaker trips on a turbine trip or reverse power;
   // the power–load unbalance (a load rejection) fast-closes the control and intercept valves, before the
   // protection reads it
-  const tg=s.tg,lg=text=>s.rps.log.push({t:s.t,text});
+  const tg=s.tg,lg=(text:string)=>s.rps.log.push({t:s.t,text});
   brkTrips(tg,s.sv,s.f.Pm||0,s.f.Pw||0,dt,lg);pluStep(tg,s.f.pLi||0,tg.brk?s.f.Pgen:0,PGR,s.sv,dt);
   // reactor protection on the start-of-step signals: the latched turbine trip and isolation shut their
   // valves this step; the MSIV and stop valve position switches are read after the valves have moved,
@@ -195,8 +196,8 @@ const step=(s,u,dt)=>{
   // bypass valves): a third outlet of the header, so it has steam whenever the MSIVs are open
   // the feed pump turbine's drive steam: what last step's pump shaft power needs at this step's drop (from
   // the last header pressure), up to its governor valve's capacity; a fourth outlet of the header
-  const Pfp0=s.Pfp||0,dfd=fptDrop(s.Pl??P,pc0),fd=Pfp0>0&&dfd>0?Pl=>Math.min(fptCap(Pl,pc0,WFD),Pfp0/dfd):null;
-  const sj=u.sj??true,sl=steamLine(P,pc0,s,s.Pl,sj?Pl=>sjSteam(Pl,pc0):null,fd),wst=sl.w;s.Pl=sl.Pl;
+  const Pfp0=s.Pfp||0,dfd=fptDrop(s.Pl??P,pc0),fd=Pfp0>0&&dfd>0?(Pl:number)=>Math.min(fptCap(Pl,pc0,WFD),Pfp0/dfd):null;
+  const sj=u.sj??true,sl=steamLine(P,pc0,s,s.Pl,sj?(Pl:number)=>sjSteam(Pl,pc0):null,fd),wst=sl.w;s.Pl=sl.Pl;
   const wfd=sl.wfd,hfd=hg-dfd;
   // reactor head vent (u.hv open), and the dome air (if any) that the steam line and the SRVs carry off
   // with their steam, in the dome's proportion (the steam flows are solved as steam: rough with much air)
@@ -245,7 +246,7 @@ const step=(s,u,dt)=>{
   k.dh=Math.max(0,(Ma0>0?sat(Tsat(P)).uf:uf)-Math.min(s.udc,uf));
   const Tin=d.Tdc,lpc={rd:liqRho(Tin,P),rc:rf,rg,ac:0,ae:0,xe:0};
   const hq=coreStep(k,{P,L:d.level,Tc:d.T,dh:k.dh,Tin,rods:u.rods,crd:u.crd===true,scram:!!s.scram,heat:fix?(s.scram?s.scram.P0*decayFrac(s.t-s.scram.t):u.heat):undefined},dt,
-    (h,c)=>{mgStep(rc,h);lpc.ac=c.ac;lpc.ae=c.ae;lpc.xe=c.xe;loopStep(rc,lpc,h);return rc.Wc});
+    (h:number,c:Rec)=>{mgStep(rc,h);lpc.ac=c.ac;lpc.ae=c.ae;lpc.xe=c.xe;loopStep(rc,lpc,h);return rc.Wc});
   const Q=hq,Qrp=rpHeat(rc,lpc.rd);
   // downcomer: the feed and the separator return (core-region water) mix into it and the core flow draws
   // it off (exact for the step; when the core flow is below the feed flow the surplus feed spills over
@@ -344,28 +345,28 @@ const step=(s,u,dt)=>{
 };
 // scram from heat q (W; default the last applied net heat, taken as core power; none if not positive);
 // a second scram keeps the first; reset hands the heat back to the command
-const scram=(s,q=s.f.Q)=>{if(!s.scram)s.scram={t:s.t,P0:Math.max(0,q)}};
+const scram=(s:Rec,q=s.f.Q)=>{if(!s.scram)s.scram={t:s.t,P0:Math.max(0,q)}};
 // Protection signals from the plant state at the start of a step: dome pressure, level in inches above
 // instrument zero, APRM (the fission power as a fraction of its rated value), MSIV and stop
 // valve positions, turbine first-stage pressure (fraction of rated), shaft speed, the power–load unbalance,
 // header and condenser pressures, main steam line flow fraction
-const rpsSignals=s=>({P:s.d.P,lin:toIn(s.d.level),aprm:s.core?s.core.n*(1+DSUM)/QR:Math.max(0,s.f.Q)/QR,ms:Math.min(...s.ms),sv:s.sv,
+const rpsSignals=(s:Rec)=>({P:s.d.P,lin:toIn(s.d.level),aprm:s.core?s.core.n*(1+DSUM)/QR:Math.max(0,s.f.Q)/QR,ms:Math.min(...s.ms),sv:s.sv,
   fsp:(s.f.p1||0)/P1R,spd:s.tg?s.tg.w:0,plu:!!(s.tg&&s.tg.plu),Pl:s.Pl,Pc:s.f.Pc,wst:(s.f.wst||0)/WR});
 // reset: the protection resets every trip whose signal has cleared; the scram resets once no scram trip is
 // left in, and the heat goes back to the command
-const reset=s=>{rpsReset(s.rps,rpsSignals(s),s.t);if(!groups(s.rps).scram)s.scram=null};
+const reset=(s:Rec)=>{rpsReset(s.rps,rpsSignals(s),s.t);if(!groups(s.rps).scram)s.scram=null};
 // the reactor mode switch (Shutdown scrams)
-const setMode=(s,m)=>{rpsMode(s.rps,m,s.t);const pr=rpsCheck(s.rps,rpsSignals(s),s.t);if(pr.scram&&!s.scram)scram(s,s.f.Q)};
+const setMode=(s:Rec,m:string)=>{rpsMode(s.rps,m,s.t);const pr=rpsCheck(s.rps,rpsSignals(s),s.t);if(pr.scram&&!s.scram)scram(s,s.f.Q)};
 // the operator's generator breaker switch: close (with the sync check) or open (a load rejection at power);
 // returns '' or why it did not close ('sync', 'lock')
-const breaker=(s,close)=>tgBreaker(s.tg,close,text=>s.rps.log.push({t:s.t,text}));
+const breaker=(s:Rec,close:boolean)=>tgBreaker(s.tg,close,text=>s.rps.log.push({t:s.t,text}));
 // the operator's scram button: logged with the protection's events
-const manualScram=(s,q)=>{if(!s.scram)s.rps.log.push({t:s.t,text:'Manual scram'});scram(s,q)};
+const manualScram=(s:Rec,q?:number)=>{if(!s.scram)s.rps.log.push({t:s.t,text:'Manual scram'});scram(s,q)};
 // equipment failures (events): fail(s, 'hdv', true) fails the HP heater drain valve shut (its actuator
 // lost: it closes at once and ignores its demand); false repairs it
-const fail=(s,k,on=true)=>{s.fail[k]=!!on};
+const fail=(s:Rec,k:string,on=true)=>{s.fail[k]=!!on};
 // why the model must stop, or '' while the state is valid
-const fault=s=>{
+const fault=(s:Rec)=>{
   const d=s.d;
   // a prompt-critical excursion first: it is what throws the vessel out of range within the step
   if(s.core&&s.core.pc)return 'prompt';
