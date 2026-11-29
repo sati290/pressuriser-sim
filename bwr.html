@@ -754,7 +754,7 @@ const sjWhy=()=>s.f.wsj<0.01?'no steam':s.f.Pc>BWRSim.PSB1?'broken':'low steam';
 const MIM={
   hv:{n:'Reactor head vent',...togSw('hv','open','shut','shut it','open it')},
   crd:{n:'Control rod drive pump',...runSw('crd'),state:()=>ctl.crd?(s.f.wcd>0.01?'running':'started, no water'):'stopped, rods can\'t move'},
-  rp:{n:'Recirculation pump breaker',state:()=>ctl.rp?'closed, the pump running':'open, the pump tripped',act:()=>ctl.rp?'trip the pump':'start the pump',go:()=>{ctl.rp=!ctl.rp}},
+  rp:{n:'Recirculation pump breaker',state:()=>ctl.rp?'closed, the pump running':s.f.ng>0.005?'open, the pump coasting down':'open, the pump stopped',act:()=>ctl.rp?'trip the pump':'start the pump',go:()=>{ctl.rp=!ctl.rp}},
   ms1:{n:'Inboard MSIV',...swv('ms1',0)},
   ms2:{n:'Outboard MSIV',...swv('ms2',1)},
   sv:{n:'Turbine stop valve',...swv('sv')},
@@ -770,7 +770,7 @@ const MIM={
   cwp:{n:'Circulating water pump',...togSw('cwp','','','stop it','start it'),state:()=>TOG.cwp?(s.f.wcw>1?'running':'started, no flow'):s.f.wcw>1?'stopped, coasting down':'stopped'},
   cp:{n:'Condensate pump',...runSw('cp'),state:()=>ctl.cp?(s.f.wcp>0.5?'running':'started, no flow'):'stopped'},
   // a tripped feed pump resets when its switch goes to stop
-  fp:{n:'Feed pump',state:()=>s.fpt?'tripped on low suction pressure':ctl.fp?(s.f.n>0.001?'running':s.f.fsl?'started, not turning (no drive steam)':'started, not turning'):'stopped',act:()=>s.fpt?(ctl.fp?'stop it (resets the trip)':'start it'):ctl.fp?'stop it':'start it',go:()=>{ctl.fp=!ctl.fp}},
+  fp:{n:'Feed pump',state:()=>(s.fpt?'tripped on low suction pressure':!ctl.fp?'stopped':'')+(s.f.n>0.001&&(s.fpt||!ctl.fp)?', coasting down':'')||(ctl.fp?(s.f.n>0.001?'running':s.f.fsl?'started, not turning (no drive steam)':'started, not turning'):'stopped'),act:()=>s.fpt?(ctl.fp?'stop it (resets the trip)':'start it'):ctl.fp?'stop it':'start it',go:()=>{ctl.fp=!ctl.fp}},
   hdp:{n:'Heater drain pump',...runSw('hdp'),state:()=>ctl.hdp?(s.f.wd>0.5?'running':'started, no flow'):'stopped'},
   pc:{n:'Suppression pool cooling',state:()=>pcool?'on':'off',act:()=>pcool?'stop it':'start it',go:()=>{pcool=!pcool}}};
 // one per safety/relief valve: opened by hand on a click, released on the next (the spring may still hold it open)
@@ -834,11 +834,11 @@ const drawVessel=dtReal=>{
     if(a>0.001&&a<0.999){cx.globalAlpha*=1-a;cx.fillStyle=col.ink;cx.fill()}cx.restore()};
   // pump symbol: circle of radius r with a triangle pointing at angle ang (the flow direction). st: 0 stopped
   // (filled), 1 started but not pumping (hollow, dashed orange ring, orange outline triangle), 2 running, 3 running
-  // and moving water (orange)
-  const pumpG=(x,y,r,ang,st)=>{cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=st?col.panel:col.ink;cx.fill();cx.lineWidth=2;
-    if(st===1)cx.setLineDash([3,3]);cx.strokeStyle=st===1||st===3?col.acc:col.ink;cx.stroke();cx.setLineDash([]);
+  // and moving water (orange), 4 stopped but still coasting down (filled, with an orange triangle)
+  const pumpG=(x,y,r,ang,st)=>{cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=st&&st<4?col.panel:col.ink;cx.fill();cx.lineWidth=2;
+    if(st===1)cx.setLineDash([3,3]);cx.strokeStyle=st===1||st===3||st===4?col.acc:col.ink;cx.stroke();cx.setLineDash([]);
     const c=Math.cos(ang),sn=Math.sin(ang),P=(a,b)=>[x+c*a*r-sn*b*r,y+sn*a*r+c*b*r];cx.beginPath();cx.moveTo(...P(0.66,0));cx.lineTo(...P(-0.4,0.53));cx.lineTo(...P(-0.4,-0.53));cx.closePath();
-    if(st===1){cx.lineWidth=1.5;cx.strokeStyle=col.acc;cx.stroke()}else{cx.fillStyle=st===0?col.panel:st===3?col.acc:col.ink;cx.fill()}};
+    if(st===1){cx.lineWidth=1.5;cx.strokeStyle=col.acc;cx.stroke()}else{cx.fillStyle=st===0?col.panel:st>=3?col.acc:col.ink;cx.fill()}};
   const ys=Y(Z.MSL),yf=Y(Z.FW),lev=clamp(d.level,0,H),ly=Y(lev),lc=Y(clamp(d.collapsed,0,H));
   // feedwater train geometry (desktop): hotwell at the bottom right under the turbine end, pump at the foot
   // of the riser xr, heater on the riser, feed valve on the run into the vessel at the sparger elevation
@@ -994,8 +994,7 @@ const drawVessel=dtReal=>{
     // recirculation loop: suction from the downcomer, pump under the vessel, back to the jet pumps
     // (modelled; drawn here with the layout) recirculation pump: circle with a triangle, filled while running
     {const xq=x0-34,yqp=(Y(6.6)+Y(3.6))/2,run=f.ng>0.005;
-     cx.beginPath();cx.arc(xq,yqp,13,0,7);cx.fillStyle=run?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=f.Wd>40?col.acc:col.ink;cx.stroke();
-     cx.beginPath();cx.moveTo(xq,yqp+9);cx.lineTo(xq-7,yqp-5);cx.lineTo(xq+7,yqp-5);cx.closePath();cx.fillStyle=run?(f.Wd>40?col.acc:col.ink):col.panel;cx.fill();
+     pumpG(xq,yqp,13,Math.PI/2,ctl.rp?(run?(f.Wd>40?3:2):1):run?4:0);
      mlbl('Recirc',xq,Y(3.6)+22,'center',col.mute);mlbl('pump',xq,Y(3.6)+40,'center',col.mute);cx.textAlign='center';lbl(f.rp||run?`${(f.ng*100).toFixed(0)} %`:'off',xq,Y(3.6)+58,col.ink,true);hot('rp',xq,yqp,34,34);
      // jet pump in the downcomer beside the core (one drawn, standing for 20): nozzle at the top, diffuser down to the lower plenum
      const sx0=x0+vw*0.16,jx0=x0+vw*0.05,jx1=sx0-3;cx.save();shape();cx.clip();cx.lineWidth=1.5;cx.strokeStyle='rgba(255,255,255,.85)';
@@ -1040,7 +1039,7 @@ const drawVessel=dtReal=>{
     pipe([hwX1,ycw1,W,ycw1],10);pipe([hwX1,ycw2,W,ycw2],10);
     if(f.wcw>1){cx.save();cx.globalAlpha=clamp(f.wcw/BWRSim.WCW,0.3,1);cx.strokeStyle=col.water;cx.lineWidth=5;cx.beginPath();cx.moveTo(hwX1,ycw1);cx.lineTo(W,ycw1);cx.moveTo(hwX1,ycw2);cx.lineTo(W,ycw2);cx.stroke();cx.restore()}
     cx.textAlign='right';lbl(`CW out ${(f.Tcw-273.15).toFixed(1)} °C`,W-6,ycw1-8,col.mute);
-    lbl(`CW in ${(f.Tcwi-273.15).toFixed(1)} °C`,W-6,ycw2-8,col.mute);lbl(f.wcw>1?`${(f.wcw/1000).toFixed(1)} t/s`:ctl.cwp?'no flow':'pump stopped',W-6,ycw2+22,f.wcw<0.5*BWRSim.WCW?col.acc:col.ink,true);
+    lbl(`CW in ${(f.Tcwi-273.15).toFixed(1)} °C`,W-6,ycw2-8,col.mute);lbl(f.wcw>1?`${(f.wcw/1000).toFixed(1)} t/s`+(ctl.cwp?'':', coasting'):ctl.cwp?'no flow':'pump stopped',W-6,ycw2+22,f.wcw<0.5*BWRSim.WCW?col.acc:col.ink,true);
     // motive steam from the main steam header (tapped between the outboard MSIV and the bypass tee) over the turbine hall down to the SJAE; suction lines from the
     // shell's air-cooling section to the SJAE and the vacuum pump; off-gas out of the SJAE bottom
     pipe([xsj,ys,xsj,yt-2,W-6,yt-2,W-6,yA-30,W*0.975,yA-30,W*0.975,yA-10],4);
@@ -1055,7 +1054,7 @@ const drawVessel=dtReal=>{
     // motive steam valve on the line over the turbine hall
     {const xv=W*0.79;valve(xv,yt-2,false,f.sj?1:0,f.wsj>0.01,1,true);hot('sj',xv,yt-2,32,26)}
     // circulating water pump on the inlet line: filled while running, orange while it moves water
-    {const xp=hwX1+(W-hwX1)*0.3,on=!!ctl.cwp,fl=f.wcw>1;pumpG(xp,ycw2,12,Math.PI,on?(fl?3:1):0);hot('cwp',xp,ycw2,30,30)}
+    {const xp=hwX1+(W-hwX1)*0.3,on=!!ctl.cwp,fl=f.wcw>1;pumpG(xp,ycw2,12,Math.PI,on?(fl?3:1):fl?4:0);hot('cwp',xp,ycw2,30,30)}
     cx.textAlign='right';lbl('off-gas',W-6,yA+36,col.mute);
     lbl(f.sj?(f.sjc>0.01?`${(f.waout*3600).toFixed(0)} kg/h`:f.wsj<0.01?'no steam':f.Pc>BWRSim.PSB1?'broken':'low steam'):'shut',xS0-6,yA-6,f.sj&&f.sjc<=0.01?col.acc:col.mute);
     lbl(f.vp?(f.vpc>0.01?'running':'no capacity'):'off',xS0-6,yV-6,f.vp&&f.vpc<=0.01?col.acc:col.mute);
@@ -1134,7 +1133,7 @@ const drawVessel=dtReal=>{
        for(let i=0;i<5;i++){const ph=(tt+i/5)%1;cx.globalAlpha=1-ph*0.6;cx.beginPath();cx.arc(hwX1-6-((i*7)%5)*2,ym+ph*fall,2.2,0,7);cx.fill()}cx.globalAlpha=1}}
     // pump at the foot of the riser: circle with a triangle pointing up, filled while running
     const yp=ysu;
-    const fpIdle=ctl.fp&&f.n<=0.001;pumpG(xr,yp,15,-Math.PI/2,f.n>0.001?(fl?3:2):fpIdle?1:0);hot('fp',xr,yp,36,36);
+    const fpIdle=ctl.fp&&f.n<=0.001;pumpG(xr,yp,15,-Math.PI/2,f.n>0.001?(ctl.fp&&!s.fpt?(fl?3:2):4):fpIdle?1:0);hot('fp',xr,yp,36,36);
     cx.textAlign='left';
     lbl('Feed pump',xr+20,yp-58,col.mute);lbl(f.n>0.001?`${(f.n*100).toFixed(0)} %`:s.fpt?'tripped':fpIdle?'not turning':'stopped',xr+20,yp-40,f.n<=0.001&&(fpIdle||s.fpt)?col.acc:col.ink,true);if(f.n>0.001)lbl(`${(f.Pd/1e6).toFixed(2)} MPa`,xr+20,yp-22,f.Pd<d.P?col.acc:col.ink,true);
     // its turbine: narrow inlet on the left, the shaft to the pump, the exhaust down to the condenser
