@@ -1,6 +1,6 @@
 // Automatic control for the pressuriser simulator: no DOM, no plant equations.
 // It reads the plant state (s.d, s.Tr) and the operator's settings, and produces the final command
-// that sim.ts step() takes. An ES module; imports only common.ts (not sim.ts). See docs/physics.md.
+// that sim.ts step() takes. An ES module; imports only common.ts at run time (sim.ts only for its types). See docs/physics.md.
 //
 // Settings c are in panel units: ch, ld, sp kg/s; hp proportional heaters %;
 // hb backup heater groups on; relMan %; heat MW; set, relSet Pa;
@@ -8,13 +8,17 @@
 // (nitrogen supply valve opening; always manual, no automatic logic).
 // The command is SI: {ch, ld, sp kg/s; hp 0–1; hb groups; rel 0–1; n2 0–1; heat W}.
 import {sat,clamp,LIM,NB,THI} from '../common.ts';
-import type {Rec} from '../common.ts';
+import type {State,DerivedOk,Command} from './sim.ts';
 // controller memory, kept apart from the plant state:
 // iL, iC net-inflow integrators of the 'pres' and 'lev' inventory logic (kg/s);
 // hold the charging/letdown flows a held flow keeps when both are in A; porv the auto-relief latch;
 // hb the backup heater groups the on/off logic has on; dem the latest demand for every actuator (SI)
 // plus pset, the heater/spray pressure target.
 type Flow='ch'|'ld';
+type Act='ch'|'ld'|'hp'|'hb'|'sp'|'rel';
+// the operator's settings (panel units, see the head of this file)
+type Settings={ch:number,ld:number,sp:number,hp:number,hb:number,relMan?:number,n2?:number,heat:number,set:number,relSet:number,
+  lset:number,dT:number,inv:'pres'|'lev',pzMode:'pres'|'dT',auto?:Partial<Record<Act,boolean>>};
 type Mem={iL:number,iC:number,hold:Record<Flow,number>|null,porv:boolean,hb:number,
   dem:{hp:number,hb:number,sp:number,ch:number,ld:number,rel:number,pset:number}};
 const init=():Mem=>({iL:0,iC:0,hold:null,porv:false,hb:0,dem:{hp:0,hb:0,sp:0,ch:0,ld:0,rel:0,pset:0}});
@@ -28,12 +32,12 @@ const backH=(n:number,ep:number)=>{let m=0;for(let i=1;i<=NB;i++)if(ep<-BON(i)||
 const relHys=(set:number)=>Math.max(0.2e6,0.02*set);
 // bumpless engage: preload the inventory integrators from the current charging/letdown, so a
 // change of inventory mode starts from the present net flow
-const engage=(k:Mem,c:Rec)=>{k.iL=k.iC=clamp(c.ch-c.ld,-15,15)};
+const engage=(k:Mem,c:Settings)=>{k.iL=k.iC=clamp(c.ch-c.ld,-15,15)};
 // Automatic logic runs all the time and produces a demand for every actuator (k.dem). Each actuator
 // uses its demand only if c.auto[k] is set (see command); otherwise the operator's value in c.
 // Nothing switches between auto and manual, or between inventory modes, by itself.
-const demands=(k:Mem,s:Rec,c:Rec,dt:number)=>{
-  const d=s.d,P=d.P,A=c.auto||{},e=P-c.set;
+const demands=(k:Mem,s:State,c:Settings,dt:number)=>{
+  const d=s.d as DerivedOk,P=d.P,A=c.auto||{},e=P-c.set;
   // heaters and spray: 'pres' holds the pressure setpoint; 'dT' holds the pressuriser temperature c.dT (K)
   // above the coolant. With a bubble that is a pressure target Psat(Tr + c.dT) that follows the
   // coolant; water-solid it acts on the liquid temperature. The heater logic sees a pressure error ep;
@@ -72,12 +76,13 @@ const demands=(k:Mem,s:Rec,c:Rec,dt:number)=>{
 };
 // final command: the demand for actuators in A, the operator's value for those in M, in SI;
 // the nitrogen valve is always the operator's
-const command=(k:Mem,c:Rec)=>{
+const command=(k:Mem,c:Settings):Command=>{
   const A=c.auto||{},D=k.dem;
   return {ch:A.ch?D.ch:c.ch,ld:A.ld?D.ld:c.ld,hp:A.hp?D.hp:c.hp/100,hb:A.hb?D.hb:c.hb,sp:A.sp?D.sp:c.sp,
     rel:A.rel?D.rel:(c.relMan||0)/100,n2:(c.n2||0)/100,heat:c.heat*1e6};
 };
 // one control step: update the demands from the plant state, return the command for PZSim.step.
 // Call it before every plant step, with the same dt.
-const update=(k:Mem,s:Rec,c:Rec,dt:number)=>{demands(k,s,c,dt);return command(k,c)};
+const update=(k:Mem,s:State,c:Settings,dt:number)=>{demands(k,s,c,dt);return command(k,c)};
+export type {Mem,Settings,Flow,Act};
 export {init,engage,demands,command,update,relHys,propH,backH,BON,BOFF};

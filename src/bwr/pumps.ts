@@ -11,14 +11,13 @@
 // and never below the hydraulic power w·ΔP/ρ over EMAX (no pump does better). n speed 0–1, w flow,
 // ΔP developed pressure. Rated flows, pressures and efficiencies are illustrative (BWR/4 class).
 import {sat,Tsat,clamp,liqRho,cpL,satS} from '../common.ts';
-import type {Rec} from '../common.ts';
 import {PL0,subF} from './steam.ts';
 const C0=0.5,EMAX=0.88,DTMAX=50;
 // a pump: rated flow W kg/s, developed pressure dp Pa, density rho, efficiency eta; P its rated shaft power
 const pump=(W:number,dp:number,rho:number,eta:number)=>Object.freeze({W,dp,rho,eta,P:W*dp/(rho*eta)});
 type Pump=ReturnType<typeof pump>;
 // shaft power (W) at speed n 0–1, flow w kg/s, developed pressure dp Pa, density rho
-const shaft=(p:Rec,n:number,w:number,dp:number,rho=p.rho)=>{if(!(n>0))return 0;const x=Math.max(0,w)/(n*p.W);
+const shaft=(p:Pump,n:number,w:number,dp:number,rho=p.rho)=>{if(!(n>0))return 0;const x=Math.max(0,w)/(n*p.W);
   return Math.max(n**3*p.P*(C0+(1-C0)*x),Math.max(0,w*dp)/(rho*EMAX))};
 // volumetric expansion coefficient of the liquid, 1/K
 const beta=(T:number,P:number)=>-(Math.log(liqRho(T+0.5,P))-Math.log(liqRho(T-0.5,P)));

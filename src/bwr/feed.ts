@@ -2,7 +2,6 @@
 // minimum-flow line, HP heater, feed valve. Pure functions, no DOM. An ES module; imports common.ts,
 // steam.ts, condenser.ts, turbine.ts. See docs/bwr.md, "Condensate and feed train".
 import {sat,Tsat,clamp,hLiq,inv,liqRho} from '../common.ts';
-import type {Rec} from '../common.ts';
 import {PR,WR,TFR,PL0} from './steam.ts';
 import {condSteady,WSJ,PATM} from './condenser.ts';
 import type {Line} from './turbine.ts';
@@ -50,7 +49,8 @@ const Thf=inv((T:number)=>sat(T).hf);
 // condensate pump suction: {Pin pressure at the impeller, A NPSH available m}
 const suction=(pc:number,Mh:number,Thw:number)=>{const hl=clamp(Mh/HWM,0,1)*HWD,Pin=pc+RHW*G*(ZS+hl);return {Pin,A:(Pin-sat(Thw).p)/(RHW*G),f:clamp(Mh/(0.02*HWM),0,1)}};
 // condensate pump flow against discharge pressure Pcd (closed form; on false: a stopped pump's resistance)
-const cpFlow=(on:number,Pcd:number,sc:Rec)=>{
+type Suction=ReturnType<typeof suction>;
+const cpFlow=(on:boolean,Pcd:number,sc:Suction)=>{
   if(!on){const D=sc.Pin-Pcd;return D>0?Math.sqrt(D/KCP):0}
   const R=NPR/WR**2,H=HC0*sc.f,y1=(sc.Pin+H-Pcd)/KCP;
   if(!(y1>0))return 0;if(R*y1<=sc.A)return Math.sqrt(y1);
@@ -62,7 +62,9 @@ const cpFlow=(on:number,Pcd:number,sc:Rec)=>{
 // down at rated drain flow), f falling to 0 as the drain tank empties (below 10 %); discharge valve
 // (opening x, linear conductance KDVL·x) into the condensate line after the LP heater. Check valve.
 const HDP0=3.5e6,ZDT=5;
-const dpFlow=(dp:Rec,Ps:number)=>{if(!dp||!dp.on||!(dp.x>0))return 0;const D=dp.Pin+dp.f*HDP0-Ps;return D>0?Math.sqrt(D/(KDPP+1/(KDVL*dp.x)**2)):0};
+// the drain pump: on running, x discharge valve opening, Pin suction pressure, f head fraction
+type DrainPump={on:boolean,x:number,Pin:number,f:number};
+const dpFlow=(dp:DrainPump|undefined,Ps:number)=>{if(!dp||!dp.on||!(dp.x>0))return 0;const D=dp.Pin+dp.f*HDP0-Ps;return D>0?Math.sqrt(D/(KDPP+1/(KDVL*dp.x)**2)):0};
 // Condensate storage tank (step 7): one mass and temperature, open to the atmosphere (PATM). Capacity
 // CSTM 1900 t (about 500,000 US gal, the size of a BWR/4 CST), HCST 12 m tall, level ∝ mass. Makeup valve
 // from the CST to the condenser hotwell (opening x, linear): flow KMU·x·√(PATM + ρg·(h − ZMU) − Pc), the
@@ -84,7 +86,11 @@ const rjBack=(Mc:number)=>PATM+RHW*G*cstH(Mc);
 // Returns {fw to the vessel (wsu of it through the startup valve), wr min-flow, wp feed pump, wcp condensate pump, wl through the LP heater,
 // wd drains pumped forward, wrj reject to the CST, Pcd, Ps, Pd, cav feed pump cavitating, Pin, A NPSHa m, phi condensate pump
 // head factor}.
-const network=(o:Rec)=>{
+// network inputs: condensate pump running cp, feed pump speed n, feed valve x and startup feed valve xs
+// openings, min-flow valve xr, vessel pressure P, condenser pc, hotwell mass Mh at Thw, vapour pressure pv at the
+// feed pump suction, drain pump dp, reject valve rj {x opening, Pb back pressure}
+type NetIn={cp:boolean,n:number,x:number,xs?:number,xr:number,P:number,pc:number,Mh:number,Thw:number,pv?:number,dp?:DrainPump,rj?:{x:number,Pb:number}};
+const network=(o:NetIn)=>{
   const sc=suction(o.pc,o.Mh,o.Thw),n2=o.n*o.n*HF0,xs=o.xs||0,fv=o.x*o.x+RSU*xs*xs,wdOf=(Ps:number)=>dpFlow(o.dp,Ps);
   const fwOf=(Pd:number)=>{const D=Pd-o.P;return D>0&&fv>0?Math.sqrt(D/(KLN+1/(KV*fv)**2)):0};
   // the min-flow line rises back to the condenser shell: its back pressure at pump level is the hotwell's
@@ -120,7 +126,7 @@ const fwFlow=(n:number,x:number,P:number,Mh=HWM/2,pc=PCD)=>network({cp:true,n,x,
 // highest vessel pressure the train can feed against at speed n: the feed pump's shutoff on top of the
 // higher of the condensate pump's (hotwell at Mh) and, if given and running, the drain pump's (dp as in
 // network(); it injects at the feed pump suction with 3.5 MPa of head)
-const shutoff=(n:number,pc=PCD,Mh=HWM/2,dp:Rec)=>Math.max(pc+RHW*G*(ZS+clamp(Mh/HWM,0,1)*HWD)+HC0,dp&&dp.on&&dp.x>0?dp.Pin+dp.f*HDP0:0)+n*n*HF0;
+const shutoff=(n:number,pc=PCD,Mh=HWM/2,dp?:DrainPump)=>Math.max(pc+RHW*G*(ZS+clamp(Mh/HWM,0,1)*HWD)+HC0,dp&&dp.on&&dp.x>0?dp.Pin+dp.f*HDP0:0)+n*n*HF0;
 // valve opening that passes w at speed n against P (null if the pumps can't), the inverse of fwFlow
 // (with the rated drain flow WDD pumped forward, as fwFlow)
 const fwValve=(w:number,n:number,P:number,pc=PCD)=>{if(!(w>0))return 0;const wl=Math.max(0,w-WDD);
@@ -229,6 +235,7 @@ const stage=(H:Stage,wst:number,e:number,fw:number,Tin:number,line?:Line,ins:[nu
   const m=(lo+hi)/2,dm=dem(m),q=sat(m),ps=q.p,hd=q.hf,hg=q.hg;
   return {T:To(m),pe,ps,ws:ext?Math.max(0,dm):0,hx,hd,wv:ext&&dm<0?-dm*(hx-hd)/(hg-hd):0};
 };
+type StageOut=ReturnType<typeof stage>;
 // HP heater (default inlet: its rated design inlet, LP outlet mixed with the drains) and LP heater
 // (default inlet: the hotwell)
 const heater=(wst:number,e:number,fw:number,Tin=THPI,line?:Line,ins?:[number,number][],a?:number)=>stage(HP,wst,e,fw,Tin,line,ins,a);
@@ -238,7 +245,7 @@ const heaterL=(wst:number,e:number,fw:number,Tin=THW,line?:Line,ins?:[number,num
 // The pumps' heat is added on their rated curves at full speed: the condensate pump before the LP heater,
 // the drain pump on the drains, the feed pump before the HP heater (Tm is its suction, Tp the HP inlet),
 // the feed pump passing at least WMIN (the minimum-flow line in A takes the rest).
-const train=(wst:number,eL:number,eH:number,fw:number,Tin=THW,line=lineAt(wst))=>{let hp:Rec={ws:0,hd:0},lp:Rec={},wd=0,Tm=Tin,Tp=Tin;
+const train=(wst:number,eL:number,eH:number,fw:number,Tin=THW,line=lineAt(wst))=>{let hp:StageOut={T:Tin,pe:0,ps:0,ws:0,hx:0,hd:0,wv:0},lp:StageOut=hp,wd=0,Tm=Tin,Tp=Tin;
   const Kcs=KCP+KPOL+KLP;
   for(let i=0;i<8;i++){const wl=Math.max(0,fw-wd),Tc=Tin+cpRise(wl,HC0-KCP*wl*wl,Tin,PCD);
     lp=heaterL(wst,eL,wl,Tc,line,hp.ws>0?[[hp.ws,hp.hd]]:[]);
@@ -263,9 +270,10 @@ const heatBalance=(Q:number,P:number,e=1,qp=0)=>{const hg=sat(Tsat(P)).hg;let T=
   for(let i=0;i<60;i++){W=(Q+qp)/(hg-hLiq(T,P));T=heaterT(Math.max(0,W-WSJ-fpSteam(W)),e,W)}return {W,Tfw:T}};
 // hotwell mixing: h {M kg, T K}; ins = [[w kg/s, h J/kg], …] (negative w leaves at the hotwell
 // temperature). Returns the new {M, T}.
-const hotwellMix=(hw:Rec,ins:[number,number][],dt:number)=>{const h0=sat(hw.T).hf;let M=hw.M,U=M*h0;
+const hotwellMix=(hw:{M:number,T:number},ins:[number,number][],dt:number)=>{const h0=sat(hw.T).hf;let M=hw.M,U=M*h0;
   for(const[w,h]of ins){const dm=w*dt;M+=dm;U+=dm*(w>=0?h:h0)}
   return M>1?{M,T:Thf(U/M)}:{M:Math.max(0,M),T:hw.T}};
+export type {Stage,StageOut,Suction,DrainPump,NetIn};
 export {WTR,WFD,TMD,CPP,FPP,DPP,ECP,EFP,EDP,cpRise,dpRise,fpRise,CSTM,HCST,ZMU,CRATE,KMU,KRJ,cstH,muFlow,rjBack,
   H0,KPU,KLN,KV,RSU,FRATE,NRATE,HWM,MKMAX,TMK,THW,PCD,TTD,PE,PEL,KXT,KXL,HX0,LINE0,TLPD,Thf,TK,PGR,HG0,lineAt,
   HC0,HF0,KCP,KPOL,KLP,KFP,ZS,HWD,NPR,PLO,TLO,WMIN,KR,RRATE,suction,cpFlow,network,shutoff,

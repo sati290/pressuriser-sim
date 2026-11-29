@@ -11,7 +11,6 @@
 // Part of the steam is in transit as bubbles in the core and chimney (the voids): they occupy volume
 // inside the two-phase mixture and so raise the level (swell) without changing the pressure.
 import {sat,Tsat,liqRho,Tuf,T0,THI} from '../common.ts';
-import type {Rec} from '../common.ts';
 // geometry: free fluid volume V (m³) over height H (m), taken as a uniform free cross-section A.
 // Elevations above the inside bottom of the vessel (m): bottom and top of active fuel, top of the core
 // shroud (separator standpipes start there), feedwater sparger, normal water level, main steam nozzle.
@@ -30,8 +29,10 @@ const VDC=100;
 // as it is and the water is subcooled. A downcomer above saturation (after a pressure drop) flashes too,
 // counted at u′. Residual r = V − V_water − V_steam rises with T (steam denser, less flashing).
 type VState={r:number,T:number,P:number,Mv:number,Ml:number,Ul:number,Tm:number,Vl:number,rg:number,uf:number,ue:number,Md:number};
-const at=(o:Rec,T:number):VState|{r:number}=>{
-  const q=sat(T),p=q.p,uf=q.uf,ug=q.ug,rg=q.rg,Md=o.Mdc||0,ue=Md?Math.min(o.udc,uf):uf;
+// solve inputs: totals M, U, the steam carried in Mv, a temperature hint T0, the downcomer Mdc kg at udc
+type SolveIn={M:number,U:number,Mv:number,T0:number,Mdc?:number,udc?:number};
+const at=(o:SolveIn,T:number):VState|{r:number}=>{
+  const q=sat(T),p=q.p,uf=q.uf,ug=q.ug,rg=q.rg,Md=o.Mdc||0,ue=Md?Math.min(o.udc as number,uf):uf;
   let Mv=o.Mv;const Ml0=o.M-Mv;
   if(!(Ml0>Md)||(o.U-Mv*ug-Md*ue)/(Ml0-Md)>uf)Mv=Math.max(Mv,(o.U-Md*ue-(o.M-Md)*uf)/(ug-uf));
   const Ml=o.M-Mv;if(!(Ml>Md))return {r:-Infinity};
@@ -40,7 +41,7 @@ const at=(o:Rec,T:number):VState|{r:number}=>{
   return {r:V-Vl-Vv,T,P:p,Mv,Ml,Ul,Tm,Vl,rg,uf,ue,Md};
 };
 // bracket around o.T0, then Illinois regula falsi on the temperature
-const solve=(o:Rec)=>{
+const solve=(o:SolveIn)=>{
   const f=(T:number)=>at(o,T).r;let dT=0.5,lo=Math.max(T0+0.01,o.T0-dT),hi=Math.min(THI,o.T0+dT),flo=f(lo),fhi=f(hi);
   for(let k=0;k<40&&flo>0&&lo>T0+0.01;k++){hi=lo;fhi=flo;dT*=2;lo=Math.max(T0+0.01,lo-dT);flo=f(lo)}
   for(let k=0;k<40&&fhi<0&&hi<THI;k++){lo=hi;flo=fhi;dT*=2;hi=Math.min(THI,hi+dT);fhi=f(hi)}
@@ -59,8 +60,8 @@ const solve=(o:Rec)=>{
 // downcomer water surface, where the instrument taps are: water plus the voids inside the shroud,
 // which push their volume of water out into the downcomer, over the uniform cross-section.
 const RAIR=287;
-const derive=(s:Rec,e:Rec)=>{
-  const pa=s.Ma>0?s.Ma*RAIR*e.T/Math.max(1e-6,V-e.Vl):0;
+const derive=(s:{Ma?:number,Mb:number,Mbf?:number,Mv:number},e:VState)=>{
+  const Ma=s.Ma||0,pa=Ma>0?Ma*RAIR*e.T/Math.max(1e-6,V-e.Vl):0;
   const Vb=(s.Mb+(s.Mbf||0))/e.rg,level=Math.min(H,(e.Vl+Vb)/A),Mc=e.Ml-e.Md,Tl=Math.min(Tuf((e.Ul-e.Md*e.ue)/Mc),e.T),Tdc=e.Md?Math.min(Tuf(e.ue),e.T):Tl,q=sat(Tl);
   return {P:e.P+pa,ps:e.P,pa,Ma:s.Ma||0,T:e.T,Tl,sub:e.T-Tl,Tdc,subdc:e.T-Tdc,Tm:e.Tm,E:e.Md*(e.uf-e.ue),Mdc:e.Md,udc:e.ue,level,collapsed:e.Vl/A,Vb,Vl:e.Vl,Vv:V-e.Vl,Ml:e.Ml,Mv:s.Mv,Mb:s.Mb,rg:e.rg,rl:e.Ml/e.Vl,hf:q.hf};
 };
@@ -70,17 +71,22 @@ const dcMass=(T:number,P:number,Ml:number)=>Math.min(VDC*liqRho(T,P),0.6*Ml);
 // steaming the voids start in equilibrium with, dh J/kg downcomer subcooling (internal energy below the
 // rest of the water, default 0)}; sets s.M, s.U, s.Mv, s.Mb (unless already set), s.udc, s.d. Iterates
 // the water mass until the level is o.L.
-const vesselInit=(s:Rec,o:Rec)=>{
+// the vessel readings s.d: a valid state, or the solve's failure
+type VDerived=ReturnType<typeof derive>;
+type Derived=(VDerived&{err?:undefined})|{err:'range',P:number};
+// the vessel part of the plant state that vesselInit fills in
+type VesselPart={Mb:number,Mv:number,M:number,U:number,udc:number,d:Derived,tau:{c:number,b:number,h:number}};
+const vesselInit=(s:VesselPart,o:{P:number,L:number,Tl?:number,gen?:number,dh?:number})=>{
   const T=Tsat(o.P);
   const q=sat(T),rg=q.rg,ug=q.ug,uf=q.uf,Tl=o.Tl!=null?Math.min(T,o.Tl+273.15):T;
   s.Mb=s.Mb??(o.gen||0)*s.tau.b;
-  const ul=Tl<T?sat(Tl).uf:uf,udc=ul-(o.dh||0),Tdc=Tuf(udc);let Vt=o.L*A-s.Mb/rg,Ml=Vt*liqRho(Tl,o.P),e:Rec;
+  const ul=Tl<T?sat(Tl).uf:uf,udc=ul-(o.dh||0),Tdc=Tuf(udc);let Vt=o.L*A-s.Mb/rg,Ml=Vt*liqRho(Tl,o.P);
   // the water at its mean temperature fills Vl, the steam the rest, so the solve lands on T
   for(let i=0;i<8;i++){
     const Md=dcMass(Tdc,o.P,Ml),Ul=(Ml-Md)*ul+Md*udc,Vl=Ml/liqRho(Math.min(Tuf(Ul/Ml),T),o.P);
     s.Mv=(V-Vl)*rg;s.M=Ml+s.Mv;s.U=Ul+s.Mv*ug;
-    e=solve({M:s.M,U:s.U,Mv:s.Mv,T0:T,Mdc:Md,udc}) as Rec;s.Mv=e.Mv;s.udc=e.ue;s.d=derive(s,e);
-    Ml*=1+(o.L-s.d.level)*A/Vl;
+    const e=solve({M:s.M,U:s.U,Mv:s.Mv,T0:T,Mdc:Md,udc}) as VState;s.Mv=e.Mv;s.udc=e.ue;const d=derive(s,e);s.d=d;
+    Ml*=1+(o.L-d.level)*A/Vl;
   }
 };
 // Reactor head vent: a line from the top of the vessel head to the drywell (generic BWR/4: in plants it goes
@@ -91,12 +97,13 @@ const vesselInit=(s:Rec,o:Rec)=>{
 // flow is capped at what brings the dome to atmospheric pressure (the flow is steep near zero
 // difference). Returns {wa air out (negative: in), ws steam out} (kg/s).
 const KHV=1.2e-3,PATMV=0.101325e6;
-const vent=(s:Rec,x:number,dt:number)=>{
+const vent=(s:{d:VDerived,Ma?:number},x:number,dt:number)=>{
   const d=s.d,Vv=Math.max(1e-6,V-d.Vl),Ma=s.Ma||0;if(!(x>0))return {wa:0,ws:0};
   const ra=Ma/Vv,rs=sat(d.T).rg,dP=d.P-PATMV;
   if(dP>=0){const r=ra+rs,w=Math.min(x*KHV*Math.sqrt(2*r*dP),dP*Vv*r/(d.P*dt));return {wa:w*ra/r,ws:w*rs/r}}
   const Ti=TDW,w=Math.min(x*KHV*Math.sqrt(2*PATMV/(RAIR*Ti)*-dP),-dP*Vv/(RAIR*d.T*dt));return {wa:-w,ws:0};
 };
+export type {SolveIn,VState,VDerived,Derived,VesselPart};
 export {V,H,A,Z,TAU,VDC,at,solve,derive,dcMass,vesselInit,RAIR,KHV,vent};
 // ---- vessel steel and level instruments (roadmap step 12) ----
 // Vessel and internals steel as one node: heat capacity CST (about 1200 t of steel at 500 J/kg/K:

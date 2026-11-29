@@ -16,14 +16,14 @@ Pages are at the repo root; the TypeScript sources are under `src/`, tests under
 |---|---|
 | `index.html` | BWR page (the main page): reactor vessel with core kinetics and recirculation, main steam line (MSIVs, stop, control and bypass valves), safety/relief valves, suppression pool, HP and LP turbines and generator with its grid breaker, condenser with circulating water and air removal, condensate and feed train (hotwell, condensate pump, polisher, LP heater, feed pump, HP heater, heater drains, storage tank, feed valve and startup feed valve), reactor protection with an event log. The mimic draws the whole plant: modelled parts solid, layout-only parts dashed grey (docs/bwr.md, "Plant layout"). The mimic spans the full width with the controls in three columns under it; the canvas is at least 1180 px wide, scrolling sideways on small screens (no phone layout; phones use landscape). Module page script importing `./src/common.ts`, `./src/bwr/sim.ts`, `./src/bwr/control.ts`, `./src/version.ts`. Same stylesheet as `pwr.html` (copied; keep the two in step) plus a few BWR rules at its end. |
 | `pwr.html` | PWR page. Presentation: CSS, markup, UI wiring, renderers. Its page script is a `<script type="module">` importing `./src/common.ts`, `./src/pwr/sim.ts`, `./src/pwr/control.ts`, `./src/version.ts`; nothing else external except Google Fonts. Needs `npm run serve` (or the build), not `file://`. |
-| `src/common.ts` | What both plants and controllers need: steam tables, liquid properties (`kap`, `liqRho`, `hLiq`, `cpL`, `Tuf`, `inv`), `clamp`, PWR actuator limits `LIM`, the loose object type `Rec`. ES module, no imports. |
+| `src/common.ts` | What both plants and controllers need: steam tables, liquid properties (`kap`, `liqRho`, `hLiq`, `cpL`, `Tuf`, `inv`), `clamp`, PWR actuator limits `LIM`. ES module, no imports. |
 | `src/version.ts` | `VERSION` ('0.1.x'), shown in the footer of both pages so the owner can tell whether the browser has the latest. ES module, no imports. |
 | `src/pwr/sim.ts` | PWR plant: pure physics, no DOM, no automatic control. Imports `../common.ts`. |
-| `src/pwr/control.ts` | PWR automatic control: demands and the final command for the plant. Imports `../common.ts`, not `sim.ts`. |
+| `src/pwr/control.ts` | PWR automatic control: demands and the final command for the plant. Imports `../common.ts`, not `sim.ts` (only its types, with `import type`). |
 | `src/bwr/sim.ts` | BWR plant: pure physics. Composes the per-system modules below and re-exports what the page and tests use. See docs/bwr.md, "Code layout". |
 | `src/bwr/vessel.ts`, `core.ts`, `recirc.ts`, `steam.ts`, `turbine.ts`, `condenser.ts`, `feed.ts`, `containment.ts`, `rps.ts` | BWR systems (vessel solve, downcomer, steel, level instruments; 1-D axial kinetics, fuel, decay heat, bottom-entry rod groups and the CRD pump, core voids; recirculation pump, MG set, jet pump; rated conditions, steam line valves, SRVs; HP and LP turbines with Stodola stage pressures, pass-through MSR, shaft, generator, grid breaker, power–load unbalance; condenser, circulating water, condenser air; condensate and feed train, heaters and drains, storage tank; suppression pool; reactor protection: trips, latches, mode switch, event log). Import `../common.ts` and each other (no cycles); one system per module so a roadmap step touches one. |
 | `src/bwr/pumps.ts` | BWR pump heat: centrifugal shaft-power curves, the temperature rise each pump gives its water, the feed pump turbine's drive steam (header steam → condenser). Imports `../common.ts` and `steam.ts`; used by `feed.ts`, `recirc.ts`, `sim.ts`. See docs/bwr.md, "Pump heat". |
-| `src/bwr/control.ts` | BWR automatic control (pressure regulator on the control and bypass valves, with the EHC speed/load channel: load set on the grid, speed governor off it, feedwater level (three- or single-element, operator-selected) cascaded onto the feed valve with the scram level setdown, single-element startup level control on the startup feed valve, feed pump speed, core flow on the MG set, min-flow valve, heater drain levels, split-range hotwell makeup/reject, cleanup reject; rods, SRVs and the pump switches are manual; protection is in the plant, not here). Imports `../common.ts`, not `sim.ts`. |
+| `src/bwr/control.ts` | BWR automatic control (pressure regulator on the control and bypass valves, with the EHC speed/load channel: load set on the grid, speed governor off it, feedwater level (three- or single-element, operator-selected) cascaded onto the feed valve with the scram level setdown, single-element startup level control on the startup feed valve, feed pump speed, core flow on the MG set, min-flow valve, heater drain levels, split-range hotwell makeup/reject, cleanup reject; rods, SRVs and the pump switches are manual; protection is in the plant, not here). Imports `../common.ts`, not `sim.ts` (only its types, with `import type`). |
 | `tests/pwr/helpers.mjs` | Imports the PWR modules in Node as namespaces `common`, `phys` (sim.ts), `ctrl` (control.ts), plus `run` (plant + controller), `runPlant` (fixed command) and `ctlOf(s)`. Tests never load the pages. |
 | `tests/pwr/physics.test.mjs` | PWR regression tests (node:test, no deps), one `describe('pwr: physics')` group. |
 | `tests/bwr/*.test.mjs` | BWR regression tests, one file per system, each one `describe('bwr: <system>')` group (`plant.test.mjs` the vessel and whole plant; `helpers.mjs` holds the shared runners and rated state). |
@@ -37,6 +37,7 @@ Pages are at the repo root; the TypeScript sources are under `src/`, tests under
 | `wrangler.jsonc` | Cloudflare Workers config: static assets from `dist/`, no Worker script. Dev dependency `wrangler` (pinned). |
 | `tools/serve.mjs` | Static server for `npm run serve` (port 8000, or `node tools/serve.mjs <port>`); serves `.ts` as JavaScript with the types stripped (esbuild); also exports `serve(port)`. |
 | `tsconfig.json` | TypeScript settings for `npm run typecheck` (`tsc`, no output): fully strict (`noImplicitAny` on), `erasableSyntaxOnly` (no `enum`, `namespace` or parameter properties, so Node can strip the types), imports with `.ts` extensions. Covers `src/` only. |
+| `tools/no-any.mjs` | Run by `npm run typecheck` after tsc: fails if `any` appears in `src/` or in the declarations tsc emits for it. |
 | `tools/vapour-table.mjs` | Regenerates the superheated-steam table `VT` in `src/pwr/sim.ts` from IAPWS-IF97 region 2. |
 | `.github/workflows/test.yml` | GitHub Actions: runs `npm ci`, `npm run typecheck` and `npm test` (Node 24) on every pull request and on pushes to `main`; shows as the "Tests" check on PRs. The build is not run here: the host (Cloudflare Workers Builds) builds and checks it. |
 
@@ -44,7 +45,7 @@ Pages are at the repo root; the TypeScript sources are under `src/`, tests under
 
 ```bash
 npm test                      # all regression suites, tests/*/*.test.mjs (~2.5 min; Node ≥ 22.18 runs the .ts sources directly)
-npm run typecheck             # tsc --noEmit over src/
+npm run typecheck             # tsc --noEmit over src/, then tools/no-any.mjs
 npm run test:bwr              # BWR only (tests/bwr); npm run test:pwr for the PWR (~7 s)
 node --test --test-name-pattern='bwr: rps' tests/bwr/*.test.mjs   # one group
 npm run shots                 # screenshots into shots/ (needs: npm i -D playwright && npx playwright install chromium)
@@ -65,9 +66,12 @@ script or `tools/build.mjs`, also run `npm run build && npm run shots:dist`.
 Each is a TypeScript ES module. Node (≥ 22.18) runs them directly by stripping the types, so the tests need
 no build; `npm run serve` strips them for the browser, and `npm run build` bundles them. Only erasable
 syntax: type annotations, `type`/`interface`, `as`, no `enum`, `namespace` or parameter properties
-(`erasableSyntaxOnly`); type-only imports use `import type`. `noImplicitAny` is on: every parameter has a type. The large plant states, commands, operator settings and
-readings objects are still the explicitly loose `Rec` (`Record<string, any>`, in common.ts); smaller structures
-(RPS state, trips, turbine line, void profile, PWR controller memory) have real types.
+(`erasableSyntaxOnly`); type-only imports use `import type`. No `any` anywhere, written or inferred: `noImplicitAny` is on, and `npm run typecheck` also runs
+`tools/no-any.mjs`, which fails on `any` in the sources or in the declarations tsc emits (so write
+`new Array<number>(n)`, not `new Array(n)`). Every state, command, settings and readings object has a type:
+each module exports the types of its part of the state (`export type {…}`), and each page's `sim.ts` exports
+`State`, `Command` and the readings types, which its `control.ts` imports with `import type` (erased, so the
+controller still does not load the plant).
 Everything the page or the tests use is in the `export {…}` list at its end — add a new function there to make it
 available. Imports use relative paths with the `.ts` extension (`../common.ts`). Dependencies:
 each page's `sim.ts` and `control.ts` import `src/common.ts`; neither imports the other. Anything both need
