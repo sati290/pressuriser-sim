@@ -171,14 +171,39 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .elog li{display:flex;gap:8px}.elog time{color:var(--mute);min-width:4.5em}
 .elog:empty::before{content:'No events';color:var(--mute)}
 .vessel canvas{position:static;display:block;width:100%;min-width:1180px;height:clamp(720px,calc(100vh - 170px),980px)}
-/* switches on the mimic: transparent buttons over the symbols; a ring on hover or focus, and a hint saying what a click does */
+/* valves, pumps and breakers on the mimic: transparent buttons over the symbols (the rounded ring on hover or focus,
+   and while its faceplate is open), a hint with the state, and the faceplates (design: docs/mimic-controls.md) */
 .hot{position:absolute;left:0;top:0;width:0;height:0}
 .hot .hs{position:absolute;min-height:0;padding:0;border:0;border-radius:8px;background:transparent}
-.hot .hs:hover{outline:2px solid var(--acc);outline-offset:1px}
+.hot .hs:hover,.hot .hs:focus-visible,.hot .hs.open{outline:2px solid var(--acc);outline-offset:1px}
+.row[hidden]{display:none}
+.fp{position:absolute;z-index:4;width:244px;box-sizing:border-box;display:grid;gap:8px;padding:8px 10px 12px 12px;background:var(--panel);color:var(--ink);border:1px solid var(--ink);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px}
+.fp.sw{width:230px}
+.fp-h{display:flex;align-items:center;gap:2px;height:22px}
+.fp-h b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fp-tag{margin-right:4px;padding:0 5px;border-radius:3px;background:var(--acc);color:#fff;font-size:11px;font-weight:600;line-height:18px}
+.fp-tag:empty{display:none}
+.fp-ib{display:grid;place-items:center;width:22px;height:22px;min-height:0;padding:0;border:0;border-radius:4px;background:transparent;color:var(--mute)}
+.fp-ib:hover{background:var(--rule)}.fp-ib[aria-pressed=true]{color:var(--acc)}.fp-ib[aria-pressed=true] svg{fill:var(--acc)}
+.fp-ib svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fp-s{display:flex;gap:2px;padding:2px;border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+.fp-s button{flex:1;height:30px;min-height:0;padding:0;border:0;border-radius:4px;background:transparent;font-size:13px}
+.fp-s button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.fp-v{display:flex;align-items:center;gap:8px}
+.fp-v span{flex:1;display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
+.fp-v b{font-size:24px;font-weight:600;white-space:nowrap}.fp-v i{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap}
+.fp-c{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:8px;align-items:center}
+.fp-c button{height:32px;min-height:0;padding:0;font-size:18px;line-height:1;touch-action:manipulation}
+.fp-c button:disabled{opacity:.45;cursor:not-allowed}
+.fp-bar{position:relative;height:22px}
+.fp-bar::before,.fp-bar u{content:"";position:absolute;left:0;top:8px;height:6px;border-radius:3px}
+.fp-bar::before{right:0;background:var(--rule)}.fp-bar u{background:var(--acc)}.fp.auto .fp-bar u{background:var(--mute)}
+.fp-bar .cmd{left:calc(var(--f,0) * 100%)}
+.fp-f{padding-top:6px;border-top:1px solid var(--rule);color:var(--mute);font-size:11px;line-height:1.4}
 .mhint{display:none;position:fixed;z-index:6;max-width:300px;padding:8px 11px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13px;line-height:1.45;pointer-events:none}
 .mhint.on{display:grid;gap:2px}
 .mhint b{font-weight:600}
-.mhint span{color:var(--acc);font-weight:600}
+.mhint span{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -295,7 +320,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       <div class="fig"><svg id="rec"></svg></div>
     </div>
     <div class="card assists">
-      <div class="chead"><h2>Automatic control <span class="info" tabindex="0" aria-label="Details">i<span class="tipbox" role="tooltip">The MG set speed, the feed pump speed, the feed valve, the startup feed valve, the feed pump's minimum-flow valve, the two heater drain valves, the storage tank's makeup and reject valves, the cleanup reject, the turbine control valve and the bypass valve each have an M/A switch. In A the slider follows the automatic demand and is greyed out. In M the slider is yours and a notch marks the demand: your value plus the correction the controller would make for the present pressure or level error. It sits on your value when the error is zero, and switching to A starts from the notch. The control rods, the recirculation pump breaker, the two extraction valves, the pump run switches, the isolation and stop valves, the safety/relief valves and the condenser (circulating water pump, valve and inlet temperature, air ejector, vacuum pump, vacuum breaker) are always manual: BWRs have no automatic rod control (power is changed with the rods and with the core flow), and the rest are set once for the operating state. The safety/relief valves' springs open them on pressure, and the reactor protection scrams, isolates and trips whatever you do. Nothing switches between M and A by itself. Each box below is one controller, like a unit in a control rack: the chips at its top right are the actuators it drives (filled while in A), the readouts are the signals it works on, and the sliders are its setpoints.</span></span></h2></div>
+      <div class="chead"><h2>Automatic control <span class="info" tabindex="0" aria-label="Details">i<span class="tipbox" role="tooltip">The MG set speed, the feed pump speed, the feed valve, the startup feed valve, the feed pump's minimum-flow valve, the two heater drain valves, the storage tank's makeup and reject valves, the cleanup reject, the turbine control valve and the bypass valve each have an M/A switch. In A the position follows the automatic demand. In M it is yours and a notch on its bar marks the demand: your value plus the correction the controller would make for the present pressure or level error. It sits on your value when the error is zero, and switching to A starts from the notch. The control rods, the recirculation pump breaker, the two extraction valves, the pump run switches, the isolation and stop valves, the safety/relief valves and the condenser (circulating water pump, valve and inlet temperature, air ejector, vacuum pump, vacuum breaker) are always manual: BWRs have no automatic rod control (power is changed with the rods and with the core flow), and the rest are set once for the operating state. The safety/relief valves' springs open them on pressure, and the reactor protection scrams, isolates and trips whatever you do. Nothing switches between M and A by itself. Each box below is one controller, like a unit in a control rack: the chips at its top right are the actuators it drives (filled while in A), the readouts are the signals it works on, and the sliders are its setpoints.</span></span></h2></div>
       <div class="racks">
         <section class="ru" id="ru-pr" data-outs="cv bp">
           <div class="ruh"><h3>Pressure regulator <span class="info" tabindex="0" aria-label="Details">i<span class="tipbox" role="tooltip">As on the GE electro-hydraulic control, simplified: a proportional-integral term on dome pressure gives a steam flow demand (0.1 MPa above the setpoint asks for 34 % of rated steam more, integral 30 s). The turbine control valve gets the demand up to the lower of the load limit and the speed/load channel: the load set on the grid, the speed governor off it; the bypass valve gets what the turbine is not taking: the excess, or everything once the stop valve shuts. Each demand becomes a valve position through the valve's characteristic at the rated throttle pressure. Below the setpoint both valves close, so with little heat the pressure rises to the setpoint and then holds there. A real regulator senses the throttle pressure at the turbine; this one senses the dome. Load set: with the generator breaker closed the load reference ramps towards it at 5 MWe/s and caps the control valve, with a slow trim on the measured output; the bypass takes the rest of the demand. Speed set: with the breaker open a proportional governor (5 % droop) holds the turbine speed at it; the speed reference ramps at 9 rpm/s. "Turbine held by" names the lowest of the three limits on the control valve.</span></span></h3><span class="ruo"></span></div>
@@ -594,13 +619,15 @@ const RU={
 const ruEl={};
 for(const id in RU){const box=$('ru-'+id),dl=box.querySelector('.rd'),ch=box.querySelector('.ruo');
   ruEl[id]={dd:RU[id].map(([l])=>{const w=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=l;dd.textContent='–';w.append(dt,dd);dl.append(w);return dd}),
-    ch:box.dataset.outs.split(' ').map(k=>{const c=document.createElement('span');c.textContent=OUTN[k];c.title=OUTN[k]+(k in AK?': M/A switch beside its slider':'');ch.append(c);return [k,c]})}}
+    ch:box.dataset.outs.split(' ').map(k=>{const c=document.createElement('span');c.textContent=OUTN[k];c.title=OUTN[k]+'';ch.append(c);return [k,c]})}}
 const syncRU=()=>{const d=s.d,f=s.f,D=cs.dem;
   for(const id in RU){const e=ruEl[id];RU[id].forEach(([,fn],i)=>{e.dd[i].textContent=fn(d,f,D)});
     for(const [k,c] of e.ch){const on=!!ctl.auto[AK[k]];c.classList.toggle('a',on);c.textContent=OUTN[k]+' '+(on?'A':'M')}}};
+let DV={};
 const syncAuto=()=>{
   const d=s.d,A=ctl.auto,D=cs.dem;
   const dv={mg:D.mg*100,n:D.n*100,fv:D.fv*100,sfv:D.sfv*100,rv:D.rv*100,hdv:D.hdv*100,ldv:D.ldv*100,mu:D.mu*100,rj:D.rj*100,rw:(D.rw||0)*100,cv:D.cv*100,bp:D.bp*100},dtx={mg:v=>v.toFixed(1),n:v=>v.toFixed(1),fv:v=>v.toFixed(1),sfv:v=>v.toFixed(1),rv:v=>v.toFixed(0),hdv:v=>v.toFixed(0),ldv:v=>v.toFixed(0),mu:v=>v.toFixed(0),rj:v=>v.toFixed(0),rw:v=>v.toFixed(0),cv:v=>v.toFixed(1),bp:v=>v.toFixed(1)};
+  DV=dv;
   for(const k in AK){
     const on=A[AK[k]],el=$(k),v=dv[k],m=$(k+'m');
     el.disabled=$(k+'Dn').disabled=$(k+'Up').disabled=on;
@@ -740,63 +767,123 @@ const drawRec=()=>{
   rec.innerHTML=out;
 };
 
-// ---------- switches on the mimic ----------
-// every pump, valve and breaker that is only switched (no position, no M/A) is switched on the mimic: a
-// transparent button over its symbol (drawVessel places it each frame through hot()). Hovering or focusing
-// one shows its state and what a click will do; the click acts at once, as the panel buttons did.
+// ---------- valves, pumps and breakers on the mimic ----------
+// every valve, pump and breaker the operator works is a transparent button over its symbol (drawVessel places
+// it each frame through hot()). Hovering or focusing one shows its state; a click opens its faceplate beside it,
+// and only the faceplate's buttons move anything. Design and rules: docs/mimic-controls.md.
 const vpos=x=>x>0.999?'open':x<0.001?'shut':(x*100).toFixed(0)+' % open';
-const runSw=k=>({state:()=>ctl[k]?'running':'stopped',act:()=>ctl[k]?'stop it':'start it',go:()=>{ctl[k]=!ctl[k]}});
-const togSw=(k,on,off,a1,a0)=>({state:()=>TOG[k]?on:off,act:()=>TOG[k]?a1:a0,go:()=>setTog(k,!TOG[k])});
+// on/off items: state() for the hint, cmd() the switch position, go() flips it (or set(v)), held() a tag while
+// the protection holds the item against its switch; pump: true labels the switch Start/Stop, lb other labels
+const runSw=k=>({pump:true,state:()=>ctl[k]?'running':'stopped',cmd:()=>ctl[k],go:()=>{ctl[k]=!ctl[k]}});
+const togSw=(k,on,off)=>({state:()=>TOG[k]?on:off,cmd:()=>TOG[k],go:()=>setTog(k,!TOG[k])});
 const swv=(k,i)=>({state:()=>{const x=k==='sv'?s.sv:s.ms[i];return sw[k]?(x<0.999?`opening, ${vpos(x)}`:'open'):(x>0.001?`closing, ${vpos(x)}`:'shut')},
-  act:()=>sw[k]?'shut it':'open it',go:()=>{sw[k]=!sw[k];readCtl()}});
+  cmd:()=>sw[k],go:()=>{sw[k]=!sw[k];readCtl()}});
 // why a started air ejector does nothing (as the mimic says beside it)
 const sjWhy=()=>s.f.wsj<0.01?'no steam':s.f.Pc>BWRSim.PSB1?'broken':'low steam';
 const MIM={
-  hv:{n:'Reactor head vent',...togSw('hv','open','shut','shut it','open it')},
-  crd:{n:'Control rod drive pump',...runSw('crd'),state:()=>ctl.crd?(s.f.wcd>0.01?'running':'started, no water'):'stopped, rods can\'t move'},
-  rp:{n:'Recirculation pump breaker',state:()=>ctl.rp?'closed, the pump running':s.f.ng>0.005?'open, the pump coasting down':'open, the pump stopped',act:()=>ctl.rp?'trip the pump':'start the pump',go:()=>{ctl.rp=!ctl.rp}},
-  ms1:{n:'Inboard MSIV',...swv('ms1',0)},
-  ms2:{n:'Outboard MSIV',...swv('ms2',1)},
-  sv:{n:'Turbine stop valve',...swv('sv')},
+  hv:{n:'Reactor head vent',...togSw('hv','open','shut')},
+  crd:{n:'Control rod drive pump',...runSw('crd'),state:()=>ctl.crd?(s.f.wcd>0.01?'running':'started, no water'):'stopped'},
+  // the recirculation pump: its breaker and the MG set speed
+  rp:{n:'Recirculation pump',pump:true,spd:'mg',state:()=>ctl.rp?'running':s.f.ng>0.005?'stopped, coasting down':'stopped',cmd:()=>ctl.rp,go:()=>{ctl.rp=!ctl.rp}},
+  ms1:{n:'Inboard MSIV',...swv('ms1',0),held:()=>sw.ms1&&s.f.trip?.iso?'Isolated':''},
+  ms2:{n:'Outboard MSIV',...swv('ms2',1),held:()=>sw.ms2&&s.f.trip?.iso?'Isolated':''},
+  sv:{n:'Turbine stop valve',...swv('sv'),held:()=>sw.sv&&s.f.trip?.turb?'Tripped':''},
   // a tripped breaker is opened first (that resets the trip), then closed, through the sync check
-  brk:{n:'Generator breaker',state:()=>s.tg.brk?'closed, on the grid':s.tg.lock?'tripped open':'open',
-    act:()=>s.tg.brk?'open it':s.tg.lock?'reset the trip':'close it onto the grid',
-    go:()=>{if(!halted)BWRSim.breaker(s,!(s.tg.brk||s.tg.lock))}},
-  sj:{n:'Air ejector motive steam valve',...togSw('sj','open','shut','shut it','open it'),state:()=>TOG.sj?(s.f.sjc>0.01?'open':`open, ejector not working (${sjWhy()})`):'shut'},
+  brk:{n:'Generator breaker',lb:['Close','Open'],state:()=>s.tg.brk?'closed, on the grid':s.tg.lock?'tripped open':'open',
+    cmd:()=>s.tg.brk,set:v=>{if(!halted)BWRSim.breaker(s,v)},held:()=>s.tg.lock?'Tripped':''},
+  sj:{n:'Air ejector motive steam valve',...togSw('sj','open','shut'),state:()=>TOG.sj?(s.f.sjc>0.01?'open':`open, ejector not working (${sjWhy()})`):'shut'},
   // the SJAE itself switches the same motive steam valve (it runs on that steam alone)
-  sja:{n:'Steam jet air ejector',...togSw('sj','','','shut its motive steam','open its motive steam'),state:()=>TOG.sj?(s.f.sjc>0.01?'working':`started, not working (${sjWhy()})`):'motive steam shut'},
-  vp:{n:'Mechanical vacuum pump',...togSw('vp','','','stop it','start it'),state:()=>TOG.vp?(s.f.vpc>0.01?'running':'started, no capacity (below 7 kPa)'):'stopped'},
-  vb:{n:'Vacuum breaker',...togSw('vb','open','shut','shut it','open it')},
-  cwp:{n:'Circulating water pump',...togSw('cwp','','','stop it','start it'),state:()=>TOG.cwp?(s.f.wcw>1?'running':'started, no flow'):s.f.wcw>1?'stopped, coasting down':'stopped'},
+  sja:{n:'Steam jet air ejector',...togSw('sj','',''),pump:true,state:()=>TOG.sj?(s.f.sjc>0.01?'working':`started, not working (${sjWhy()})`):'motive steam shut'},
+  vp:{n:'Mechanical vacuum pump',...togSw('vp','',''),pump:true,state:()=>TOG.vp?(s.f.vpc>0.01?'running':'started, no capacity (below 7 kPa)'):'stopped'},
+  vb:{n:'Vacuum breaker',...togSw('vb','open','shut')},
+  cwp:{n:'Circulating water pump',...togSw('cwp','',''),pump:true,state:()=>TOG.cwp?(s.f.wcw>1?'running':'started, no flow'):s.f.wcw>1?'stopped, coasting down':'stopped'},
   cp:{n:'Condensate pump',...runSw('cp'),state:()=>ctl.cp?(s.f.wcp>0.5?'running':'started, no flow'):'stopped'},
-  // a tripped feed pump resets when its switch goes to stop
-  fp:{n:'Feed pump',state:()=>(s.fpt?'tripped on low suction pressure':!ctl.fp?'stopped':'')+(s.f.n>0.001&&(s.fpt||!ctl.fp)?', coasting down':'')||(ctl.fp?(s.f.n>0.001?'running':s.f.fsl?'started, not turning (no drive steam)':'started, not turning'):'stopped'),act:()=>s.fpt?(ctl.fp?'stop it (resets the trip)':'start it'):ctl.fp?'stop it':'start it',go:()=>{ctl.fp=!ctl.fp}},
+  // the feed pump: its run switch (a trip resets when the switch goes to stop) and its speed
+  fp:{n:'Feed pump',pump:true,spd:'n',state:()=>(s.fpt?'tripped on low suction pressure':!ctl.fp?'stopped':'')+(s.f.n>0.001&&(s.fpt||!ctl.fp)?', coasting down':'')||(ctl.fp?(s.f.n>0.001?'running':s.f.fsl?'started, not turning (no drive steam)':'started, not turning'):'stopped'),
+    cmd:()=>ctl.fp,go:()=>{ctl.fp=!ctl.fp},held:()=>ctl.fp&&(s.fpt||s.f.trip?.fwp)?'Tripped':''},
   hdp:{n:'Heater drain pump',...runSw('hdp'),state:()=>ctl.hdp?(s.f.wd>0.5?'running':'started, no flow'):'stopped'},
-  pc:{n:'Suppression pool cooling',state:()=>pcool?'on':'off',act:()=>pcool?'stop it':'start it',go:()=>{pcool=!pcool}}};
-// one per safety/relief valve: opened by hand on a click, released on the next (the spring may still hold it open)
+  pc:{n:'Suppression pool cooling',pump:true,state:()=>pcool?'on':'off',cmd:()=>pcool,go:()=>{pcool=!pcool}}};
+// one per safety/relief valve: opened by hand, or released (the spring may still hold it open)
 SRV.forEach((v,i)=>{MIM['srv'+i]={n:`Safety/relief valve ${i+1}`,state:()=>srvMan[i]?'open by hand':s.f.spr&&s.f.spr[i]?'open on its spring':'shut',
-  act:()=>srvMan[i]?'release it':'open it by hand',go:()=>{srvMan[i]=!srvMan[i]}}});
+  cmd:()=>srvMan[i],go:()=>{srvMan[i]=!srvMan[i]}}});
+// valves set by position: the faceplate drives the slider of the same key, which stays the value (its panel row is hidden)
+const FPV={fv:'Feed valve',sfv:'Startup feed valve',bp:'Bypass valve',cv:'Turbine control valve',ext:'HP heater extraction valve',exl:'LP heater extraction valve',
+  rv:'Feed pump min-flow valve',hdv:'HP heater drain valve',ldv:'Drain pump discharge valve',mu:'Makeup valve',rj:'Reject valve',rw:'Cleanup reject valve',cwv:'Circulating water valve'};
+const fpFmt=k=>k==='rw'?pct0:fmt[k];
+for(const k in FPV)MIM[k]={n:FPV[k],spd:k,state:()=>fpFmt(k)($(k).value)};
+for(const k of [...Object.keys(FPV),'mg','n'])$(k).closest('.row').hidden=true;
 const hotL=document.createElement('div');hotL.className='hot';$('mimic').after(hotL);
 const hintB=document.createElement('div');hintB.className='mhint';hintB.setAttribute('role','tooltip');hintB.id='mhint';document.body.append(hintB);
 let hotK='';
-const hintText=k=>{const m=MIM[k];return [`${m.n}: ${m.state()}`,`Click to ${m.act()}`]};
+// the hint: name and state; for an actuator in A, which controller drives it
+const hintText=k=>{const m=MIM[k],q=m.spd,a=q in AK&&auto[AK[q]];
+  return [`${m.n}: ${m.state()}`+(q&&q!==k?` · ${fpFmt(q)($(q).value)}`:''),a?AKT[q].replace(/\.$/,''):'']};
 const showHint=k=>{if(!s)return;hotK=k;const [a,b]=hintText(k),e=hintB;
-  e.innerHTML='';const h=document.createElement('b'),q=document.createElement('span');h.textContent=a;q.textContent=b;e.append(h,q);
+  e.innerHTML='';const h=document.createElement('b');h.textContent=a;e.append(h);if(b){const q=document.createElement('span');q.textContent=b;e.append(q)}
   e.classList.add('on');const R=MIM[k].b.getBoundingClientRect(),w=e.offsetWidth,ht=e.offsetHeight;
   let x=R.left+R.width/2-w/2,y=R.bottom+8;if(y+ht>innerHeight-8)y=R.top-ht-8;
   e.style.left=clamp(x,8,innerWidth-w-8)+'px';e.style.top=Math.max(8,y)+'px'};
 const hideHint=k=>{if(hotK===k){hotK='';hintB.classList.remove('on')}};
+
+// faceplates: FP[k] = {e, pin, …parts}; fpTop the open one that is not pinned (one at a time)
+const FP={};let fpTop='';
+const ICO={pin:'<path d="M12 17v5"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'};
+const mkE=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const mkB=(cls,txt,label)=>{const b=mkE('button',cls,txt);b.type='button';if(label)b.setAttribute('aria-label',label);return b};
+const mkI=(ico,label)=>{const b=mkB('fp-ib','',label);b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[ico]}</svg>`;return b};
+// press steps once; hold repeats
+const hold=(b,fn)=>{let t=null;const stop=()=>{clearTimeout(t);t=null};
+  b.addEventListener('pointerdown',e=>{if(e.button)return;fn();const rep=d=>{t=setTimeout(()=>{fn();rep(80)},d)};rep(400)});
+  for(const ev of ['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,stop);
+  b.addEventListener('click',e=>{if(e.detail===0)fn()})};
+const fpClose=k=>{const p=FP[k];if(!p)return;p.e.remove();delete FP[k];MIM[k].b.classList.remove('open');if(fpTop===k)fpTop=''};
+const fpOpen=k=>{
+  if(FP[k]){if(!FP[k].pin)fpClose(k);return}
+  if(fpTop)fpClose(fpTop);
+  const m=MIM[k],q=m.spd,e=mkE('div','fp'+(q?'':' sw')),p={e,pin:false};e.setAttribute('role','group');e.setAttribute('aria-label',m.n);
+  const h=mkE('div','fp-h'),pin=mkI('pin','Pin'),x=mkI('x','Close');p.tag=mkE('span','fp-tag');pin.setAttribute('aria-pressed','false');
+  pin.onclick=()=>{p.pin=!p.pin;pin.setAttribute('aria-pressed',String(p.pin));if(p.pin){if(fpTop===k)fpTop=''}else{if(fpTop)fpClose(fpTop);fpTop=k}};
+  x.onclick=()=>fpClose(k);h.append(mkE('b','',m.n),p.tag,pin,x);e.append(h);
+  if(m.cmd){const lb=m.lb||(m.pump?['Start','Stop']:['Open','Close']),r=mkE('div','fp-s');p.on=mkB('',lb[0]);p.off=mkB('',lb[1]);
+    for(const [b,v] of [[p.on,true],[p.off,false]])b.onclick=()=>{if(!s)return;if(m.set)m.set(v);else if(!!m.cmd()!==v)m.go();syncAuto()};
+    r.append(p.on,p.off);e.append(r)}
+  if(q){const v=mkE('div','fp-v'),sp=mkE('span');p.pos=mkE('b');p.dem=mkE('i');sp.append(p.pos,p.dem);v.append(sp);
+    if(q in AK){const a=mkB('am','',m.n+(q!==k?' speed':'')+' automatic');a.setAttribute('role','switch');a.innerHTML='<span>M</span><span>A</span>';
+      a.onclick=()=>{auto[AK[q]]=!auto[AK[q]];readCtl();if(s)syncAuto()};p.am=a;v.append(a)}
+    const c=mkE('div','fp-c'),bar=mkE('div','fp-bar');p.dn=mkB('','−','Decrease '+m.n+(q!==k?' speed':''));p.up=mkB('','+','Increase '+m.n+(q!==k?' speed':''));
+    hold(p.dn,()=>{nudge(q,-1);if(s)syncAuto()});hold(p.up,()=>{nudge(q,1);if(s)syncAuto()});
+    p.fill=mkE('u');p.nt=mkE('i','cmd');bar.append(p.fill,p.nt);c.append(p.dn,bar,p.up);e.append(v,c);
+    if(q in AK)e.append(mkE('div','fp-f',AKT[q].replace(/\.$/,'')))}
+  FP[k]=p;fpTop=k;hotL.append(e);m.b.classList.add('open');syncFP();placeFP()};
+const fpPct=v=>(v<10?v.toFixed(1):v.toFixed(0))+' %';
+const syncFP=()=>{if(!s)return;for(const k in FP){const p=FP[k],m=MIM[k],q=m.spd,held=m.held?m.held():'';
+  p.tag.textContent=held;
+  // the lit button is the switch position, or the actual state while the protection holds it the other way
+  if(p.on){const on=!held&&!!m.cmd();p.on.setAttribute('aria-pressed',String(on));p.off.setAttribute('aria-pressed',String(!on))}
+  if(q){const i=$(q),lo=+i.min,hi=+i.max,v=+i.value,ak=q in AK,a=ak&&!!auto[AK[q]],dm=DV[q]??0;
+    p.pos.textContent=fpFmt(q)(v);p.dem.textContent=ak?'A '+fpPct(dm):'';
+    if(p.am)p.am.setAttribute('aria-checked',String(a));e2(p.e,a);p.dn.disabled=p.up.disabled=i.disabled;
+    p.fill.style.width=clamp((v-lo)/(hi-lo),0,1)*100+'%';p.nt.hidden=!ak;p.nt.style.setProperty('--f',clamp((dm-lo)/(hi-lo),0,1))}}};
+const e2=(e,a)=>e.classList.toggle('auto',a);
+// beside its symbol, below and right; flipped where it would leave the mimic
+const placeFP=()=>{const W=$('mimic').clientWidth,Hh=$('mimic').clientHeight;
+  for(const k in FP){const r=HS[k],e=FP[k].e;e.hidden=!r;if(!r)continue;
+    const w=e.offsetWidth,h=e.offsetHeight;let x=r[0]+r[2]+6,y=r[1]+r[3]+4;if(x+w>W-4)x=r[0]-w-6;if(y+h>Hh-4)y=r[1]-h-4;
+    e.style.left=Math.round(Math.max(4,x))+'px';e.style.top=Math.round(Math.max(4,y))+'px'}};
+$('mimic').addEventListener('click',()=>{if(fpTop)fpClose(fpTop)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&fpTop)fpClose(fpTop)});
 for(const k in MIM){const b=document.createElement('button');b.type='button';b.className='hs';b.hidden=true;MIM[k].b=b;
-  b.onclick=()=>{if(!s)return;MIM[k].go();syncAuto();showHint(k)};
+  b.onclick=()=>{if(!s)return;hideHint(k);fpOpen(k)};
   b.addEventListener('pointerenter',()=>showHint(k));b.addEventListener('focus',()=>showHint(k));
   b.addEventListener('pointerleave',()=>hideHint(k));b.addEventListener('blur',()=>hideHint(k));hotL.append(b)}
 addEventListener('scroll',()=>hideHint(hotK),{passive:true});$('mimic').parentElement.addEventListener('scroll',()=>hideHint(hotK),{passive:true});
-// labels for screen readers, and the open hint, follow the plant
-const syncHot=()=>{for(const k in MIM){const [a,b]=hintText(k);MIM[k].b.setAttribute('aria-label',`${a}. ${b}.`)}if(hotK)showHint(hotK)};
+// labels for screen readers, the open hint and the faceplates follow the plant
+const syncHot=()=>{for(const k in MIM){const [a,b]=hintText(k);MIM[k].b.setAttribute('aria-label',b?`${a}. ${b}.`:a)}if(hotK)showHint(hotK);syncFP()};
 // hit boxes from drawVessel (canvas px, centred on x, y), applied once it has drawn the frame
 let HS={};const hot=(k,x,y,w,h)=>{HS[k]=[x-w/2,y-h/2,w,h]};
 const placeHot=()=>{for(const k in MIM){const r=HS[k],b=MIM[k].b;b.hidden=!r;if(!r)continue;const st=r.map(v=>Math.round(v)+'px').join(' ');
-  if(b.dataset.at!==st){b.dataset.at=st;Object.assign(b.style,{left:st.split(' ')[0],top:st.split(' ')[1],width:st.split(' ')[2],height:st.split(' ')[3]})}}};
+  if(b.dataset.at!==st){b.dataset.at=st;Object.assign(b.style,{left:st.split(' ')[0],top:st.split(' ')[1],width:st.split(' ')[2],height:st.split(' ')[3]})}}
+  placeFP()};
 
 // ---------- mimic ----------
 const cv=$('mimic'),cx=cv.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -823,19 +910,30 @@ const drawVessel=dtReal=>{
   const shape=()=>{cx.beginPath();cx.roundRect(x0,yt,vw,vh,[rad,rad,rad,rad])};
   const pipe=(pts,w)=>{cx.strokeStyle=col.metal;cx.lineWidth=w;cx.lineJoin='round';cx.lineCap='butt';cx.beginPath();cx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)cx.lineTo(pts[i],pts[i+1]);cx.stroke()};
   const lbl=(t,x,y,c,b)=>{cx.font=(b?'600 15px':'13px')+' Geist,system-ui,sans-serif';cx.fillStyle=c;cx.fillText(t,x,y)};
-  // valve symbol (bow tie) at x,y; vertical when v; open fraction a fills it hollow (open) to solid (shut)
-  const valve=(x,y,v,a,flow,k=1)=>{const w=12*k,h=9*k;cx.save();cx.beginPath();
-    if(v){cx.moveTo(x-h,y-w);cx.lineTo(x+h,y-w);cx.lineTo(x-h,y+w);cx.lineTo(x+h,y+w)}else{cx.moveTo(x-w,y-h);cx.lineTo(x+w,y+h);cx.lineTo(x+w,y-h);cx.lineTo(x-w,y+h)}
-    cx.closePath();cx.lineWidth=k<1?1.5:2;cx.lineJoin='miter';
-    cx.fillStyle=a>0.001?col.panel:col.ink;cx.fill();cx.lineWidth=k<1?1.5:2;cx.lineJoin='miter';cx.strokeStyle=flow?col.acc:col.ink;cx.stroke();
-    if(a>0.001&&a<0.999){cx.globalAlpha*=1-a;cx.fillStyle=col.ink;cx.fill()}cx.restore()};
+  // valve symbol (bow tie) at x,y; vertical when v; open fraction a: both triangles hollow (open), the first
+  // (left or upper) filled (throttled), both filled (shut); orange outline while it passes flow. hd the head on a
+  // stem towards dr ('u','d','l','r'): 'A'/'M' actuator dome filled in auto, hollow in manual, 'H' handwheel
+  // (manual only), '' none (on/off valve). docs/mimic-controls.md
+  const DIR={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+  const head=(x,y,r0,r1,hd,dr,k=1)=>{if(!hd)return;const [ux,uy]=DIR[dr],ex=x+ux*r1,ey=y+uy*r1;cx.save();cx.lineWidth=1.5;cx.strokeStyle=col.ink;
+    cx.beginPath();cx.moveTo(x+ux*r0,y+uy*r0);cx.lineTo(ex,ey);cx.stroke();
+    if(hd==='H'){cx.lineWidth=2;cx.lineCap='round';cx.beginPath();cx.moveTo(ex-uy*7*k,ey-ux*7*k);cx.lineTo(ex+uy*7*k,ey+ux*7*k);cx.stroke()}
+    else{const th=Math.atan2(uy,ux);cx.beginPath();cx.arc(ex,ey,5*k,th-Math.PI/2,th+Math.PI/2);cx.closePath();cx.fillStyle=hd==='A'?col.ink:col.panel;cx.fill();cx.stroke()}
+    cx.restore()};
+  const valve=(x,y,v,a,flow,k=1,hd='',dr=v?'r':'u')=>{const w=12*k,h=9*k;cx.save();cx.lineWidth=k<1?1.5:2;cx.lineJoin='miter';cx.strokeStyle=flow?col.acc:col.ink;
+    const tri=(s,fill)=>{cx.beginPath();if(v){cx.moveTo(x-h,y+s*w);cx.lineTo(x,y);cx.lineTo(x+h,y+s*w)}else{cx.moveTo(x+s*w,y-h);cx.lineTo(x,y);cx.lineTo(x+s*w,y+h)}
+      cx.closePath();cx.fillStyle=fill?col.ink:col.panel;cx.fill();cx.stroke()};
+    tri(-1,a<0.999);tri(1,a<=0.001);cx.restore();head(x,y,0,12*k,hd,dr,k)};
+  // head for a valve set by position: dome in A or M, handwheel for a manual-only valve
+  const hdOf=q=>q in AK?(auto[AK[q]]?'A':'M'):'H';
   // pump symbol: circle of radius r with a triangle pointing at angle ang (the flow direction). st: 0 stopped
   // (filled), 1 started but not pumping (hollow, dashed orange ring, orange outline triangle), 2 running, 3 running
   // and moving water (orange), 4 stopped but still coasting down (filled, with an orange triangle)
-  const pumpG=(x,y,r,ang,st)=>{cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=st&&st<4?col.panel:col.ink;cx.fill();cx.lineWidth=2;
+  const pumpG=(x,y,r,ang,st,hd='',dr='u')=>{cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=st&&st<4?col.panel:col.ink;cx.fill();cx.lineWidth=2;
     if(st===1)cx.setLineDash([3,3]);cx.strokeStyle=st===1||st===3||st===4?col.acc:col.ink;cx.stroke();cx.setLineDash([]);
     const c=Math.cos(ang),sn=Math.sin(ang),P=(a,b)=>[x+c*a*r-sn*b*r,y+sn*a*r+c*b*r];cx.beginPath();cx.moveTo(...P(0.66,0));cx.lineTo(...P(-0.4,0.53));cx.lineTo(...P(-0.4,-0.53));cx.closePath();
-    if(st===1){cx.lineWidth=1.5;cx.strokeStyle=col.acc;cx.stroke()}else{cx.fillStyle=st===0?col.panel:st>=3?col.acc:col.ink;cx.fill()}};
+    if(st===1){cx.lineWidth=1.5;cx.strokeStyle=col.acc;cx.stroke()}else{cx.fillStyle=st===0?col.panel:st>=3?col.acc:col.ink;cx.fill()}
+    head(x,y,r+1,r+6,hd,dr)};
   const ys=Y(Z.MSL),yf=Y(Z.FW),lev=clamp(d.level,0,H),ly=Y(lev),lc=Y(clamp(d.collapsed,0,H));
   // feedwater train geometry (desktop): hotwell at the bottom right under the turbine end, pump at the foot
   // of the riser xr, heater on the riser, feed valve on the run into the vessel at the sparger elevation
@@ -991,7 +1089,7 @@ const drawVessel=dtReal=>{
     // recirculation loop: suction from the downcomer, pump under the vessel, back to the jet pumps
     // (modelled; drawn here with the layout) recirculation pump: circle with a triangle, filled while running
     {const xq=x0-34,yqp=(Y(6.6)+Y(3.6))/2,run=f.ng>0.005;
-     pumpG(xq,yqp,13,Math.PI/2,ctl.rp?(run?(f.Wd>40?3:2):1):run?4:0);
+     pumpG(xq,yqp,13,Math.PI/2,ctl.rp?(run?(f.Wd>40?3:2):1):run?4:0,hdOf('mg'),'r');
      mlbl('Recirc',xq,Y(3.6)+22,'center',col.mute);mlbl('pump',xq,Y(3.6)+40,'center',col.mute);cx.textAlign='center';lbl(f.rp||run?`${(f.ng*100).toFixed(0)} %`:'off',xq,Y(3.6)+58,col.ink,true);hot('rp',xq,yqp,34,34);
      // jet pump in the downcomer beside the core (one drawn, standing for 20): nozzle at the top, diffuser down to the lower plenum
      const sx0=x0+vw*0.16,jx0=x0+vw*0.05,jx1=sx0-3;cx.save();shape();cx.clip();cx.lineWidth=1.5;cx.strokeStyle='rgba(255,255,255,.85)';
@@ -1021,13 +1119,18 @@ const drawVessel=dtReal=>{
     {const xp=x0+vw*0.62,yp=yb+18,on=f.crd,fl=f.wcd>0.01;pumpG(xp,yp,10,-Math.PI/2,on?(fl?3:1):0);
      mlbl('CRD pump',xp+16,yp+5,'left');cx.font='13px Geist,system-ui,sans-serif';const tw=cx.measureText('CRD pump').width;
      lbl(on?(fl?`${f.wcd.toFixed(1)} kg/s`:'no water'):'stopped',xp+22+tw,yp+5,on?(fl?col.ink:col.acc):col.mute,true);hot('crd',xp,yp,28,28)}
+    // reactor water cleanup reject: a stub off the lower vessel wall, to the condenser
+    {const yr=yb-rad-14,xa=x1,xc=x1+40,xe=x1+104,a=+ctl.rw/100,fl=f.wrw>0.05;pipe([xa,yr,xe,yr],5);
+     if(fl){cx.fillStyle=col.acc;cx.beginPath();cx.moveTo(xe+10,yr);cx.lineTo(xe-2,yr-7);cx.lineTo(xe-2,yr+7);cx.fill()}
+     valve(xc,yr,false,a,fl,1,hdOf('rw'),'u');hot('rw',xc,yr,32,28);
+     mlbl('Cleanup reject',xa+10,yr+24,'left');lbl(fl?`${f.wrw.toFixed(1)} kg/s`:'shut',xa+10,yr+42,fl?col.ink:col.mute,fl)}
     // condenser shell above the hotwell, tube bundle, circulating water, air removal
     solid(()=>{cx.moveTo(hwX0,hwT+2);cx.lineTo(hwX0,yct);cx.lineTo(hwX1,yct);cx.lineTo(hwX1,hwT+2)},false);
     mlbl('Condenser',hwX0+10,yct+22,'left');cx.textAlign='left';lbl(`${(f.Pc/1e3).toFixed(1)} kPa · ${(f.Tc-273.15).toFixed(1)} °C`,hwX0+10,yct+40,f.Pc>25e3?col.acc:col.ink,true);
     {const by0=yct+82,by1=hwT-18,bx0=hwX0+hwW*0.16,bx1=hwX1-hwW*0.16;solid(()=>cx.roundRect(bx0,by0,bx1-bx0,by1-by0,24),false);
      cx.fillStyle=col.ink;for(let yy=by0+12;yy<by1-6;yy+=12)for(let xx=bx0+14;xx<bx1-8;xx+=14){cx.beginPath();cx.arc(xx+((yy/12)%2)*7,yy,1.6,0,7);cx.fill()}
      mlbl('tube bundle',(bx0+bx1)/2,by0-8);cx.textAlign='left';lbl(`${(f.Qc/1e6).toFixed(0)} MW to cooling water`,hwX0+10,yct+58,col.mute)}
-    cx.textAlign='left';lbl('Dashed grey: layout draft, not modelled. Click a pump, valve or breaker to switch it.',xc+20,18,col.mute);
+    cx.textAlign='left';lbl('Dashed grey: layout draft, not modelled.',xc+20,18,col.mute);
   }
   // ---- circulating water and condenser air removal (src/bwr/condenser.js) ----
   {
@@ -1051,7 +1154,8 @@ const drawVessel=dtReal=>{
     // motive steam valve on the line over the turbine hall
     {const xv=W*0.79;valve(xv,yt-2,false,f.sj?1:0,f.wsj>0.01);hot('sj',xv,yt-2,32,26)}
     // circulating water pump on the inlet line: filled while running, orange while it moves water
-    {const xp=hwX1+(W-hwX1)*0.3,on=!!ctl.cwp,fl=f.wcw>1;pumpG(xp,ycw2,12,Math.PI,on?(fl?3:1):fl?4:0);hot('cwp',xp,ycw2,30,30)}
+    {const xp=hwX1+(W-hwX1)*0.3,on=!!ctl.cwp,fl=f.wcw>1;pumpG(xp,ycw2,12,Math.PI,on?(fl?3:1):fl?4:0);hot('cwp',xp,ycw2,30,30);
+     const xw=hwX1+(W-hwX1)*0.12;valve(xw,ycw2,false,f.cwv??ctl.cwv/100,fl,1,'H','d');hot('cwv',xw,ycw2,28,28)}
     cx.textAlign='right';lbl('off-gas',W-6,yA+36,col.mute);
     lbl(f.sj?(f.sjc>0.01?`${(f.waout*3600).toFixed(0)} kg/h`:f.wsj<0.01?'no steam':f.Pc>BWRSim.PSB1?'broken':'low steam'):'shut',xS0-6,yA-6,f.sj&&f.sjc<=0.01?col.acc:col.mute);
     lbl(f.vp?(f.vpc>0.01?'running':'no capacity'):'off',xS0-6,yV-6,f.vp&&f.vpc<=0.01?col.acc:col.mute);
@@ -1069,14 +1173,14 @@ const drawVessel=dtReal=>{
    cx.strokeStyle=col.panel;cx.lineWidth=14;cx.beginPath();cx.moveTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke();
    pipe([xb,ys,xb,yby,hwX0+2,yby],8);
    if(wb>0.5){cx.strokeStyle=`${accA(0.35+0.5*clamp(wb/450,0,1))}`;cx.lineWidth=3;cx.beginPath();cx.moveTo(xb,ys+8);cx.lineTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke()}
-   const ybv=ys+100;valve(xb,ybv,true,s.bp,wb>0.5);
+   const ybv=ys+100;valve(xb,ybv,true,s.bp,wb>0.5,1,hdOf('bp'),'l');hot('bp',xb,ybv,28,32);
    mlbl('Bypass valve',xb+18,ybv-4,'left');mlbl(`${pos(s.bp)}`+(wb>0.5?` · ${wb.toFixed(0)} kg/s`:''),xb+18,ybv+14,'left',col.ink,true);mlbl('to condenser',xb+18,ybv+32,'left');
    valve(xm1,ys,false,s.ms[0],wst>0.5);valve(xm2,ys,false,s.ms[1],wst>0.5);hot('ms1',xm1,ys,32,28);hot('ms2',xm2,ys,32,28);
    mlbl('MSIV',xm1,ys+30);mlbl(pos(s.ms[0]),xm1,ys+48,'center',col.ink,true);mlbl('MSIV',xm2,ys+30);mlbl(pos(s.ms[1]),xm2,ys+48,'center',col.ink,true);
    valve(xsv,ys,false,s.sv,wt>0.5);hot('sv',xsv,ys,30,28);
    mlbl(`Header ${(f.Pl/1e6).toFixed(2)} MPa`,xb+12,ys-34,'left',col.mute);
    cx.textAlign='left'}
-  valve(xv,ys,false,vopen,wt>0.5);
+  valve(xv,ys,false,vopen,wt>0.5,1,hdOf('cv'),'u');hot('cv',xv,ys,32,30);
   // one valve per SRV on its rung: open (hollow) by hand or on its spring, orange while it blows
   for(let i=0;i<NV;i++){const x=qx0+i*ssp,y=(yst+yd)/2,o=srvMan[i]||!!(f.spr&&f.spr[i]);valve(x,y,true,o?1:0,o&&f.wsrv>0.5,0.55);hot('srv'+i,x,y,ssp,30)}
   const yvs=yst+28;
@@ -1099,12 +1203,12 @@ const drawVessel=dtReal=>{
   // startup feed valve in a loop around the feed valve
   {const yS=yf-30,a=xfv-22,b=xfv+22,su=(f.wsu||0)>0.5;pipe([a,yf,a,yS,b,yS,b,yf],6);
    if(su){cx.strokeStyle=accA(0.35+0.5*clamp(f.wsu/290,0,1));cx.lineWidth=3;cx.beginPath();cx.moveTo(a,yf);cx.lineTo(a,yS);cx.lineTo(b,yS);cx.lineTo(b,yf);cx.stroke()}
-   valve(xfv,yS,false,s.sfv,su);cx.textAlign='center';lbl(`Startup ${(s.sfv*100).toFixed(s.sfv<0.1&&s.sfv>0?1:0)} %`,xfv,yS-18,col.ink,true)}
-  valve(xfv,yf,false,s.fv,f.fw-(f.wsu||0)>0.5);
+   valve(xfv,yS,false,s.sfv,su,1,hdOf('sfv'),'u');hot('sfv',xfv,yS,32,26);cx.textAlign='center';lbl(`Startup ${(s.sfv*100).toFixed(s.sfv<0.1&&s.sfv>0?1:0)} %`,xfv,yS-24,col.ink,true)}
+  valve(xfv,yf,false,s.fv,f.fw-(f.wsu||0)>0.5,1,hdOf('fv'),'d');hot('fv',xfv,yf+2,32,26);
   cx.textAlign='left';
   {
-    cx.textAlign='center';lbl(`Feed valve ${(s.fv*100).toFixed(s.fv<0.1&&s.fv>0?1:0)} %`,xfv,yf+30,col.ink,true);
-    lbl(`${f.fw.toFixed(0)} kg/s · ${(f.Tfw-273.15).toFixed(0)} °C`,xfv,yf+48,col.ink);cx.textAlign='left';
+    cx.textAlign='center';lbl(`Feed valve ${(s.fv*100).toFixed(s.fv<0.1&&s.fv>0?1:0)} %`,xfv,yf+36,col.ink,true);
+    lbl(`${f.fw.toFixed(0)} kg/s · ${(f.Tfw-273.15).toFixed(0)} °C`,xfv,yf+54,col.ink);cx.textAlign='left';
     // hotwell: fill shows the fraction full; the pump suction leaves from its bottom
     const hwH=hwB-hwT,lvl=hwT+hwH*(1-clamp(f.hw,0,1));
     cx.fillStyle=col.water;cx.globalAlpha=0.85;cx.beginPath();cx.roundRect(hwX0,lvl,hwW,hwB-lvl,[0,0,10,10]);cx.fill();cx.globalAlpha=1;
@@ -1121,16 +1225,16 @@ const drawVessel=dtReal=>{
      cx.textAlign='left';lbl('CST',xT0+8,yT0+20,tl<yT0+8?'rgba(255,255,255,.92)':col.mute);
      lbl(`${(f.cst*100).toFixed(0)} %`,xT0+8,yT0+38,tl<yT0+26?'#fff':col.ink,true);
      const mu=f.wmu>0.5,rj=f.wrj>0.5;
-     valve(xmuv,yMu,false,s.xmu,mu);
+     valve(xmuv,yMu,false,s.xmu,mu,1,hdOf('mu'),'d');hot('mu',xmuv,yMu,32,28);
      cx.textAlign='center';lbl('Makeup',xmuv,yMu-(mu?34:14),col.mute);if(mu)lbl(f.wmu.toFixed(0),xmuv,yMu-14,col.ink,true);
-     valve(xT0+18,(yRj+hwB0)/2,true,s.xrj,rj);
+     valve(xT0+18,(yRj+hwB0)/2,true,s.xrj,rj,1,hdOf('rj'),'r');hot('rj',xT0+18,(yRj+hwB0)/2,28,32);
      cx.textAlign='right';lbl(rj?`Reject ${f.wrj.toFixed(0)}`:'Reject',xT0+1,(yRj+hwB0)/2+5,rj?col.ink:col.mute,rj);
      cx.textAlign='left';
      if(mu&&!reduce){cx.fillStyle=col.water;const tt=performance.now()/400,ym=hwT+14,fall=Math.max(8,lvl-ym);
        for(let i=0;i<5;i++){const ph=(tt+i/5)%1;cx.globalAlpha=1-ph*0.6;cx.beginPath();cx.arc(hwX1-6-((i*7)%5)*2,ym+ph*fall,2.2,0,7);cx.fill()}cx.globalAlpha=1}}
     // pump at the foot of the riser: circle with a triangle pointing up, filled while running
     const yp=ysu;
-    const fpIdle=ctl.fp&&f.n<=0.001;pumpG(xr,yp,15,-Math.PI/2,f.n>0.001?(ctl.fp&&!s.fpt?(fl?3:2):4):fpIdle?1:0);hot('fp',xr,yp,36,36);
+    const fpIdle=ctl.fp&&f.n<=0.001;pumpG(xr,yp,15,-Math.PI/2,f.n>0.001?(ctl.fp&&!s.fpt?(fl?3:2):4):fpIdle?1:0,hdOf('n'),'d');hot('fp',xr,yp,36,36);
     cx.textAlign='left';
     lbl('Feed pump',xr+20,yp-58,col.mute);lbl(f.n>0.001?`${(f.n*100).toFixed(0)} %`:s.fpt?'tripped':fpIdle?'not turning':'stopped',xr+20,yp-40,f.n<=0.001&&(fpIdle||s.fpt)?col.acc:col.ink,true);if(f.n>0.001)lbl(`${(f.Pd/1e6).toFixed(2)} MPa`,xr+20,yp-22,f.Pd<d.P?col.acc:col.ink,true);
     // its turbine: narrow inlet on the left, the shaft to the pump, the exhaust down to the condenser
@@ -1169,18 +1273,18 @@ const drawVessel=dtReal=>{
       cx.lineWidth=2;cx.strokeStyle=col.ink;cx.strokeRect(xdt-tw/2,ydt-th/2,tw,th);
       cx.textAlign='right';lbl('Drain tank',xdt+tw/2,ydt-th/2-6,f.LL>0.6?col.acc:col.mute);
       const on=f.hdp,df=f.wd>0.5;pumpG(xdpp,ydt,8,Math.PI,on?(df?3:1):0);
-      hot('hdp',xdpp,ydt,24,24);valve(xdv,ydt,false,s.xdl,df);
-      valve(xhd,yhdv,true,s.xdh,f.wdh>0.5);cx.textAlign='right';lbl(f.hdvf?'HP drain failed':'HP drain',xhd-16,yhdv-4,f.hdvf?col.acc:col.mute,f.hdvf);
+      hot('hdp',xdpp,ydt,24,24);valve(xdv,ydt,false,s.xdl,df,1,hdOf('ldv'),'u');hot('ldv',xdv,ydt,30,28);
+      valve(xhd,yhdv,true,s.xdh,f.wdh>0.5,1,hdOf('hdv'),'r');hot('hdv',xhd,yhdv,28,32);cx.textAlign='right';lbl(f.hdvf?'HP drain failed':'HP drain',xhd-16,yhdv-4,f.hdvf?col.acc:col.mute,f.hdvf);
       lbl(f.wdh>0.5?`${(s.xdh*100).toFixed(0)} % · ${f.wdh.toFixed(0)} kg/s`:`${(s.xdh*100).toFixed(0)} %`,xhd-16,yhdv+14,col.ink,true)}
      // LP extraction valve on the vertical run
-     const yv=(ys+30+yle)/2+64;valve(xle,yv,true,f.exl,f.wsl>0.5);
+     const yv=(ys+30+yle)/2+64;valve(xle,yv,true,f.exl,f.wsl>0.5,1,'H','r');hot('exl',xle,yv,28,32);
      cx.textAlign='right';lbl('LP extraction',xle-16,yv-4,col.mute);lbl(`${(f.exl*100).toFixed(0)} %`,xle-16,yv+14,col.ink,true);if(f.wsl>0.5)lbl(`${f.wsl.toFixed(0)} kg/s`,xle-16,yv+32,col.mute);
      // min-flow valve
-     valve(xmf,ymf,false,s.xr,f.wr>0.5);cx.textAlign='center';lbl('Min-flow',xmf,ymf-30,col.mute);lbl(f.wr>0.5?`${(s.xr*100).toFixed(0)} % · ${f.wr.toFixed(0)} kg/s`:'shut',xmf,ymf-14,f.wr>0.5?col.ink:col.mute,f.wr>0.5);
+     valve(xmf,ymf,false,s.xr,f.wr>0.5,1,hdOf('rv'),'u');hot('rv',xmf,ymf,32,28);cx.textAlign='center';lbl('Min-flow',xmf,ymf-38,col.mute);lbl(f.wr>0.5?`${(s.xr*100).toFixed(0)} % · ${f.wr.toFixed(0)} kg/s`:'shut',xmf,ymf-22,f.wr>0.5?col.ink:col.mute,f.wr>0.5);
      if(f.wr>0.5){cx.fillStyle=col.acc;const ay=hwT-16,ax=hwX0-2;cx.beginPath();cx.moveTo(ax,ay);cx.lineTo(ax-12,ay-7);cx.lineTo(ax-12,ay+7);cx.fill()}
      cx.textAlign='left'}
     // extraction valve on the hot line
-    valve(xe,yev,true,f.ext,f.ws>0.5);
+    valve(xe,yev,true,f.ext,f.ws>0.5,1,'H','r');hot('ext',xe,yev,28,32);
     {const ex=xe-16;cx.textAlign='right';
     lbl('Extraction',ex,yev-4,col.mute);lbl(`${(f.ext*100).toFixed(0)} %`,ex,yev+14,col.ink,true);
     if(f.ws>0.5)lbl(`${f.ws.toFixed(0)} kg/s`,ex,yev+32,col.mute);cx.textAlign='left'}
