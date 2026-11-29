@@ -47,7 +47,7 @@ const FWMAX=2500,MKMAX=100;
 // bypass capacity BPF of rated.
 const KP=3.4e-6,TIP=30;
 const WR=1793.872192553584,PL0=6.7e6,KT=2.8245772576885545e-4,BPF=0.25;
-const fcvInv=f=>1-(1-clamp(f,0,1))**(2/3),fcv=x=>1-(1-clamp(x,0,1))**1.5;
+const fcvInv=(f:number)=>1-(1-clamp(f,0,1))**(2/3),fcv=(x:number)=>1-(1-clamp(x,0,1))**1.5;
 // Speed/load channel of the EHC, the third limit on the control valves beside the pressure regulator and
 // the load limit (the valves take the lowest of the three; the bypass the rest of the pressure regulator's
 // demand). Breaker closed: the load reference ramps towards the load set at LRATE (5 MWe/s, quicker than a
@@ -61,7 +61,7 @@ const fcvInv=f=>1-(1-clamp(f,0,1))**(2/3),fcv=x=>1-(1-clamp(x,0,1))**1.5;
 // sim.ts: NR, HIN, MWR (the tests check). Illustrative settings.
 const NR=1800,HIN=5,MWR=1117e6,LRATE=5e6,TIMW=20,DROOP=0.05,ACC=0.005;
 // flow fraction of rated that the control valve passes at lift x at the rated throttle pressure
-const cvFlow=x=>KT*PL0*fcv(x)/WR,cvLift=D=>fcvInv(D*WR/(KT*PL0));
+const cvFlow=(x:number)=>KT*PL0*fcv(x)/WR,cvLift=(D:number)=>fcvInv(D*WR/(KT*PL0));
 // feedwater, three-element: main steam flow (feedforward) + PI on the level error, 800 kg/s per m,
 // integral time 60 s. The gain is high enough that about 3 m low asks for full flow even with no
 // steam-flow signal: after a main steam valve closure the steam leaves through the SRVs, which the
@@ -74,7 +74,7 @@ const KL=800,TIL=60;
 const SDL=0.45,SDT=600,SDR=1200;
 // The setdown starts with the scram and runs its course in the controller's memory k.sdt (the scram time),
 // so a reset of the scram does not snap the setpoint back up. setdown(k, s) the present setdown, m.
-const setdown=(k,s)=>{if(s.scram&&k.sdt!==s.scram.t)k.sdt=s.scram.t;if(k.sdt==null)return 0;
+const setdown=(k:Rec,s:Rec)=>{if(s.scram&&k.sdt!==s.scram.t)k.sdt=s.scram.t;if(k.sdt==null)return 0;
   const x=SDL*clamp(1-(s.t-k.sdt-SDT)/SDR,0,1);if(x<=0&&!s.scram)k.sdt=null;return x};
 // The feed flow demand goes to a flow controller on the feed valve (cascade): PI on the error in √flow, with
 // the gain that gives 0.0001 of stroke per kg/s of flow error at rated flow, integral time 4 s. The valve's own stroke limit (10 %/s) is in the plant.
@@ -122,21 +122,21 @@ const KD=4,TID=30,LSH=0.5;
 // starts in A starts from its slider; the three-element level loop's flow integral starts at 0 (feed = steam flow).
 // With the plant state p (optional) the level loops start steady too: the feed it starts with (its steam
 // flow), shared between the two valves by their openings.
-const init=(c,p)=>{const w0=p?.f?.gen||0,x=p?.fv||0,xs=p?.sfv||0,g=x*x+RSU*xs*xs,sh=g>0?RSU*xs*xs/g:0;
+const init=(c?:Rec|null,p?:Rec|null)=>{const w0=p?.f?.gen||0,x=p?.fv||0,xs=p?.sfv||0,g=x*x+RSU*xs*xs,sh=g>0?RSU*xs*xs/g:0;
   return {iS:w0*sh,iXS:c?(c.sfv||0)/100:0,lm:c?.fwe===1,Lr:null,nr:null,iL:0,iP:c?cvFlow(c.cv/100)+BPF*c.bp/100:0,iF:c?.fwe===1?w0:0,iX:c?c.fv/100:0,iH:c?manMu(c)-manRj(c):0,iN:c?c.n/100:0,iW:c&&c.mg!=null?c.mg/100:1,iDH:(c?.hdv??50)/100,iDL:(c?.ldv??50)/100,
   dem:{D:0,cv:0,bp:0,fw:0,fv:0,fws:0,sfv:0,mk:0,n:0,rw:0,mg:1,rv:0,hdv:0.5,ldv:0.5,mu:0,rj:0}}};
 // the drain level loops are in A unless c.auto says otherwise
-const autoD=(A,k)=>A[k]??true;
+const autoD=(A:Rec,k:string)=>A[k]??true;
 // the makeup and reject valves follow the old makeup switch when their own keys are absent; the operator's
 // openings (%, read as kg/s of net makeup) likewise follow mk
-const autoM=(A,k)=>!!(A[k]??A.mk);
-const manMu=c=>c.mu??Math.max(0,c.mk||0),manRj=c=>c.rj??Math.max(0,-(c.mk||0));
+const autoM=(A:Rec,k:string)=>!!(A[k]??A.mk);
+const manMu=(c:Rec)=>c.mu??Math.max(0,c.mk||0),manRj=(c:Rec)=>c.rj??Math.max(0,-(c.mk||0));
 // Automatic logic runs all the time and produces a demand for every actuator (k.dem). For an actuator
 // in M the integral holds the operator's value (net of the steam-flow feedforward for feedwater), so the
 // demand is the operator's value plus the proportional correction for the present error: the notch shows
 // which way, and how far, the controller would move it, and switching to A starts from there. (Holding
 // the integral at operator value − proportional term would make the demand always equal the slider.)
-const demands=(k,s,c,dt)=>{
+const demands=(k:Rec,s:Rec,c:Rec,dt:number)=>{
   const d=s.d,f=s.f,A=c.auto||{};
   // pressure regulator: flow demand D, split between the control valves (up to the load limit) and the
   // bypass. With both valves in M the integral holds what the two sliders pass. Anti-windup: the integral
@@ -150,7 +150,7 @@ const demands=(k,s,c,dt)=>{
   else{k.Lr=0;k.iL=0;const ns=(c.nset??NR)/NR;
     if(k.nr==null||(f.sv??1)<0.99)k.nr=spd;else k.nr+=clamp(ns-k.nr,-ACC*dt,ACC*dt);
     SL=Math.max(0,Math.min(1/DROOP,HIN/dt)*(k.nr-spd))}
-  const e=d.P-c.pset,LL=Math.min((c.ll??105)/100,SL),sv=f.sv??1,ref=x=>(A.cv?Math.min(Math.max(0,x),LL):cvFlow(c.cv/100))*sv;
+  const e=d.P-c.pset,LL=Math.min((c.ll??105)/100,SL),sv=f.sv??1,ref=(x:number)=>(A.cv?Math.min(Math.max(0,x),LL):cvFlow(c.cv/100))*sv;
   if(!A.cv&&!A.bp)k.iP=cvFlow(c.cv/100)+BPF*c.bp/100;
   else{const I=k.iP+KP/TIP*e*dt,v=KP*e+I;
     const cvSat=!A.cv||v>=LL||sv<0.99,bpSat=!A.bp||v-ref(v)>=BPF;
@@ -215,7 +215,7 @@ const demands=(k,s,c,dt)=>{
   // minimum-flow valve on the measured forward feed flow
   const rv=clamp((WMIN-f.fw)/WMIN,0,1);
   // heater drain levels: HP shell on the HP drain valve, LP shell and drain tank on the drain pump's valve
-  const lvl=(key,iK,L,man)=>{const e=(L??LSH)-LSH;
+  const lvl=(key:string,iK:string,L:number,man:number)=>{const e=(L??LSH)-LSH;
     if(!autoD(A,key))k[iK]=man;else{const I=k[iK]+KD/TID*e*dt,v=KD*e+I;if(!((v>1&&e>0)||(v<0&&e<0)))k[iK]=I}
     k[iK]=clamp(k[iK],0,1);return clamp(KD*e+k[iK],0,1)};
   const hdv=lvl('hdv','iDH',f.LH,(c.hdv??50)/100),ldv=lvl('ldv','iDL',f.LL,(c.ldv??50)/100);
@@ -223,9 +223,9 @@ const demands=(k,s,c,dt)=>{
   k.dem={D,SL,Lr:k.Lr,nr:k.nr,cv,bp,ls:lset,fw,fv,fws,sfv,mk,n,rw,mg,rv,hdv,ldv,mu,rj};
 };
 // final command: the demand for actuators in A, the operator's value for those in M, in SI
-const command=(k,c)=>{
+const command=(k:Rec,c:Rec)=>{
   const A=c.auto||{},D=k.dem;
-  const u:Rec={heat:c.heat!=null?c.heat*1e6:undefined,rods:c.rods?c.rods.map(p=>p==null?undefined:p/48):undefined,crd:!!c.crd,rp:c.rp,mg:c.mg!=null?(A.mg?D.mg:c.mg/100):undefined,n:A.n?D.n:c.n/100,fv:A.fv?D.fv:c.fv/100,sfv:A.sfv?D.sfv:(c.sfv||0)/100,ext:c.ext/100,
+  const u:Rec={heat:c.heat!=null?c.heat*1e6:undefined,rods:c.rods?c.rods.map((p:number)=>p==null?undefined:p/48):undefined,crd:!!c.crd,rp:c.rp,mg:c.mg!=null?(A.mg?D.mg:c.mg/100):undefined,n:A.n?D.n:c.n/100,fv:A.fv?D.fv:c.fv/100,sfv:A.sfv?D.sfv:(c.sfv||0)/100,ext:c.ext/100,
     ms1:!!c.ms1,ms2:!!c.ms2,sv:!!c.sv,cv:A.cv?D.cv:c.cv/100,bp:A.bp?D.bp:c.bp/100,rw:A.rw?D.rw:(c.rw||0)/100,srv:c.srv||[],
     exl:(c.exl??c.ext)/100,cp:c.cp!==false,fp:c.fp!==false,rv:A.rv?D.rv:(c.rv||0)/100,
     hdv:autoD(A,'hdv')?D.hdv:(c.hdv??50)/100,ldv:autoD(A,'ldv')?D.ldv:(c.ldv??50)/100,hdp:c.hdp!==false,
@@ -240,5 +240,5 @@ const command=(k,c)=>{
 };
 // one control step: update the demands from the plant state, return the command for sim.ts step().
 // Call it before every plant step, with the same dt.
-const update=(k,s,c,dt)=>{demands(k,s,c,dt);return command(k,c)};
+const update=(k:Rec,s:Rec,c:Rec,dt:number)=>{demands(k,s,c,dt);return command(k,c)};
 export {KLS,TILS,WSMAX,RSU,KXSU,NR,HIN,MWR,LRATE,TIMW,DROOP,ACC,init,demands,command,update,WCR,KW,TIW,KP,TIP,WR,PL0,KT,BPF,cvFlow,cvLift,KL,TIL,KX,TIX,HSET,KH,TIH,KN,TIN,KXS,RDB,RBAND,SDL,SDT,SDR,setdown,WMIN,KD,TID,LSH};
