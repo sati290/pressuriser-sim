@@ -2,7 +2,7 @@
 
 The BWR mimic (layout draft, PR 17) draws the whole plant, one of each component, with the parts that are
 not modelled dashed grey. This roadmap orders the work of making them functional. Each step is one
-shippable increment: its own PR, its own tests in `tests/bwr.test.mjs`, the part turning solid on the
+shippable increment: its own PR, its own tests in `tests/bwr/plant.test.mjs`, the part turning solid on the
 mimic, docs/bwr.md updated (constants, validation numbers, "Not modelled"), and the page notes kept in
 step. Steps say what they depend on; where two steps don't depend on each other the order is a preference.
 
@@ -220,7 +220,7 @@ an assumed core flow. The net-heat slider becomes the rod/reactivity control (st
 BWR/4 core; whether to model the void spatially at all (one node is crude: void feedback depends
 strongly on where the voids are).
 
-**Done** (bwr-core.js; numbers in docs/bwr.md, "Core"): six groups, prompt-jump with implicit precursors,
+**Done** (src/bwr/core.js; numbers in docs/bwr.md, "Core"): six groups, prompt-jump with implicit precursors,
 β 0.0056; void −1×10⁻³/%, Doppler −2×10⁻⁵/K, moderator −2×10⁻⁵/K on the inlet temperature, generic BOC
 values, labelled illustrative (no plant source found offline). Core void from the core thermal-hydraulics
 (one channel, flat axial power, drift flux), not from Mb. Seven decay-heat groups fitted to the old
@@ -243,7 +243,7 @@ with a speed limiter; recirculation pump trip as a transient.
 speed follows the flow controller through a speed limiter. One loop drawn; scale its flow to stand for two
 loops and 20 jet pumps.
 
-**Done** (bwr-recirc.js): drive and core momentum equations with a mixing-section jet pump model, natural
+**Done** (src/bwr/recirc.js): drive and core momentum equations with a mixing-section jet pump model, natural
 circulation head, homogeneous two-phase multiplier; loss coefficients set from the rated point (4300 kg/s,
 1.6 MPa, M = 2, 12,900 kg/s); MG set speed limiter 2 %/s, minimum 20 %, coastdown 5 s; core flow
 controller (PI on the MG set speed) with M/A, breaker as a plain switch. Mb now comes from the core and
@@ -259,13 +259,13 @@ downcomer water.
 (two-phase), linked by the recirculation flow from step 9; the dome and separators stay as today. Level
 measured in the downcomer (which is where the instrument taps are).
 
-**Done** (bwr-vessel.js, bwr-sim.js): the downcomer is a fixed 100 m³ (illustrative) with its own specific
+**Done** (src/bwr/vessel.js, src/bwr/sim.js): the downcomer is a fixed 100 m³ (illustrative) with its own specific
 internal energy u_dc inside the existing M, U totals; the solve flashes only the core region (u_dc held, so a
 pressure rise subcools it); mixing time ~6 s at rated flow stands for the transport delay. Level is the
 single free surface, read as the downcomer level. Mass and energy stay exact.
 
 ### 11. Reactor protection: automatic scram and isolation (done)
-**Done:** bwr-rps.js inside the plant step: the trips listed in docs/bwr.md ("Reactor protection") with
+**Done:** src/bwr/rps.js inside the plant step: the trips listed in docs/bwr.md ("Reactor protection") with
 typical BWR/4 setpoints, a mode switch (Shutdown, Startup, Run) with its bypasses, latched trips with an event
 log and annunciator tiles on the page, reset only once the signal has cleared, the bypass valve interlock on
 low vacuum, and the scram level setpoint setdown in the feedwater controller. High drywell pressure waits for
@@ -277,7 +277,7 @@ stop valve closure, low condenser vacuum, high drywell pressure later) and the i
 level L2 and low steam line pressure close the MSIVs; L8 trips the turbine and feed pump). Scram stays
 on the button too; reset needs the trip cleared.
 
-**Approach:** a protection module separate from bwr-control.js (it is not a controller and has no M/A),
+**Approach:** a protection module separate from src/bwr/control.js (it is not a controller and has no M/A),
 latched trips with sourced setpoints and the trip that fired shown on the page. Event log (PWR backlog
 item 9) is natural here.
 
@@ -305,7 +305,7 @@ pump flow into the vessel (a small, steady makeup, from the CST).
 insertion inside `decayFrac`. Rod blocks from the rod worth minimiser / rod sequence control are
 optional.
 
-**Done** (bwr-core.js; numbers in docs/bwr.md, "Control rods"): four groups (8 rods each, moved one rod a notch at a time; 1, 2 deep, 3 startup,
+**Done** (src/bwr/core.js; numbers in docs/bwr.md, "Control rods"): four groups (8 rods each, moved one rod a notch at a time; 1, 2 deep, 3 startup,
 4 power), positions 00–48 in notches of 2, bottom entry; each group lowers k∞ where it covers the fuel, so
 the worth comes from the axial shape (no separate worth curve). Rated is all rods out (the fuel zoning
 profile G(z) is calibrated there, so the rated and cold-feed behaviour is unchanged). Scram: 0.2 s delay,
@@ -327,7 +327,7 @@ net-heat input.
 
 
 ### 15. Turbine, MSR, generator and grid (basic version done)
-**Done (basic, bwr-turbine.js):** HP and LP turbines with Stodola stage pressures for the four stage groups
+**Done (basic, src/bwr/turbine.js):** HP and LP turbines with Stodola stage pressures for the four stage groups
 (first stage, HP extraction, HP exhaust, LP inlet, LP extraction, condenser), so the extraction pressures come
 from the turbine and fall with its flow; the MSR as a pass-through pressure drop; one shaft with an inertia
 constant of 5 s, the LP power lagged 5 s behind intercept valves; generator on an infinite 60 Hz grid with a
@@ -360,8 +360,8 @@ shutdown cooling, pool cooling), ADS, isolation condenser. Waits until the prote
 
 ## Cross-cutting
 
-- **Code structure (decided):** bwr-sim.js is split by system at step 1, into modules
-  (`bwr-condenser.js`, `bwr-feed.js`, `bwr-core.js`, …) that bwr-sim.js composes, each with pure functions
+- **Code structure (decided):** src/bwr/sim.js is split by system at step 1, into modules
+  (`src/bwr/condenser.js`, `src/bwr/feed.js`, `src/bwr/core.js`, …) that src/bwr/sim.js composes, each with pure functions
   and its own state slice, so a later step touches one module.
 
 ## Decisions (Attila, 2026-11-28)
@@ -376,7 +376,7 @@ shutdown cooling, pool cooling), ADS, isolation condenser. Waits until the prote
 - Startup includes pulling condenser vacuum.
 - Heater drains pumped forward (LP), HP cascading to LP.
 - Recirculation pump on an MG set.
-- bwr-sim.js split into per-system modules at step 1.
+- src/bwr/sim.js split into per-system modules at step 1.
 
 - Feed pump at step 5: one turbine-driven variable-speed pump, no startup low-flow valve.
 

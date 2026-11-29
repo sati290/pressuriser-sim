@@ -179,7 +179,7 @@ energy are conserved between regions. The implicit surge solve is essential: RCS
 Pressuriser dry, state solve error, P > 21.5 MPa, or RCS subcooling margin < 0 (the single-node
 RCS can't represent boiling).
 
-## Validation numbers (from tests/physics.test.mjs)
+## Validation numbers (from tests/pwr/physics.test.mjs)
 
 | Check | Result |
 |---|---|

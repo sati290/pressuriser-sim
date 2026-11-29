@@ -45,7 +45,7 @@ B1. **Feedwater system** (done, 0.1.6) — condenser hotwell as the suction sour
     feedwater heater, feed valve, so feed flow and temperature follow from the train instead of being set.
 B2. **Simple condenser** — closes the loop: main steam (and later bypass) condenses into the hotwell
     that feeds B1; cooling-water heat sink, condenser pressure from the steam load, hotwell level.
-    Replaces `condensate()` in bwr-sim.js (today: the main steam flow back at once at 45.8 °C); the steam
+    Replaces `condensate()` in src/bwr/sim.js (today: the main steam flow back at once at 45.8 °C); the steam
     valve's back pressure `PC` would then follow the condenser. The mimic already draws it (layout draft)
     under the LP turbine, with the hotwell as its bottom; see docs/bwr.md, "Plant layout".
 B3. **Turbine and bypass valves** — turbine control valves and a steam bypass to the condenser, so a
