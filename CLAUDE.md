@@ -136,7 +136,9 @@ speed, `fv` feed valve, `sfv` startup feed valve, `rv` min-flow valve, `hdv`/`ld
 reject, `rw` cleanup reject, `cv` control valve, `bp` bypass valve have M/A; the rod groups `rods` and the CRD pump `crd`, the recirculation pump
 breaker, MSIV and stop valve switches, the generator breaker (`breaker(s, close)`, an operator action on the plant like `manualScram`; load set `mw` and speed set `nset` are controller settings), extraction valves `ext`/`exl`, pump run switches `cp`/`fp`/`hdp`, the
 condenser line-up and the per-valve SRV toggles `srv[]` are manual only; each SRV's spring opens it on pressure
-in the plant). Reactor protection (bwr-rps.js) runs inside `step()`: latched trips scram, isolate, trip the
+in the plant). Every on/off switch (pumps, MSIVs, stop valve, generator breaker, head vent, condenser line-up, SRVs, pool
+cooling) is a transparent button over its symbol on the mimic (`MIM` in bwr.html; `drawVessel` places each
+through `hot()`), with a hover hint saying its state and what a click does; the control panel keeps the sliders. Reactor protection (bwr-rps.js) runs inside `step()`: latched trips scram, isolate, trip the
 turbine and the feed pump whatever the switches say; `reset(s)` clears only trips whose signal has cleared, the
 page's Scram button is `manualScram`, the mode switch `setMode`. `init({rps:false})` gives the bare physics
 (the physics tests use it through tests/bwr-helpers.mjs). The vessel is one rigid volume: totals `M`, `U`,
