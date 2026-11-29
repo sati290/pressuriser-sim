@@ -86,7 +86,9 @@ const rjBack=Mc=>PATM+RHW*G*cstH(Mc);
 const network=o=>{
   const sc=suction(o.pc,o.Mh,o.Thw),n2=o.n*o.n*HF0,xs=o.xs||0,fv=o.x*o.x+RSU*xs*xs,wdOf=Ps=>dpFlow(o.dp,Ps);
   const fwOf=Pd=>{const D=Pd-o.P;return D>0&&fv>0?Math.sqrt(D/(KLN+1/(KV*fv)**2)):0};
-  const wrOf=Pd=>Pd>o.pc?KR*o.xr*Math.sqrt(Pd-o.pc):0;
+  // the min-flow line rises back to the condenser shell: its back pressure at pump level is the hotwell's
+  // (sc.Pin), so the stopped pumps pass nothing round the loop hotwell → pumps → min-flow → hotwell
+  const wrOf=Pd=>Pd>sc.Pin?KR*o.xr*Math.sqrt(Pd-sc.Pin):0;
   const wpOf=(Ps,Pd)=>{const D=Ps+n2-Pd;return D>0?Math.sqrt(D/KFP):0};
   const KL=KPOL+KLP,wlOf=(Pcd,Ps)=>Pcd>Ps?Math.sqrt((Pcd-Ps)/KL):0;
   // feed side at suction Ps: Pd where the pump passes what the vessel line and the min-flow line take
