@@ -120,25 +120,12 @@ a.nav{color:var(--ink);font-weight:500;white-space:nowrap}
 button#scram{border-color:var(--warn);color:var(--warn);font-weight:600}
 button#scram[aria-pressed=true]{background:var(--warn);color:var(--bg);border-color:var(--warn)}
 button:disabled{opacity:.45;cursor:not-allowed}
-/* recirculation pump breaker: a plain toggle, filled while closed (pump running) */
-button#rp,button#crd,button#hv{width:100%;font-size:15px;min-height:40px}
-button#rp[aria-pressed=true],button#crd[aria-pressed=true],button#hv[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .grp p.hint{font-size:13px}
 /* six gauges in one strip on desktop */
 @media(min-width:1101px){.gauges{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(min-width:761px) and (max-width:1100px){.gauges{grid-template-columns:repeat(3,minmax(0,1fr))}}
-/* pump run switches: filled = running; a tripped pump shows its trip in the warning colour */
-.pumps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.pumps button{font-size:14px;min-height:40px;padding:2px 8px;line-height:1.2}
-.pumps button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.pumps button.trip{border-color:var(--warn);color:var(--warn);background:var(--panel)}
-/* SRVs: one toggle per valve in a single row; filled = opened by hand, orange ring = open on its spring */
 .srvh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .srvh output{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.srvs{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}
-.srvs button{min-height:34px;padding:0;border-radius:6px;font-size:13px;font-variant-numeric:tabular-nums}
-.srvs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.srvs button.spr{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
 .lower{grid-template-columns:minmax(260px,1fr) minmax(0,2.4fr)}
 /* state table on the left over both rows; recorder above the automatic-control card on the right */
 /* info icon: the full description shows on hover or keyboard focus */
@@ -150,7 +137,6 @@ button#rp[aria-pressed=true],button#crd[aria-pressed=true],button#hv[aria-presse
 .tipbox.fix{position:fixed;right:auto;overflow-y:auto;pointer-events:none}
 .assists .chead h2 .tipbox{right:auto;width:min(640px,80vw)}
 .lower{grid-template-rows:auto 1fr}.lower>.stats{grid-row:1/3}.lower>.assists{grid-column:2}
-/* main steam valve switches (MSIVs, stop valve): pressed = commanded open; the text gives the position */
 .sws{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
 .sws.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sws button{font-size:13px;padding:4px 6px;line-height:1.25;min-height:44px}
@@ -177,7 +163,6 @@ button#rp[aria-pressed=true],button#crd[aria-pressed=true],button#hv[aria-presse
 .rd dt{font-size:11px;line-height:1.3;color:var(--mute)}
 .rd dd{margin:0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ru .row label{font-size:13px}
-/* condenser: on/off switches, filled while on */
 .ann{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:10px 0 8px;font-size:11.5px;line-height:1.25}
 .ann span{border:1px solid var(--rule);border-radius:4px;padding:4px 6px;color:var(--mute)}
 .ann span.on{background:var(--warn);border-color:var(--warn);color:var(--bg);font-weight:600}
@@ -185,10 +170,16 @@ button#rp[aria-pressed=true],button#crd[aria-pressed=true],button#hv[aria-presse
 .elog{list-style:none;margin:0;padding:0;font-size:12px;line-height:1.45;max-height:9.5em;overflow-y:auto;font-variant-numeric:tabular-nums}
 .elog li{display:flex;gap:8px}.elog time{color:var(--mute);min-width:4.5em}
 .elog:empty::before{content:'No events';color:var(--mute)}
-.tog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.tog button{font-size:14px;min-height:36px;padding:2px 8px}
-.tog button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .vessel canvas{position:static;display:block;width:100%;min-width:1180px;height:clamp(720px,calc(100vh - 170px),980px)}
+/* switches on the mimic: transparent buttons over the symbols; a ring on hover or focus, and a hint saying what a click does */
+.hot{position:absolute;left:0;top:0;width:0;height:0}
+.hot .hs{position:absolute;min-height:0;padding:0;border:0;border-radius:8px;background:transparent}
+.hot .hs:hover{outline:2px solid var(--acc);outline-offset:1px}
+.mhint{display:none;position:fixed;z-index:6;max-width:300px;padding:8px 11px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13px;line-height:1.45;pointer-events:none}
+.mhint.on{display:grid;gap:2px}
+.mhint b{font-weight:600}
+.mhint span{color:var(--acc);font-weight:600}
+.mhint small{font-size:12px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -248,13 +239,10 @@ button#rp[aria-pressed=true],button#crd[aria-pressed=true],button#hv[aria-presse
       <div class="row"><label for="r2">Rods, group 2 (deep) <output id="r2o"></output></label><input id="r2" type="range" min="0" max="48" step="0.01" value="0"></div>
       <div class="row"><label for="r3">Rods, group 3 (startup) <output id="r3o"></output></label><input id="r3" type="range" min="0" max="48" step="0.01" value="0"></div>
       <div class="row"><label for="r4">Rods, group 4 (power) <output id="r4o"></output></label><input id="r4" type="range" min="0" max="48" step="0.01" value="0"></div>
-      <button id="crd" type="button" aria-pressed="true" title="Control rod drive pump: drive water for moving the rods, cooling water for the drives (3.8 kg/s from the storage tank into the vessel). Stopped, the rods can't be moved; the scram works on its accumulators.">CRD pump running</button>
-      <button id="hv" type="button" aria-pressed="false" title="Reactor head vent: a 2-in line from the top of the vessel head. Open in cold shutdown, so the dome stays at atmospheric pressure with air in it; shut it during the heat-up once steam blows out of it, before the pressure rises. Left open at pressure it blows steam (vessel water) out of the plant.">Head vent</button>
       <p class="hint">00 in, 48 out; − / + moves a group one notch. Pull 1, 2, 3, 4 in turn.<span class="info" tabindex="0" aria-label="Details">i<span class="tipbox" role="tooltip">The groups enter from the bottom: at 24 a group covers the lower half of the fuel. A notch is 2 positions (15 cm), 4 s on the drives. Hot, the reactor goes critical on group 3 near 19 (near 12 at 100 °C, 8 at 40 °C), about 0.2 $ a notch there. Group 4 is for the power ascension; at rated all rods are out. Manual only, as in a real BWR.</span></span></p>
     </div>
     <div class="grp">
       <h2 class="srvh">Recirculation <output id="rcsum"></output></h2>
-      <button id="rp" type="button" aria-pressed="true" title="Recirculation pump breaker: press to trip the pump (it coasts down) or to start it (it runs up to at least 20 % speed).">Pump running · breaker closed</button>
       <div class="row"><label for="mg">MG set speed <output id="mgo"></output></label><input id="mg" type="range" min="0" max="100" step="0.1" value="100"></div>
     </div>
     <div class="grp">
@@ -268,14 +256,12 @@ button#rp[aria-pressed=true],button#crd[aria-pressed=true],button#hv[aria-presse
     <div class="grp">
       <h2>Condensate and feed pumps</h2>
       <p id="cpsum" role="status"></p>
-      <div class="pumps"><button id="cp" type="button" aria-pressed="false" title="Condensate pump: constant-speed motor, start or stop. It draws from the hotwell and pushes the condensate through the polisher and the LP heater to the feed pump suction (2.6 MPa at shutoff).">Condensate pump</button><button id="fp" type="button" aria-pressed="false" title="Feed pump run switch. The pump trips on low suction pressure (below 0.7 MPa for 5 s); press twice (stop, run) to reset a trip. Its speed is the slider in the feedwater group.">Feed pump</button></div>
       <div class="row"><label for="exl">LP heater extraction valve <output id="exlo"></output></label><input id="exl" type="range" min="0" max="100" step="1" value="0"></div>
       <div class="row"><label for="rv">Feed pump min-flow valve <output id="rvo"></output></label><input id="rv" type="range" min="0" max="100" step="1" value="0"></div>
     </div>
     <div class="grp">
       <h2>Heater drains</h2>
       <p id="drsum" role="status"></p>
-      <div class="pumps"><button id="hdp" type="button" aria-pressed="false" title="Heater drain pump: constant-speed motor, start or stop. It forwards the LP heater drains (with the HP drains cascaded into them) from the drain tank into the condensate line after the LP heater.">Drain pump</button></div>
       <div class="row"><label for="hdv">HP heater drain valve <output id="hdvo"></output></label><input id="hdv" type="range" min="0" max="100" step="1" value="50"></div>
       <div class="row"><label for="ldv">Drain pump discharge valve <output id="ldvo"></output></label><input id="ldv" type="range" min="0" max="100" step="1" value="50"></div>
     </div>
@@ -287,34 +273,13 @@ button#rp[aria-pressed=true],button#crd[aria-pressed=true],button#hv[aria-presse
     </div>
     <div class="grp">
       <h2 class="srvh">Main steam line <output id="mssum"></output></h2>
-      <div class="sws" role="group" aria-label="Main steam isolation and turbine stop valves: press to open or shut">
-        <button id="ms1" type="button" aria-pressed="true" title="Inboard main steam isolation valve, inside containment. Strokes in 4 s.">Inboard MSIV</button>
-        <button id="ms2" type="button" aria-pressed="true" title="Outboard main steam isolation valve, outside containment. Strokes in 4 s.">Outboard MSIV</button>
-        <button id="sv" type="button" aria-pressed="true" title="Turbine stop valve: trips shut in 0.2 s, opens over 5 s.">Stop valve</button>
-      </div>
       <div class="row"><label for="cv">Turbine control valve <output id="cvo"></output></label><input id="cv" type="range" min="0" max="100" step="0.01" value="0"></div>
       <div class="row"><label for="bp">Bypass valve <output id="bpo"></output></label><input id="bp" type="range" min="0" max="100" step="0.1" value="0"></div>
     </div>
     <div class="grp">
-      <h2 class="srvh">Turbine and generator <output id="tgsum"></output></h2>
-      <div class="rx"><button id="brk" type="button" aria-pressed="false" title="Generator breaker. Press to open it (at power, a load rejection) or to close it onto the grid: it closes only within 0.5 % of 1800 rpm (sync check). A turbine trip, or 10 s of the generator motoring the turbine, trips it open; then press it once to open it before closing again.">Generator breaker</button></div>
-      <p class="hint">Load set and speed set: on the pressure regulator, under the recorder.</p>
-    </div>
-    <div class="grp">
       <h2 class="srvh">Condenser <output id="cdsum"></output></h2>
-      <div class="tog" role="group" aria-label="Circulating water pump and condenser air removal: press to switch">
-        <button type="button" id="cwp" aria-pressed="true" title="Circulating water pump: start or stop. The flow runs up or coasts down over about 12 s.">CW pump</button>
-        <button type="button" id="sj" aria-pressed="true" title="Steam jet air ejector motive steam valve. It needs main steam above 0.7 MPa (full capacity from 1.2 MPa) and suction below 25 kPa; above 35 kPa it breaks.">Air ejector steam</button>
-        <button type="button" id="vp" aria-pressed="false" title="Mechanical vacuum pump, for pulling vacuum at startup: useful from atmospheric down to about 15 kPa, nothing below 7 kPa.">Vacuum pump</button>
-        <button type="button" id="vb" aria-pressed="false" title="Vacuum breaker: lets atmospheric air into the condenser shell (strokes in 20 s). Breaks vacuum in about 5 minutes.">Vacuum breaker</button>
-      </div>
       <div class="row"><label for="cwv">Circulating water valve <output id="cwvo"></output></label><input id="cwv" type="range" min="0" max="100" step="1" value="100"></div>
       <div class="row"><label for="tcw">Circulating water inlet <output id="tcwo"></output></label><input id="tcw" type="range" min="0" max="35" step="0.5" value="20"></div>
-    </div>
-    <div class="grp">
-      <h2 class="srvh">Safety/relief valves <output id="srvo"></output></h2>
-      <div class="srvs" id="srvs" role="group" aria-label="Safety/relief valves: press to open by hand"></div>
-      <div class="rx"><button id="pcool" aria-pressed="false" title="Placeholder for an RHR loop in pool cooling: a fixed cooler against 30 °C service water, about 1.5 MW per kelvin above it.">Pool cooling</button></div>
     </div>
     <div class="grp">
       <h2 class="srvh">Protection <output id="rpso"></output></h2>
@@ -387,7 +352,7 @@ button#rp[aria-pressed=true],button#crd[aria-pressed=true],button#hv[aria-presse
         <li><b>Startup.</b> The vessel is at 100 °C and atmospheric pressure with the head vent just shut, the level at 14.0 m, the rods all in and the reactor subcritical, the recirculation pump at its 20 % minimum speed, the mode switch in Startup. The MSIVs are open, the turbine stop valve shut; the bypass valve in A will hold 7 MPa once the pressure gets there. The condenser starts open to atmosphere, full of air, with the vacuum pump running: it pulls the shell down to about 19 kPa in an hour and 12 kPa in two. The turbine is tripped on low vacuum until you reset it with a vacuum pulled. Pull the rods in order: groups 1 and 2 fully out (the reactor stays subcritical, the source counts multiply), then group 3 a notch at a time. It goes critical near position 11 (at 100 °C); the period readout shows how fast the power rises, and a notch there is worth about 0.3 $, a period near half a minute: wait between notches. Heat-up then follows the power: keep it under 55 °C per hour by trimming group 3. As the water heats the reactor loses reactivity (Doppler and moderator), so group 3 comes out further, to near 19 hot; then group 4 for the power ascension. With the rods in from below and no voids the power sits high in the core (watch the core in the mimic); the voids pull it down as the power rises. The CRD pump puts 3.8 kg/s of storage tank water into the vessel all the while. The water expands about 3 m on the way to 7 MPa; the cleanup reject in A sends up to 10 kg/s of it to the condenser while the startup feed valve in A stays shut; it starts feeding once steam leaves. The CRD pump's 3.8 kg/s takes part of the reject's capacity: from about 4 MPa the reject is wide open even at 40 °C/h and the level creeps up. At 55 °C/h it peaks about 0.1 m below L8; a little faster and the expansion outruns the reject near rated pressure: the level reaches L8, which trips the feed pump and the turbine. Once steam flows, press <i>Air ejector steam</i> and stop the vacuum pump when the ejector has the condenser below about 15 kPa. Switch the mode to Run before the power passes 15 %, where the Startup APRM trip scrams it. To roll the turbine, open the stop valve with the control valve in A: the speed governor brings it to the speed set (9 rpm/s, about 3½ min to 1800 rpm). Press the breaker to close it onto the grid, then the pressure regulator moves the reactor's steam from the bypass to the turbine.</li>
         <li><b>Rated power.</b> Every control starts in A, balanced: all rods out, core flow 100 %, feed pump at full speed, feed valve 75 % open, feed at 216 °C. Change the power the BWR way, with the core flow setpoint: at 75 % flow the voids grow, the void feedback takes the power down to about 87 % and the steam, feed and extraction flows follow; back at 100 % it returns. Insert group 4 to 24 (the lower half of the core) and the power falls about 6 % while the peak moves up the core. A few notches in (shallow rods) hardly change the power: see the limitations. Trip the recirculation pump: the pump coasts down, natural circulation keeps about a third of the flow and the power settles near 58 %.</li>
         <li><b>Turbine trip</b> at rated power, everything in A. The stop valve shuts in 0.2 s and its position switch scrams the reactor; the bypass valve opens fully but passes only 25 % of rated steam, and the pressure peaks near 7.52 MPa about 6 s after the trip, over the 7.31 MPa high-pressure scram setting and just below the lowest safety/relief valves (7.62 MPa; 7.60 at 1000×, 2 s steps). The fission power is gone in about 3 s; what pushes the pressure up for the next few seconds is the heat stored in the fuel, more than the bypass can pass. The voids collapse and the level drops through L3 (a second scram signal) and recovers; the feedwater controller sets its level setpoint down 0.45 m after a scram, so the refill does not overshoot to L8. The bypass then carries the decay heat to the condenser at 7 MPa. Set the <b>load limit</b> below 100 % at rated power instead, and the bypass takes the steam the turbine may not.</li>
-        <li><b>Load rejection</b> at rated power, everything in A. The generator breaker opens; the turbine's power–load unbalance fast-closes the control and intercept valves at once, which scrams the reactor (first-stage pressure above 30 %). The speed peaks near 105 % (1890 rpm), below the 110 % overspeed trip, and the speed governor brings it back to 1800 rpm with a trickle of steam; the bypass takes what it can and the pressure peaks near 7.55 MPa, as on a turbine trip (at 1000× four safety/relief valves lift briefly). To get back on the grid: reset the trips, restart the reactor, match the speed, press the breaker, then raise the load set. Or try a smaller load change: lower the <b>load set</b> to 800 MWe at rated and the control valve closes to it, the bypass opens for the rest, and the HP extraction pressure falls from 2.4 to 1.8 MPa, so the feed gets colder; bring the core flow down to close the bypass.</li>
+        <li><b>Load rejection</b> at rated power, everything in A. The generator breaker opens; the turbine's power–load unbalance fast-closes the control and intercept valves at once, which scrams the reactor (first-stage pressure above 30 %). The speed peaks near 105 % (1890 rpm), below the 110 % overspeed trip, and the speed governor brings it back to 1800 rpm with a trickle of steam; the bypass takes what it can and the pressure peaks near 7.55 MPa, as on a turbine trip (at 1000× four safety/relief valves lift briefly). To get back on the grid: reset the trips, restart the reactor, match the speed, click the breaker above the generator, then raise the load set. Or try a smaller load change: lower the <b>load set</b> to 800 MWe at rated and the control valve closes to it, the bypass opens for the rest, and the HP extraction pressure falls from 2.4 to 1.8 MPa, so the feed gets colder; bring the core flow down to close the bypass.</li>
         <li><b>Close MSIVs</b> at rated power. Both valves stroke shut over 4 s; below 90 % open their position switches scram the reactor, and the low header pressure that follows isolates them in the protection logic too. Pressure climbs past the high-pressure setting and the four safety/relief valves set lowest (7.62 MPa) lift on their springs and cycle as in a real isolation, each lift blowing steam to the suppression pool, which warms. Nothing reaches the turbine or the condenser. The feed pump's turbine takes its steam from the header behind the MSIVs, so it coasts down within seconds and the feed stops: a BWR/4 has RCIC and HPCI for this, and the model has neither. The level boils down at about 0.1 m a minute, through L2 after about 8 minutes, and would reach the top of the fuel in about 45. To recover, open the safety/relief valves by hand: all eleven take the vessel below the condensate pump's 2.6 MPa shutoff in about 2 minutes, and the condensate pump then feeds through the idle feed pump with the feed valve in A. Close the valves once below about 1 MPa, and watch the level: the cold feed can flood the vessel.</li>
         <li><b>Isolation at 6 %</b> (200 MW, critical with group 4 a few notches out). The MSIVs start closing; the pressure reaches the high-pressure scram setting in about 30 s and the reactor scrams before the safety/relief valves lift. The feed pump coasts down as its turbine loses its steam, but at this power the decay heat is small and the CRD pump's 3.8 kg/s keeps the level. Open one or two valves by hand to depressurise steadily, as for a cooldown; below about 2.4 MPa the condensate pump can feed.</li>
         <li><b>Hot standby.</b> Critical at 1.5 % of rated power with the stop valve shut and the bypass in A passing about 20 kg/s. The startup feed valve in A holds the level, single-element, with the main feed valve shut in M. To go up in power, follow the transfer in the startup level control's ⓘ: the startup valve passes about 290 kg/s, enough for about 20 % power.</li>
@@ -479,14 +444,13 @@ const srvMan=Array(NV).fill(false),ctl={srv:srvMan,rp:true,cp:true,fp:true,hdp:t
 // main steam isolation valves and turbine stop valve: switches, true = open command (ctl.ms1, ms2, sv)
 const SW=['ms1','ms2','sv'],sw={ms1:true,ms2:true,sv:true};
 const readCtl=()=>{for(const k of ids){ctl[k]=+$(k).value;$(k+'o').textContent=fmt[k]($(k).value)}
-  for(const k of SW){ctl[k]=sw[k];$(k).setAttribute('aria-pressed',String(sw[k]))}
+  for(const k of SW)ctl[k]=sw[k];
   ctl.auto={...auto};for(const k in AK)$(k+'Am').setAttribute('aria-checked',auto[AK[k]]);
   ctl.rods=RG.map(k=>ctl[k]);ctl.pset*=1e6;ctl.dpset*=1e6};
 for(const k of ids)$(k).addEventListener('input',readCtl);
 // − / + buttons beside each slider; each press snaps to the next multiple of the step, hold to repeat
 const bump={r1:2,r2:2,r3:2,r4:2,mg:1,wset:5,n:1,fv:0.5,sfv:0.5,ext:5,exl:5,rv:5,hdv:5,ldv:5,mu:5,rj:5,rw:5,cv:0.5,bp:1,pset:0.1,ll:5,lset:0.1,dpset:0.1};
 Object.assign(bump,{cwv:5,tcw:1,mw:10,nset:10});
-for(const k of SW)$(k).onclick=()=>{sw[k]=!sw[k];readCtl();if(s)syncAuto()};
 const nudge=(k,dir)=>{
   const el=$(k);if(el.disabled)return false;const st=bump[k],n=+el.value/st,lo=+el.min,hi=+el.max;
   const v=clamp((dir>0?Math.floor(n+1e-6)+1:Math.ceil(n-1e-6)-1)*st,lo,hi);
@@ -529,14 +493,14 @@ const setC=o=>{for(const k in o){if(k==='auto')Object.assign(auto,o[k]);else if(
 const setFwe=v=>{ctl.fwe=v===1?1:3;$('fwe1').setAttribute('aria-pressed',String(ctl.fwe===1));$('fwe3').setAttribute('aria-pressed',String(ctl.fwe===3))};
 $('fwe1').onclick=()=>{setFwe(1);if(s)syncAuto()};$('fwe3').onclick=()=>{setFwe(3);if(s)syncAuto()};
 const TOG={cwp:true,sj:true,vp:false,vb:false,hv:false},CDN={...TOG,cwv:100,tcw:20};
-const setTog=(k,v)=>{TOG[k]=ctl[k]=!!v;$(k).setAttribute('aria-pressed',String(!!v));if(k==='hv')$(k).textContent=v?'Head vent open':'Head vent shut'};
-for(const k in TOG){setTog(k,TOG[k]);$(k).onclick=()=>setTog(k,!TOG[k])}
+const setTog=(k,v)=>{TOG[k]=ctl[k]=!!v};
+for(const k in TOG)setTog(k,TOG[k]);
 // scenarios set the plant state, put every control in A (at low power the MG set in M: it holds its speed) and close
 // every SRV. The rod group sliders are set to where init made the core critical; the core flow setpoint to the
 // initial flow.
 const MAN={fwe:3,sfv:0,auto:{mg:true,n:true,fv:true,sfv:false,rv:true,hdv:true,ldv:true,mu:true,rj:true,rw:true,cv:true,bp:true},rw:0,cp:true,fp:true,hdp:true,crd:true,ms1:true,ms2:true,sv:true,ll:105,mw:1200,nset:1800};
-let pcool=false;$('pcool').onclick=()=>{pcool=!pcool;$('pcool').setAttribute('aria-pressed',String(pcool))};
-const start=(st,cfg)=>{srvMan.fill(false);ctl.rp=st.rp??true;pcool=false;$('pcool').setAttribute('aria-pressed','false');
+let pcool=false;
+const start=(st,cfg)=>{srvMan.fill(false);ctl.rp=st.rp??true;pcool=false;
   setC({...MAN,...CDN,...cfg,auto:{...MAN.auto,...cfg.auto}});s=init(st);
   setC({rods:s.core.x.map(x=>+(x*48).toFixed(2)),wset:Math.round(s.f.Wc/WCR*100)});cs=Ctl.init(ctl,s);hist=[];halted='';lastS=-1e9;setAlert('');if(!running)toggle()};
 // at power Q MW (core), recirculation at MG set speed mg %: steam flow and feed temperature from the heat balance
@@ -573,25 +537,14 @@ $('scRated').onclick=()=>atPower(3293,100,{win:600});
 $('scIso').onclick=()=>{atPower(200,30,{win:3600,auto:{mg:false}});setC({ms1:false,ms2:false})};
 // scram: the plant drives the rods in; the group sliders go to 00 so that a reset does not pull them again
 $('scram').onclick=()=>{if(s&&!halted){BWRSim.manualScram(s);setC({rods:[0,0,0,0]});syncAuto()}};
-$('crd').onclick=()=>{ctl.crd=!ctl.crd;if(s)syncAuto()};
-$('rp').onclick=()=>{ctl.rp=!ctl.rp;if(s)syncAuto()};
 $('rst').onclick=()=>{if(s){BWRSim.reset(s);syncAuto()}};
 for(const m of BWRSim.MODES)$('mode'+m).onclick=()=>{if(s&&!halted){BWRSim.setMode(s,m);syncAuto()}};
 // protection annunciator: one tile per trip, lit while latched
 const annB=BWRSim.TRIPS.map(tr=>{const e=document.createElement('span');e.textContent=tr.t;e.title=`${BWRSim.GROUP[tr.g]}${tr.m?' (only in '+tr.m.join(', ')+')':''}`;$('ann').append(e);return [tr,e]});
 $('scClose').onclick=()=>{setC({ms1:false,ms2:false})};
 $('scTrip').onclick=()=>{setC({sv:false})};
-// generator breaker: an operator action on the plant (sync check and trips are in bwr-turbine.js)
-$('brk').onclick=()=>{if(s&&!halted){BWRSim.breaker(s,!s.tg.brk);syncAuto()}};
 $('scLR').onclick=()=>{if(s&&!halted&&s.tg.brk){BWRSim.breaker(s,false);syncAuto()}};
-// one toggle per SRV: press to open by hand, again to release (the spring may still hold it open)
-const MPa2=p=>(p/1e6).toFixed(3);
-const srvTitle=i=>`SRV ${i+1}: opens at ${MPa2(SRV[i].p)} MPa, ${SRV[i].w.toFixed(1)} kg/s`;
-const srvB=SRV.map((v,i)=>{const b=document.createElement('button');b.type='button';b.textContent=i+1;b.setAttribute('aria-pressed','false');b.title=srvTitle(i);
-  b.onclick=()=>{srvMan[i]=!srvMan[i];if(s)syncAuto()};$('srvs').append(b);return b});
 $('scFwh').onclick=()=>{setC({ext:Math.min(ctl.ext,20),exl:Math.min(ctl.exl,20)})};
-// pump run switches: plain toggles (a tripped feed pump resets when its switch goes to stop)
-for(const k of ['cp','fp','hdp'])$(k).onclick=()=>{ctl[k]=!ctl[k];if(s)syncAuto()};
 // equipment failure event: the HP heater drain valve fails shut (press again to repair)
 $('scHdv').onclick=()=>{if(s&&!halted){BWRSim.fail(s,'hdv',!s.fail.hdv);syncAuto()}};
 
@@ -656,25 +609,15 @@ const syncAuto=()=>{
     $(k+'d').textContent=on?'':'auto '+dtx[k](v);
     m.hidden=on;m.style.setProperty('--f',clamp((v-el.min)/(el.max-el.min),0,1));
   }
-  // scram and the pump breaker
+  // scram, the rod groups, the core flow
   {const sc=!!s.scram,f=s.f;$('scram').setAttribute('aria-pressed',String(sc));$('scram').textContent=sc?'Scrammed':'Scram';$('rst').disabled=!sc&&!Object.keys(s.rps.lat).length;
    $('rxsum').textContent=`${(f.Pth/QC*100).toFixed(f.Pth<0.1*QC?2:1)} % · ${(f.Pth/1e6).toFixed(f.Pth<1e8?1:0)} MW`;
    // rod groups: where each one is, and where it is going while the drives move it
    RG.forEach((k,g)=>{const x=f.rods[g]*48,tg=+$(k).value;$(k+'o').textContent=Math.abs(x-tg)>0.05?`${posT(x)} → ${posT(tg)}`:posT(x)});
-   $('crd').setAttribute('aria-pressed',String(ctl.crd));$('crd').textContent=ctl.crd?'CRD pump running':'CRD pump stopped · rods can\'t move';
-   $('rp').setAttribute('aria-pressed',String(ctl.rp));$('rp').textContent=ctl.rp?'Pump running · breaker closed':'Pump tripped · breaker open';
    $('rcsum').textContent=`${(f.Wc/WCR*100).toFixed(0)} % flow · ${f.Wc.toFixed(0)} kg/s`}
-  // SRV toggles: pressed = opened by hand, ring = open on its spring
-  {const f=s.f;srvB.forEach((b,i)=>{const spr=!!(f.spr&&f.spr[i]);b.setAttribute('aria-pressed',String(srvMan[i]));b.classList.toggle('spr',spr);});
-   $('srvo').textContent=f.nsrv?`${f.nsrv} open · ${f.wsrv.toFixed(0)} kg/s`:'all shut'}
-  // main steam switches: pressed = commanded open; the text gives where the valve is
-  {const pos=x=>x>0.999?'open':x<0.001?'shut':(x*100).toFixed(0)+' %',P={ms1:s.ms[0],ms2:s.ms[1],sv:s.sv},nm={ms1:'Inboard MSIV',ms2:'Outboard MSIV',sv:'Stop valve'};
-   for(const k of SW)$(k).innerHTML=`${nm[k]}<br>${pos(P[k])}`;
-   $('mssum').textContent=`${s.f.wst.toFixed(0)} kg/s`}
-  // turbine and generator: the breaker button shows where the breaker is
-  {const tg=s.tg,f=s.f,b=$('brk');b.setAttribute('aria-pressed',String(tg.brk));b.classList.toggle('trip',tg.lock);
-   b.textContent=tg.brk?'Breaker closed · on the grid':tg.lock?'Breaker tripped open':'Breaker open';
-   $('tgsum').textContent=`${(f.Pgen/1e6).toFixed(0)} MWe · ${(tg.w*BWRSim.NR).toFixed(0)} rpm`}
+  $('mssum').textContent=`${s.f.wst.toFixed(0)} kg/s`;
+  // the switches on the mimic: their labels, and the open hint
+  syncHot();
   // protection: mode switch, lit trips, event log (newest first)
   {const r=s.rps;for(const m of BWRSim.MODES)$('mode'+m).setAttribute('aria-pressed',String(r.mode===m));
    for(const [tr,e] of annB){e.classList.toggle('on',!!r.lat[tr.k]);e.classList.toggle('ghost',!!tr.m&&!tr.m.includes(r.mode))}
@@ -682,12 +625,8 @@ const syncAuto=()=>{
    if(r.log.length!==syncAuto.nlog||r.log.at(-1)!==syncAuto.last){syncAuto.nlog=r.log.length;syncAuto.last=r.log.at(-1);
      $('elog').replaceChildren(...r.log.slice().reverse().map(e=>{const li=document.createElement('li'),tm=document.createElement('time');tm.textContent=fmtClk(e.t);li.append(tm,e.text);return li}))}}
   {const f=s.f;$('fwsum').textContent=`${f.fw.toFixed(0)} kg/s · ${(f.Tfw-273.15).toFixed(0)} °C`}
-  {const f=s.f;$('cdsum').textContent=`${(f.Pc/1e3).toFixed(1)} kPa · air ${(f.pa/1e3).toFixed(2)} kPa`;for(const k in TOG)$(k).setAttribute('aria-pressed',String(TOG[k]))}
-  // pump switches: pressed = running; a tripped feed pump in the warning colour until its switch is cycled
-  {const f=s.f;$('cp').setAttribute('aria-pressed',String(ctl.cp));$('cp').textContent=ctl.cp?'Condensate pump running':'Condensate pump stopped';
-   $('fp').setAttribute('aria-pressed',String(ctl.fp&&!s.fpt));$('fp').classList.toggle('trip',!!s.fpt);
-   $('fp').textContent=s.fpt?'Feed pump tripped':ctl.fp?'Feed pump run':'Feed pump stopped';
-   $('hdp').setAttribute('aria-pressed',String(ctl.hdp));$('hdp').textContent=ctl.hdp?'Drain pump running':'Drain pump stopped';
+  {const f=s.f;$('cdsum').textContent=`${(f.Pc/1e3).toFixed(1)} kPa · air ${(f.pa/1e3).toFixed(2)} kPa`}
+  {const f=s.f;
    $('scHdv').textContent=s.fail.hdv?'Repair HP drain valve':'HP drain valve fails shut';
    $('drsum').textContent=`HP shell ${(f.LH*100).toFixed(0)} % · LP shell and drain tank ${(f.LL*100).toFixed(0)} % · ${f.wd.toFixed(0)} kg/s pumped forward`;
    $('cstsum').textContent=`${(f.cst*100).toFixed(0)} % full · ${(f.Mcst/1e3).toFixed(0)} t · makeup ${f.wmu.toFixed(0)} kg/s · reject ${f.wrj.toFixed(0)} kg/s`;
@@ -802,11 +741,68 @@ const drawRec=()=>{
   rec.innerHTML=out;
 };
 
+// ---------- switches on the mimic ----------
+// every pump, valve and breaker that is only switched (no position, no M/A) is switched on the mimic: a
+// transparent button over its symbol (drawVessel places it each frame through hot()). Hovering or focusing
+// one shows its state and what a click will do; the click acts at once, as the panel buttons did.
+const vpos=x=>x>0.999?'open':x<0.001?'shut':(x*100).toFixed(0)+' % open';
+const runSw=k=>({state:()=>ctl[k]?'running':'stopped',act:()=>ctl[k]?'stop it':'start it',go:()=>{ctl[k]=!ctl[k]}});
+const togSw=(k,on,off,a1,a0)=>({state:()=>TOG[k]?on:off,act:()=>TOG[k]?a1:a0,go:()=>setTog(k,!TOG[k])});
+const swv=(k,i)=>({state:()=>{const x=k==='sv'?s.sv:s.ms[i];return sw[k]?(x<0.999?`opening, ${vpos(x)}`:'open'):(x>0.001?`closing, ${vpos(x)}`:'shut')},
+  act:()=>sw[k]?'shut it':'open it',go:()=>{sw[k]=!sw[k];readCtl()}});
+const MPa2=p=>(p/1e6).toFixed(3);
+const MIM={
+  hv:{n:'Reactor head vent',...togSw('hv','open','shut','shut it','open it'),i:'A 2-in line from the top of the vessel head. Open in cold shutdown, so the dome stays at atmospheric pressure with air in it; shut it during the heat-up once steam blows out of it, before the pressure rises. Left open at pressure it blows steam (vessel water) out of the plant.'},
+  crd:{n:'Control rod drive pump',...runSw('crd'),state:()=>ctl.crd?'running':'stopped: the rods can\'t be moved',i:'Drive water for moving the rods, cooling water for the drives (3.8 kg/s from the storage tank into the vessel). Stopped, the rods can\'t be moved; the scram works on its accumulators.'},
+  rp:{n:'Recirculation pump breaker',state:()=>ctl.rp?'closed, the pump running':'open, the pump tripped',act:()=>ctl.rp?'trip the pump (it coasts down)':'start the pump (it runs up to at least 20 % speed)',go:()=>{ctl.rp=!ctl.rp}},
+  ms1:{n:'Inboard MSIV',...swv('ms1',0),i:'Main steam isolation valve inside containment. Strokes in 4 s.'},
+  ms2:{n:'Outboard MSIV',...swv('ms2',1),i:'Main steam isolation valve outside containment. Strokes in 4 s.'},
+  sv:{n:'Turbine stop valve',...swv('sv'),i:'Trips shut in 0.2 s, opens over 5 s.'},
+  // a tripped breaker is opened first (that resets the trip), then closed, through the sync check
+  brk:{n:'Generator breaker',state:()=>s.tg.brk?'closed, on the grid':s.tg.lock?'tripped open':'open',
+    act:()=>s.tg.brk?'open it (at power, a load rejection)':s.tg.lock?'reset the trip (it stays open; click again to close)':'close it onto the grid (only within 0.5 % of 1800 rpm)',
+    go:()=>{if(!halted)BWRSim.breaker(s,!(s.tg.brk||s.tg.lock))},i:'A turbine trip, or 10 s of the generator motoring the turbine, trips it open.'},
+  sj:{n:'Air ejector motive steam valve',...togSw('sj','open','shut','shut it','open it'),i:'It needs main steam above 0.7 MPa (full capacity from 1.2 MPa) and suction below 25 kPa; above 35 kPa it breaks.'},
+  vp:{n:'Mechanical vacuum pump',...togSw('vp','running','stopped','stop it','start it'),i:'For pulling vacuum at startup: useful from atmospheric down to about 15 kPa, nothing below 7 kPa.'},
+  vb:{n:'Vacuum breaker',...togSw('vb','open','shut','shut it','open it'),i:'Lets atmospheric air into the condenser shell (strokes in 20 s). Breaks vacuum in about 5 minutes.'},
+  cwp:{n:'Circulating water pump',...togSw('cwp','running','stopped','stop it','start it'),i:'The flow runs up or coasts down over about 12 s. Its valve and the inlet temperature are on the condenser panel.'},
+  cp:{n:'Condensate pump',...runSw('cp'),i:'Constant-speed motor. It draws from the hotwell and pushes the condensate through the polisher and the LP heater to the feed pump suction (2.6 MPa at shutoff).'},
+  // a tripped feed pump resets when its switch goes to stop
+  fp:{n:'Feed pump',state:()=>s.fpt?'tripped on low suction pressure':ctl.fp?'running':'stopped',act:()=>s.fpt?(ctl.fp?'switch it to stop (resets the trip)':'switch it to run'):ctl.fp?'stop it':'start it',go:()=>{ctl.fp=!ctl.fp},
+    i:'It trips on low suction pressure (below 0.7 MPa for 5 s). Its speed is the slider in the feedwater group.'},
+  hdp:{n:'Heater drain pump',...runSw('hdp'),i:'Constant-speed motor. It forwards the LP heater drains (with the HP drains cascaded into them) from the drain tank into the condensate line after the LP heater.'},
+  pc:{n:'Suppression pool cooling',state:()=>pcool?'on':'off',act:()=>pcool?'stop it':'start it',go:()=>{pcool=!pcool},i:'Placeholder for an RHR loop in pool cooling: a fixed cooler against 30 °C service water, about 1.5 MW per kelvin above it.'}};
+// one per safety/relief valve: opened by hand on a click, released on the next (the spring may still hold it open)
+SRV.forEach((v,i)=>{MIM['srv'+i]={n:`Safety/relief valve ${i+1}`,state:()=>srvMan[i]?'open by hand':s.f.spr&&s.f.spr[i]?'open on its spring':'shut',
+  act:()=>srvMan[i]?'release it (it shuts unless its spring holds it open)':'open it by hand',go:()=>{srvMan[i]=!srvMan[i]},
+  i:`Its spring opens it at ${MPa2(v.p)} MPa and recloses it ${(BD/1e6).toFixed(2)} MPa lower; ${v.w.toFixed(1)} kg/s at that pressure, into the suppression pool.`}});
+const hotL=document.createElement('div');hotL.className='hot';$('mimic').after(hotL);
+const hintB=document.createElement('div');hintB.className='mhint';hintB.setAttribute('role','tooltip');hintB.id='mhint';document.body.append(hintB);
+let hotK='';
+const hintText=k=>{const m=MIM[k];return [`${m.n}: ${m.state()}`,`Click to ${m.act()}`,m.i||'']};
+const showHint=k=>{if(!s)return;hotK=k;const [a,b,c]=hintText(k),e=hintB;
+  e.innerHTML='';const h=document.createElement('b'),q=document.createElement('span'),r=document.createElement('small');h.textContent=a;q.textContent=b;r.textContent=c;e.append(h,q);if(c)e.append(r);
+  e.classList.add('on');const R=MIM[k].b.getBoundingClientRect(),w=e.offsetWidth,ht=e.offsetHeight;
+  let x=R.left+R.width/2-w/2,y=R.bottom+8;if(y+ht>innerHeight-8)y=R.top-ht-8;
+  e.style.left=clamp(x,8,innerWidth-w-8)+'px';e.style.top=Math.max(8,y)+'px'};
+const hideHint=k=>{if(hotK===k){hotK='';hintB.classList.remove('on')}};
+for(const k in MIM){const b=document.createElement('button');b.type='button';b.className='hs';b.hidden=true;MIM[k].b=b;
+  b.onclick=()=>{if(!s)return;MIM[k].go();syncAuto();showHint(k)};
+  b.addEventListener('pointerenter',()=>showHint(k));b.addEventListener('focus',()=>showHint(k));
+  b.addEventListener('pointerleave',()=>hideHint(k));b.addEventListener('blur',()=>hideHint(k));hotL.append(b)}
+addEventListener('scroll',()=>hideHint(hotK),{passive:true});$('mimic').parentElement.addEventListener('scroll',()=>hideHint(hotK),{passive:true});
+// labels for screen readers, and the open hint, follow the plant
+const syncHot=()=>{for(const k in MIM){const [a,b]=hintText(k);MIM[k].b.setAttribute('aria-label',`${a}. ${b}.`)}if(hotK)showHint(hotK)};
+// hit boxes from drawVessel (canvas px, centred on x, y), applied once it has drawn the frame
+let HS={};const hot=(k,x,y,w,h)=>{HS[k]=[x-w/2,y-h/2,w,h]};
+const placeHot=()=>{for(const k in MIM){const r=HS[k],b=MIM[k].b;b.hidden=!r;if(!r)continue;const st=r.map(v=>Math.round(v)+'px').join(' ');
+  if(b.dataset.at!==st){b.dataset.at=st;Object.assign(b.style,{left:st.split(' ')[0],top:st.split(' ')[1],width:st.split(' ')[2],height:st.split(' ')[3]})}}};
+
 // ---------- mimic ----------
 const cv=$('mimic'),cx=cv.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let parts=[],seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 const drawVessel=dtReal=>{
-  if(!s||s.d.err)return;
+  if(!s||s.d.err)return;HS={};
   const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1,W=r.width,Hc=r.height;if(!W)return;
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(Hc*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(Hc*dpr)}
   cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,Hc);
@@ -828,9 +824,9 @@ const drawVessel=dtReal=>{
   const pipe=(pts,w)=>{cx.strokeStyle=col.metal;cx.lineWidth=w;cx.lineJoin='round';cx.lineCap='butt';cx.beginPath();cx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)cx.lineTo(pts[i],pts[i+1]);cx.stroke()};
   const lbl=(t,x,y,c,b)=>{cx.font=(b?'600 15px':'13px')+' Geist,system-ui,sans-serif';cx.fillStyle=c;cx.fillText(t,x,y)};
   // valve symbol (bow tie) at x,y; vertical when v; open fraction a fills it hollow (open) to solid (shut)
-  const valve=(x,y,v,a,flow)=>{const w=12,h=9;cx.beginPath();
+  const valve=(x,y,v,a,flow,k=1)=>{const w=12*k,h=9*k;cx.beginPath();
     if(v){cx.moveTo(x-h,y-w);cx.lineTo(x+h,y-w);cx.lineTo(x-h,y+w);cx.lineTo(x+h,y+w)}else{cx.moveTo(x-w,y-h);cx.lineTo(x+w,y+h);cx.lineTo(x+w,y-h);cx.lineTo(x-w,y+h)}
-    cx.closePath();cx.fillStyle=a>0.001?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.lineJoin='miter';cx.strokeStyle=flow?col.acc:col.ink;cx.stroke();
+    cx.closePath();cx.fillStyle=a>0.001?col.panel:col.ink;cx.fill();cx.lineWidth=k<1?1.5:2;cx.lineJoin='miter';cx.strokeStyle=flow?col.acc:col.ink;cx.stroke();
     if(a>0.001&&a<0.999){cx.globalAlpha=1-a;cx.fillStyle=col.ink;cx.fill();cx.globalAlpha=1}};
   const ys=Y(Z.MSL),yf=Y(Z.FW),lev=clamp(d.level,0,H),ly=Y(lev),lc=Y(clamp(d.collapsed,0,H));
   // feedwater train geometry (desktop): hotwell at the bottom right under the turbine end, pump at the foot
@@ -847,8 +843,9 @@ const drawVessel=dtReal=>{
   // heater drains (step 6): HP drain xhd down from the HP heater to the LP heater, its valve at yhdv; LP drain
   // down from the LP heater to the drain tank xdt at the bottom, drain pump xdpp, its valve xdv, into the condensate line at xj
   const xhd=xlh-6,yhdv=(yh1+ymf)/2+4,ydt=Hc-26,xdt=W*0.542,xdpp=W*0.52,xdv=W*0.503,xj=xr+20,xld=xlh-24;
-  // SRVs: a branch off the dome to the left, down into the pool
-  const xs=44,yst=Y(18.2),poolT=Y(7.0),poolB=yb,poolX0=14,poolX1=x0-58;
+  // SRVs: a branch off the dome to the left into an inlet header xi; the NV valves side by side (rungs from yr0,
+  // srp apart) into the discharge line xs, down into the pool
+  const xs=30,xi=66,yst=Y(18.2),poolT=Y(7.0),poolB=yb,poolX0=14,poolX1=x0-58,yr0=yst+26,srp=clamp((poolT-yr0-90)/(NV-1),12,16),yr1=yr0+(NV-1)*srp;
   // the turbine control valve, just before the HP turbine
   const xv=W*0.555;
   // containment wall xc, MSIVs either side, bypass/reheat tee xb, stop valve xsv, HP turbine
@@ -864,7 +861,10 @@ const drawVessel=dtReal=>{
   // pipes first, the vessel drawn over their ends
   pipe([x1-6,ys,xh0+2,ys],14);
   {
-    pipe([x0+rad,yst,xs,yst,xs,poolT+20],8);
+    pipe([x0+rad,yst,xi,yst,xi,yr1],8);pipe([xs,yr0,xs,poolT+20],8);
+    for(let i=0;i<NV;i++)pipe([xi,yr0+i*srp,xs,yr0+i*srp],3);
+    // CRD pump under the vessel: drive water from the storage tank into the bottom head, where the drives are
+    pipe([x0+vw*0.62,yb-20,x0+vw*0.62,yb+18],4);
     // extraction steam from the HP turbine casing down to the heater (functional; the model takes it at a
     // pressure in proportion to the steam flow, as if from the HP turbine)
     pipe([xe,hpb(xe)-2,xe,yhm,xr+15,yhm],6);
@@ -951,7 +951,7 @@ const drawVessel=dtReal=>{
   // level trip setpoints (inches above instrument zero) as short ticks on the vessel wall
   for(const k of ['L8','L3','L2','L1']){const y=Y(BWRSim.fromIn(LV[k]));cx.strokeStyle=col.mute;cx.lineWidth=1;cx.beginPath();cx.moveTo(x0-6,y);cx.lineTo(x0,y);cx.stroke();cx.textAlign='right';lbl(k,x0-8,y+4,col.mute)}
   for(const[z,t,ts]of [[Z.MSL,'Steam nozzle','MSL'],[Z.NWL,'Normal level','NWL'],[Z.TAF,'Top of fuel','TAF']]){const y=Y(z);
-    cx.strokeStyle=col.mute;cx.lineWidth=1;cx.beginPath();cx.moveTo(x0-14,y);cx.lineTo(x0-2,y);cx.stroke();lbl(W<1080?`${ts} ${z.toFixed(1)}`:`${t} ${z.toFixed(1)} m`,x0-18,y+4,col.mute)}
+    cx.strokeStyle=col.mute;cx.lineWidth=1;cx.beginPath();cx.moveTo(x0-14,y);cx.lineTo(x0-2,y);cx.stroke();lbl(W<1280?`${ts} ${z.toFixed(1)}`:`${t} ${z.toFixed(1)} m`,x0-18,y+4,col.mute)}
   // level marker right of the vessel
   cx.textAlign='left';
   cx.fillStyle=col.acc;cx.beginPath();cx.moveTo(x1+4,ly);cx.lineTo(x1+14,ly-7);cx.lineTo(x1+14,ly+7);cx.fill();
@@ -985,7 +985,7 @@ const drawVessel=dtReal=>{
     {const xq=x0-34,yqp=(Y(6.6)+Y(3.6))/2,run=f.ng>0.005;
      cx.beginPath();cx.arc(xq,yqp,13,0,7);cx.fillStyle=run?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=f.Wd>40?col.acc:col.ink;cx.stroke();
      cx.beginPath();cx.moveTo(xq,yqp+9);cx.lineTo(xq-7,yqp-5);cx.lineTo(xq+7,yqp-5);cx.closePath();cx.fillStyle=run?(f.Wd>40?col.acc:col.ink):col.panel;cx.fill();
-     mlbl('Recirc',xq,Y(3.6)+22,'center',col.mute);mlbl('pump',xq,Y(3.6)+40,'center',col.mute);cx.textAlign='center';lbl(f.rp||run?`${(f.ng*100).toFixed(0)} %`:'off',xq,Y(3.6)+58,col.ink,true);
+     mlbl('Recirc',xq,Y(3.6)+22,'center',col.mute);mlbl('pump',xq,Y(3.6)+40,'center',col.mute);cx.textAlign='center';lbl(f.rp||run?`${(f.ng*100).toFixed(0)} %`:'off',xq,Y(3.6)+58,col.ink,true);hot('rp',xq,yqp,34,34);
      // jet pump in the downcomer beside the core (one drawn, standing for 20): nozzle at the top, diffuser down to the lower plenum
      const sx0=x0+vw*0.16,jx0=x0+vw*0.05,jx1=sx0-3;cx.save();shape();cx.clip();cx.lineWidth=1.5;cx.strokeStyle='rgba(255,255,255,.85)';
      cx.beginPath();cx.moveTo(jx0,Y(9.0));cx.lineTo(jx0+2,Y(6.2));cx.lineTo(jx0,Y(3.2));cx.moveTo(jx1,Y(9.0));cx.lineTo(jx1-2,Y(6.2));cx.lineTo(jx1,Y(3.2));cx.stroke();
@@ -1006,13 +1006,22 @@ const drawVessel=dtReal=>{
     // generator
     solid(()=>cx.roundRect(xg0,ys-30,xg1-xg0,60,6),true);mlbl('Gen.',(xg0+xg1)/2,ys+5,'center',col.ink);mlbl('Generator',(xg0+xg1)/2,ys+50);cx.textAlign='center';lbl(`${(f.Pgen/1e6).toFixed(0)} MWe`,(xg0+xg1)/2,ys+68,col.ink,true);
     mlbl(s.tg.brk?'on the grid':s.tg.lock?'tripped':'breaker open',(xg0+xg1)/2,ys+86,'center',s.tg.brk?col.mute:col.acc);
+    // generator breaker above the generator, on the line to the grid: filled while closed, orange while tripped
+    {const xg=(xg0+xg1)/2,yk=ys-52,c=s.tg.brk;cx.strokeStyle=c?col.ink:col.mute;cx.lineWidth=2;cx.beginPath();cx.moveTo(xg,ys-30);cx.lineTo(xg,ys-80);cx.stroke();
+     cx.beginPath();cx.rect(xg-8,yk-8,16,16);cx.fillStyle=c?col.ink:col.panel;cx.fill();cx.strokeStyle=s.tg.lock?col.acc:col.ink;cx.stroke();
+     mlbl('grid',xg,ys-86,'center');mlbl('Breaker',xg-16,yk+5,'right');hot('brk',xg,yk,30,30)}
+    // CRD pump under the vessel: circle with a triangle towards the vessel, filled while running
+    {const xp=x0+vw*0.62,yp=yb+18,on=f.crd,fl=f.wcd>0.01;cx.beginPath();cx.arc(xp,yp,10,0,7);cx.fillStyle=on?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=fl?col.acc:col.ink;cx.stroke();
+     cx.beginPath();cx.moveTo(xp,yp-7);cx.lineTo(xp-6,yp+4);cx.lineTo(xp+6,yp+4);cx.closePath();cx.fillStyle=on?(fl?col.acc:col.ink):col.panel;cx.fill();
+     mlbl('CRD pump',xp+16,yp+5,'left');cx.font='13px Geist,system-ui,sans-serif';const tw=cx.measureText('CRD pump').width;
+     lbl(on?`${f.wcd.toFixed(1)} kg/s`:'stopped',xp+22+tw,yp+5,on?col.ink:col.mute,true);hot('crd',xp,yp,28,28)}
     // condenser shell above the hotwell, tube bundle, circulating water, air removal
     solid(()=>{cx.moveTo(hwX0,hwT+2);cx.lineTo(hwX0,yct);cx.lineTo(hwX1,yct);cx.lineTo(hwX1,hwT+2)},false);
     mlbl('Condenser',hwX0+10,yct+22,'left');cx.textAlign='left';lbl(`${(f.Pc/1e3).toFixed(1)} kPa · ${(f.Tc-273.15).toFixed(1)} °C`,hwX0+10,yct+40,f.Pc>25e3?col.acc:col.ink,true);
     {const by0=yct+82,by1=hwT-18,bx0=hwX0+hwW*0.16,bx1=hwX1-hwW*0.16;solid(()=>cx.roundRect(bx0,by0,bx1-bx0,by1-by0,24),false);
      cx.fillStyle=col.ink;for(let yy=by0+12;yy<by1-6;yy+=12)for(let xx=bx0+14;xx<bx1-8;xx+=14){cx.beginPath();cx.arc(xx+((yy/12)%2)*7,yy,1.6,0,7);cx.fill()}
      mlbl('tube bundle',(bx0+bx1)/2,by0-8);cx.textAlign='left';lbl(`${(f.Qc/1e6).toFixed(0)} MW to cooling water`,hwX0+10,yct+58,col.mute)}
-    cx.textAlign='left';lbl('Dashed grey: layout draft, not modelled',xc+20,18,col.mute);
+    cx.textAlign='left';lbl('Dashed grey: layout draft, not modelled. Click a pump, valve or breaker to switch it.',xc+20,18,col.mute);
   }
   // ---- circulating water and condenser air removal (bwr-condenser.js) ----
   {
@@ -1029,7 +1038,12 @@ const drawVessel=dtReal=>{
     pipe([hwX1,yA,xS0,yA],5);pipe([hwX1,yV,xS0,yV],5);pipe([W*0.955,yA+10,W*0.955,yA+42,W,yA+42],5);
     for(const[y,on]of [[yA,f.sjc>0.01],[yV,f.vpc>0.01]])if(on){cx.strokeStyle=col.ink;cx.lineWidth=2;cx.beginPath();cx.moveTo(hwX1,y);cx.lineTo(xS0,y);cx.stroke()}
     const unit=(y,on,t)=>{solid(()=>cx.roundRect(xS0,y-10,xS1-xS0,20,3),true);if(on){cx.fillStyle=col.ink;cx.beginPath();cx.roundRect(xS0,y-10,xS1-xS0,20,3);cx.fill()}cx.textAlign='center';lbl(t,xSc,y+5,on?col.panel:col.ink)};
-    unit(yA,f.sjc>0.01,'SJAE');unit(yV,f.vpc>0.01,'Vac. pump');
+    unit(yA,f.sjc>0.01,'SJAE');unit(yV,f.vpc>0.01,'Vac. pump');hot('vp',xSc,yV,xS1-xS0+6,26);
+    // motive steam valve on the line over the turbine hall
+    {const xv=W*0.79;valve(xv,yt-2,false,f.sj?1:0,f.wsj>0.01);hot('sj',xv,yt-2,32,26)}
+    // circulating water pump on the inlet line: filled while running, orange while it moves water
+    {const xp=hwX1+(W-hwX1)*0.3,on=!!ctl.cwp,fl=f.wcw>1;cx.beginPath();cx.arc(xp,ycw2,12,0,7);cx.fillStyle=on?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=fl?col.acc:col.ink;cx.stroke();
+     cx.beginPath();cx.moveTo(xp-8,ycw2);cx.lineTo(xp+5,ycw2-7);cx.lineTo(xp+5,ycw2+7);cx.closePath();cx.fillStyle=on?(fl?col.acc:col.ink):col.panel;cx.fill();hot('cwp',xp,ycw2,30,30)}
     cx.textAlign='right';lbl('off-gas',W-6,yA+36,col.mute);
     lbl(f.sj?(f.sjc>0.01?`${(f.waout*3600).toFixed(0)} kg/h`:f.wsj<0.01?'no steam':f.Pc>BWRSim.PSB1?'broken':'low steam'):'shut',xS0-6,yA-6,f.sj&&f.sjc<0.01&&f.wst>0.5?col.acc:col.mute);
     lbl(f.vp?(f.vpc>0.01?'running':'no capacity'):'off',xS0-6,yV-6,col.mute);
@@ -1037,7 +1051,7 @@ const drawVessel=dtReal=>{
     // air partial pressure in the shell, beside the condenser title
     cx.textAlign='right';lbl(`air ${(f.pa/1e3).toFixed(2)} kPa`,hwX1-10,yct+22,f.ya>0.2?col.acc:col.mute);
     // vacuum breaker on the exhaust hood: a stub to atmosphere with a valve
-    pipe([xvb,yct,xvb,yct-36],5);valve(xvb,yct-20,true,f.vb,f.wvb>0.01);
+    pipe([xvb,yct,xvb,yct-36],5);valve(xvb,yct-20,true,f.vb,f.wvb>0.01);hot('vb',xvb,yct-20,26,32);
     cx.textAlign='left';lbl('Vacuum breaker',xvb+16,yct-26,col.mute);lbl(f.vb>0.001?`${(f.vb*100).toFixed(0)} % open`:'shut',xvb+16,yct-8,f.vb>0.001?col.acc:col.ink,f.vb>0.001);
   }
   // steam line: MSIVs, the bypass branch to the condenser, turbine stop and control valves; SRVs on the branch
@@ -1049,22 +1063,27 @@ const drawVessel=dtReal=>{
    if(wb>0.5){cx.strokeStyle=`${accA(0.35+0.5*clamp(wb/450,0,1))}`;cx.lineWidth=3;cx.beginPath();cx.moveTo(xb,ys+8);cx.lineTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke()}
    const ybv=ys+100;valve(xb,ybv,true,s.bp,wb>0.5);
    mlbl('Bypass valve',xb+18,ybv-4,'left');mlbl(`${pos(s.bp)}`+(wb>0.5?` · ${wb.toFixed(0)} kg/s`:''),xb+18,ybv+14,'left',col.ink,true);mlbl('to condenser',xb+18,ybv+32,'left');
-   valve(xm1,ys,false,s.ms[0],wst>0.5);valve(xm2,ys,false,s.ms[1],wst>0.5);
+   valve(xm1,ys,false,s.ms[0],wst>0.5);valve(xm2,ys,false,s.ms[1],wst>0.5);hot('ms1',xm1,ys,32,28);hot('ms2',xm2,ys,32,28);
    mlbl('MSIV',xm1,ys+30);mlbl(pos(s.ms[0]),xm1,ys+48,'center',col.ink,true);mlbl('MSIV',xm2,ys+30);mlbl(pos(s.ms[1]),xm2,ys+48,'center',col.ink,true);
-   valve(xsv,ys,false,s.sv,wt>0.5);
+   valve(xsv,ys,false,s.sv,wt>0.5);hot('sv',xsv,ys,30,28);
    mlbl(`Header ${(f.Pl/1e6).toFixed(2)} MPa`,xb+12,ys-34,'left',col.mute);
    cx.textAlign='left'}
   valve(xv,ys,false,vopen,wt>0.5);
-  const yvs=Y(12.2);valve(xs,yvs,true,f.nsrv/NV,f.nsrv>0);
+  // one valve per SRV on its rung: open (hollow) by hand or on its spring, orange while it blows
+  for(let i=0;i<NV;i++){const y=yr0+i*srp,o=srvMan[i]||!!(f.spr&&f.spr[i]);valve((xs+xi)/2,y,false,o?1:0,o&&f.wsrv>0.5,0.55);hot('srv'+i,(xs+xi)/2,y,30,srp)}
+  const yvs=yr1+30;
   const vtxt=`${(vopen*100).toFixed(vopen<0.1&&vopen>0?1:0)} %`;
   cx.textAlign='left';lbl('Stop · control valves',xb+12,ys+40,col.mute);lbl((s.sv<0.001?'Stop shut · ':s.sv<0.999?`Stop ${(s.sv*100).toFixed(0)} % · `:'')+'Control '+vtxt,xb+12,ys+58,col.ink,true);if(wt>0.5)lbl(`${wt.toFixed(0)} kg/s to turbine`,xb+12,ys+76,col.mute);
   cx.textAlign='center';lbl('Main steam',(xm2+xb)/2,ys-34,col.mute);lbl(`${wst.toFixed(0)} kg/s`,(xm2+xb)/2,ys-16,col.ink,true);
   if(wst>0.5){cx.fillStyle=col.acc;const ax=(xm2+xb)/2+30;cx.beginPath();cx.moveTo(ax+8,ys);cx.lineTo(ax-4,ys-7);cx.lineTo(ax-4,ys+7);cx.fill()}
   cx.textAlign='left';
 
-  lbl(W<1050?'SRVs':'Safety/relief valves',xs+16,yvs-4,col.mute);
-  lbl(f.nsrv?(W<1050?`${f.nsrv} open`:`${f.nsrv} of ${NV} · ${f.wsrv.toFixed(0)} kg/s`):'shut',xs+16,yvs+14,f.nsrv?col.ink:col.mute,f.nsrv>0);
-  lbl(poolX1-poolX0<120?'Pool':'Suppression pool',poolX0+12,poolT+22,'rgba(255,255,255,.92)');lbl(`${(f.Tp-273.15).toFixed(1)} °C`,poolX0+12,poolT+40,'#fff',true);if(f.pc)lbl('cooling',poolX0+12,poolT+58,'rgba(255,255,255,.92)');
+  lbl('Safety/relief valves',xs+12,yvs-4,col.mute);
+  lbl(f.nsrv?`${f.nsrv} of ${NV} · ${f.wsrv.toFixed(0)} kg/s`:'all shut',xs+12,yvs+14,f.nsrv?col.ink:col.mute,f.nsrv>0);
+  lbl(poolX1-poolX0<120?'Pool':'Suppression pool',poolX0+12,poolT+22,'rgba(255,255,255,.92)');lbl(`${(f.Tp-273.15).toFixed(1)} °C`,poolX0+12,poolT+40,'#fff',true);
+  // pool cooling (an RHR loop placeholder): a cooler at the bottom of the pool, filled while on
+  {const bx=poolX0+10,bw=Math.min(124,poolX1-poolX0-20),by=poolB-34;cx.beginPath();cx.roundRect(bx,by,bw,24,4);cx.fillStyle=f.pc?col.ink:col.panel;cx.fill();cx.lineWidth=2;cx.strokeStyle=col.ink;cx.stroke();
+   cx.textAlign='center';cx.font='12px Geist,system-ui,sans-serif';cx.fillStyle=f.pc?col.panel:col.ink;cx.fillText(f.pc?'Pool cooling on':'Pool cooling off',bx+bw/2,by+16);cx.textAlign='left';hot('pc',bx+bw/2,by+12,bw+6,30)}
   // relief discharge: bubbles in the pool under the pipe end
   if(f.nsrv>0){cx.fillStyle='rgba(255,255,255,.75)';const tt=performance.now()/250;for(let i=0;i<6;i++){const ph=(tt+i/6)%1;cx.globalAlpha=(1-ph)*clamp(f.nsrv/4,0.35,1);cx.beginPath();cx.arc(xs+(i%3-1)*8,poolT+20+(1-ph)*28,2+ph*4,0,7);cx.fill()}cx.globalAlpha=1}
   // feedwater train
@@ -1104,7 +1123,7 @@ const drawVessel=dtReal=>{
     // pump at the foot of the riser: circle with a triangle pointing up, filled while running
     const yp=ysu;
     cx.beginPath();cx.arc(xr,yp,15,0,7);cx.fillStyle=f.n>0?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=fl?col.acc:col.ink;cx.stroke();
-    cx.beginPath();cx.moveTo(xr,yp-10);cx.lineTo(xr-8,yp+6);cx.lineTo(xr+8,yp+6);cx.closePath();cx.fillStyle=f.n>0?(fl?col.acc:col.ink):col.panel;cx.fill();
+    cx.beginPath();cx.moveTo(xr,yp-10);cx.lineTo(xr-8,yp+6);cx.lineTo(xr+8,yp+6);cx.closePath();cx.fillStyle=f.n>0?(fl?col.acc:col.ink):col.panel;cx.fill();hot('fp',xr,yp,36,36);
     cx.textAlign='left';
     lbl('Feed pump',xr+20,yp-58,col.mute);lbl(f.n>0.001?`${(f.n*100).toFixed(0)} %`:'stopped',xr+20,yp-40,col.ink,true);if(f.n>0.001)lbl(`${(f.Pd/1e6).toFixed(2)} MPa`,xr+20,yp-22,f.Pd<d.P?col.acc:col.ink,true);
     // its turbine: narrow inlet on the left, the shaft to the pump, the exhaust down to the condenser
@@ -1128,7 +1147,7 @@ const drawVessel=dtReal=>{
     {const yc=ysu,run=f.cp,cf=f.wcp>0.5;
      cx.beginPath();cx.arc(xcp,yc,13,0,7);cx.fillStyle=run?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=cf?col.acc:col.ink;cx.stroke();
      cx.beginPath();cx.moveTo(xcp-9,yc);cx.lineTo(xcp+5,yc-7);cx.lineTo(xcp+5,yc+7);cx.closePath();cx.fillStyle=run?(cf?col.acc:col.ink):col.panel;cx.fill();
-     cx.textAlign='center';lbl('Cond. pump',xcp,yc-40,col.mute);lbl(run?`${f.wcp.toFixed(0)} kg/s`:'stopped',xcp,yc-22,f.phi<0.999?col.acc:col.ink,true);
+     hot('cp',xcp,yc,32,32);cx.textAlign='center';lbl('Cond. pump',xcp,yc-40,col.mute);lbl(run?`${f.wcp.toFixed(0)} kg/s`:'stopped',xcp,yc-22,f.phi<0.999?col.acc:col.ink,true);
      solid(()=>cx.roundRect(xpo-26,yc-10,52,20,4),true);
      cx.textAlign='center';lbl('Polisher',xpo-6,yc-40,col.mute);lbl(`${(f.Pcd/1e6).toFixed(2)} MPa`,xpo-6,yc-22,col.ink,true);
      const lw=56,lh=22,heat=clamp((f.Tlp-f.Thw)/90,0,1);
@@ -1145,7 +1164,7 @@ const drawVessel=dtReal=>{
       cx.textAlign='right';lbl('Drain tank',xdt+tw/2,ydt-th/2-6,f.LL>0.6?col.acc:col.mute);
       const on=f.hdp,df=f.wd>0.5;cx.beginPath();cx.arc(xdpp,ydt,8,0,7);cx.fillStyle=on?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=df?col.acc:col.ink;cx.stroke();
       cx.beginPath();cx.moveTo(xdpp-5,ydt);cx.lineTo(xdpp+3,ydt-4);cx.lineTo(xdpp+3,ydt+4);cx.closePath();cx.fillStyle=on?(df?col.acc:col.ink):col.panel;cx.fill();
-      valve(xdv,ydt,false,s.xdl,df);
+      hot('hdp',xdpp,ydt,24,24);valve(xdv,ydt,false,s.xdl,df);
       valve(xhd,yhdv,true,s.xdh,f.wdh>0.5);cx.textAlign='right';lbl(f.hdvf?'HP drain failed':'HP drain',xhd-16,yhdv-4,f.hdvf?col.acc:col.mute,f.hdvf);
       lbl(f.wdh>0.5?`${(s.xdh*100).toFixed(0)} % · ${f.wdh.toFixed(0)} kg/s`:`${(s.xdh*100).toFixed(0)} %`,xhd-16,yhdv+14,col.ink,true)}
      // LP extraction valve on the vertical run
@@ -1168,7 +1187,8 @@ const drawVessel=dtReal=>{
   {const hx=x0+vw*0.5,hy=14,fl=Math.abs(f.whva||0)+(f.whvs||0)>1e-3;
    cx.strokeStyle=fl?col.acc:col.metal;cx.lineWidth=3;cx.beginPath();cx.moveTo(hx,yt);cx.lineTo(hx,hy);cx.lineTo(hx+40,hy);cx.stroke();
    valve(hx+20,hy,false,f.hv?1:0,fl);cx.textAlign='left';
-   lbl(f.hv?'Head vent open':'Head vent shut',hx+46,hy+5,f.hv?col.ink:col.mute)}
+   lbl(f.hv?'Head vent open':'Head vent shut',hx+46,hy+5,f.hv?col.ink:col.mute);hot('hv',hx+20,hy,30,26)}
+  placeHot();
 };
 
 // ---------- loop ----------
