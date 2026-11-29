@@ -1,7 +1,6 @@
 // BWR main steam: rated conditions, the main steam line with its MSIVs, turbine stop, control and bypass
 // valves, the safety/relief valves (SRVs) and the steam nozzle flow factor. Pure functions, no DOM. An ES module; imports common.ts. See docs/bwr.md.
 import {sat,Tsat,hLiq} from '../common.ts';
-import type {Rec} from '../common.ts';
 // rated conditions (generic BWR/4 class): core thermal power QR, dome pressure PR, feedwater 216 °C;
 // rated steam flow WR from the heat balance: the core's heat plus the recirculation pump's QRP (its shaft
 // power at rated, recirc.ts; a test checks the two agree). The feed pump's heat is in the 216 °C.
@@ -36,7 +35,11 @@ const MSRATE=0.25,SVCLOSE=5,SVOPEN=0.2,CVRATE=0.2,BPRATE=2;
 // fd (optional) the feed pump turbine's drive steam draw at Pl, a fourth outlet the same way.
 // Returns {Pl, w line flow, wt turbine, wb bypass, wsj air ejector, wfd drive steam} (kg/s); w = wt + wb + wsj + wfd exactly.
 type Draw=((Pl:number)=>number)|null;
-const steamLine=(P:number,pc:number,v:Rec,Pl0=P,sj?:Draw,fd?:Draw)=>{
+// valve positions 0–1: the two MSIVs ms, stop valve sv, control valve cv, bypass bp
+type Valves={ms:number[],sv:number,cv:number,bp:number};
+// protection and fast-closure hooks (see valveStep)
+type Trip={turbine?:boolean,msiv?:boolean,bypass?:boolean,cvfast?:boolean};
+const steamLine=(P:number,pc:number,v:Valves,Pl0=P,sj?:Draw,fd?:Draw)=>{
   const g1=v.ms[0]**2,g2=v.ms[1]**2,K=KT*v.sv*fcv(v.cv)+KB*v.bp,none={w:0,wt:0,wb:0,wsj:0,wfd:0},out=K>0||!!sj||!!fd;
   if(!(g1>0&&g2>0))return {Pl:out?pc:Math.min(P,Math.max(pc,Pl0)),...none};
   if(!out||!(P>pc))return {Pl:P,...none};
@@ -55,8 +58,8 @@ const cvPos=(w:number,P:number,wsj=0)=>{const Pl=Math.sqrt(P*P-RS0*w*w),f=(w-wsj
 // trip.cvfast (the turbine's power–load unbalance, turbine.ts) fast-closes the control valve within the
 // step (about 0.15 s in a plant), whatever its demand.
 // A switch command left undefined holds its valve where it is.
-const valveStep=(s:Rec,u:Rec,dt:number)=>{
-  const mv=(x:number,t:number,up:number,dn:number)=>x+Math.min(Math.max(t-x,-dn*dt),up*dt),tr=u.trip||{};
+const valveStep=(s:Valves,u:{ms1?:boolean,ms2?:boolean,sv?:boolean,cv?:number,bp?:number,trip?:Trip},dt:number)=>{
+  const mv=(x:number,t:number,up:number,dn:number)=>x+Math.min(Math.max(t-x,-dn*dt),up*dt),tr:Trip=u.trip||{};
   const msT=[u.ms1,u.ms2].map((c,i)=>tr.msiv?0:c==null?(s.ms[i]>0.5?1:0):c?1:0);
   s.ms=s.ms.map((x:number,i:number)=>mv(x,msT[i],MSRATE,MSRATE));
   const svT=tr.turbine?0:u.sv==null?(s.sv>0.5?1:0):u.sv?1:0;s.sv=mv(s.sv,svT,SVOPEN,SVCLOSE);
@@ -86,5 +89,6 @@ const srvStep=(spr:boolean[],man:boolean[],P:number)=>{
   let wsrv=0,nsrv=0;open.forEach((o,i)=>{if(o){wsrv+=wSRV(i,P);nsrv++}});
   return {open,wsrv,nsrv};
 };
+export type {Draw,Valves,Trip};
 export {QR,QRP,PR,TFR,WR,SRV,NV,PB,BD,psig,lbh,subF,wSRV,srvStep,
   DPL,PL0,RS0,RM,RL,VWO,KT,BPF,KB,fcv,fcvInv,MSRATE,SVCLOSE,SVOPEN,CVRATE,BPRATE,steamLine,cvPos,valveStep};

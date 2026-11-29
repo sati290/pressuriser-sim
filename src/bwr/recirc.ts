@@ -20,7 +20,6 @@
 // M ratio Ws/Wd = 2, core flow 12,900 kg/s; the loss coefficients KLP, KC1 and KC2 are set so that the
 // rated point is exactly that. Nothing here is fitted to plant data.
 import {sat,Tsat,clamp,liqRho,cpL} from '../common.ts';
-import type {Rec} from '../common.ts';
 import {WCR,LC,RATED,TREF,PRC} from './core.ts';
 import {pump,shaft} from './pumps.ts';
 const g=9.81,WDR=4300,HPR=1.6e6,AN=0.09,AT=0.566,KN=0.05,KS=0.1,KDF=0.73,KFT=0.1,HCH=5.3,ID=150,IC=15;
@@ -41,11 +40,15 @@ const DES=(()=>{const q=sat(TREF),rc=q.rf,rg=q.rg,r=liqRho(TREF-RATED.dh/cpL(TRE
   return {r,KLP,KC1:0.4*D*r/WCR**2,KC2:0.6*D*r/(WCR**2*phi),D,jet:J.dp,nat:natural(r,rc,rg,v.ac,v.ae)}})();
 const {KLP,KC1,KC2}=DES;
 // loop residuals [drive, core] (Pa) at flows Wd, Wc, pump speed n; p {rd downcomer density, rc, rg, ac, ae, xe}
-const resid=(Wd:number,Wc:number,n:number,p:Rec)=>{const J=jet(Wd,Wc,p.rd),phi=1+Math.max(0,p.xe)*(p.rc/p.rg-1);
+// loop conditions: downcomer density rd, core liquid rc, steam rg, voids ac (core) ae (chimney), exit quality xe
+type LoopIn={rd:number,rc:number,rg:number,ac:number,ae:number,xe:number};
+// loop state: breaker on, pump (MG set) speed ng, speed demand dm, drive flow Wd, core flow Wc
+type Loop={on:boolean,ng:number,dm:number,Wd:number,Wc:number};
+const resid=(Wd:number,Wc:number,n:number,p:LoopIn)=>{const J=jet(Wd,Wc,p.rd),phi=1+Math.max(0,p.xe)*(p.rc/p.rg-1);
   return [n*n*HS-KPP*sq(Wd)-KLP*sq(Wd)-(1+KN)*sq(Wd)/(2*p.rd*AN*AN)+J.suc,
     J.dp+natural(p.rd,p.rc,p.rg,p.ac,p.ae)-(KC1+KC2*phi)*sq(Wc)/p.rd]};
 // MG set and pump speed over h: breaker r.on, speed demand r.dm 0–1
-const mgStep=(r:Rec,h:number)=>{
+const mgStep=(r:Loop,h:number)=>{
   if(r.on){const t=clamp(r.dm,NMIN,1);r.ng+=clamp(t-r.ng,-MGRATE*h,MGRATE*h)}
   else r.ng*=Math.exp(-h/TCD);
 };
@@ -54,18 +57,19 @@ const mgStep=(r:Rec,h:number)=>{
 // about 10.7 MW at rated. Nothing while the breaker is open (the coasting pump's stored energy is small).
 const ERP=0.85,RCP=pump(WDR,HPR,DES.r,ERP);
 // shaft power (W) of the loop r at downcomer density rd
-const rpHeat=(r:Rec,rd=DES.r)=>r.on?shaft(RCP,r.ng,r.Wd,r.ng*r.ng*HS-KPP*sq(r.Wd),rd):0;
+const rpHeat=(r:Loop,rd=DES.r)=>r.on?shaft(RCP,r.ng,r.Wd,r.ng*r.ng*HS-KPP*sq(r.Wd),rd):0;
 // steady pump heat at MG set speed n 0–1 (rated curve: flow and head scale with the speed)
 const rpHeatAt=(n:number)=>shaft(RCP,n,n*WDR,n*n*HPR);
 // One substep h of the loop momentum: implicit Euler linearised about the present flows (numerical
 // Jacobian), stable for the stiff friction terms at any h used here.
-const loopStep=(r:Rec,p:Rec,h:number)=>{
+const loopStep=(r:Loop,p:LoopIn,h:number)=>{
   const F=resid(r.Wd,r.Wc,r.ng,p),e=[Math.max(1,1e-4*Math.abs(r.Wd)),Math.max(1,1e-4*Math.abs(r.Wc))];
   const Fd=resid(r.Wd+e[0],r.Wc,r.ng,p),Fc=resid(r.Wd,r.Wc+e[1],r.ng,p);
   const a=ID-h*(Fd[0]-F[0])/e[0],b=-h*(Fc[0]-F[0])/e[1],c=-h*(Fd[1]-F[1])/e[0],d=IC-h*(Fc[1]-F[1])/e[1],det=a*d-b*c;
   r.Wd+=h*(d*F[0]-b*F[1])/det;r.Wc+=h*(a*F[1]-c*F[0])/det;
 };
 // new loop state: breaker rp (default closed), speed n (default 1), flows from a steady solve with p
-const recircInit=(rp:number,n:number,p:Rec)=>{const r={on:rp,ng:rp?Math.max(n,NMIN):0,dm:n,Wd:rp?WDR*n:0,Wc:WCR*Math.max(n,0.3)};
+const recircInit=(rp:boolean,n:number,p:LoopIn)=>{const r:Loop={on:rp,ng:rp?Math.max(n,NMIN):0,dm:n,Wd:rp?WDR*n:0,Wc:WCR*Math.max(n,0.3)};
   for(let i=0;i<1500;i++)loopStep(r,p,0.2);return r};
+export type {Loop,LoopIn};
 export {ERP,RCP,rpHeat,rpHeatAt,WDR,HPR,AN,AT,KN,KS,KDF,KFT,HCH,ID,IC,HS,KPP,MGRATE,NMIN,TCD,DES,KLP,KC1,KC2,jet,natural,resid,mgStep,loopStep,recircInit};

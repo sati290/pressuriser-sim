@@ -1,6 +1,6 @@
 {
   "name": "pressuriser-sim",
-  "version": "0.1.71",
+  "version": "0.1.72",
   "private": true,
   "description": "Interactive BWR plant and PWR pressuriser + RCS simulator (TypeScript ES modules; tests run the sources directly on Node, npm run build packs each page into one HTML file)",
   "type": "module",
@@ -8,7 +8,7 @@
     "test": "node --test tests/*/*.test.mjs",
     "test:bwr": "node --test tests/bwr/*.test.mjs",
     "test:pwr": "node --test tests/pwr/*.test.mjs",
-    "typecheck": "tsc -p .",
+    "typecheck": "tsc -p . && node tools/no-any.mjs",
     "shots": "node tools/screenshot.mjs",
     "serve": "node tools/serve.mjs",
     "build": "node tools/build.mjs",

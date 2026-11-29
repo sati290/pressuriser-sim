@@ -51,7 +51,4 @@ const QE=1.8e6/78,QP=18*QE,QB=20*QE,NB=3;
 // on; relief and nitrogen valve opening fractions. The plant clamps every command to these; the
 // controller's anti-windup needs the same limits.
 const LIM=Object.freeze({ch:20,ld:20,hp:1,hb:NB,sp:40,rel:1,n2:1});
-// A plant state, command, settings or readings object, built up field by field; its fields are any
-// (explicitly, so noImplicitAny still holds).
-export type Rec = Record<string, any>;
 export {satX,satS,sat,Tsat,clamp,kap,liqRho,hLiq,cpL,inv,Tuf,LIM,QE,QP,QB,NB,T0,THI,Tc,pc,rc};

@@ -2,7 +2,6 @@
 // generator on one shaft with its grid breaker. Pure functions, no DOM. An ES module; imports common.ts
 // and steam.ts. See docs/bwr.md, "Turbine and generator".
 import {sat,satS,Tsat,clamp} from '../common.ts';
-import type {Rec} from '../common.ts';
 import {PR,PL0} from './steam.ts';
 // ---- expansion lines ----
 // entropy of steam at (p, h): wet from the saturation tables, a little superheat as dh/T
@@ -77,10 +76,11 @@ const NR=1800,HIN=5,ETAG=0.985,PW0F=0.005,TRH=5,IVRATE=0.1;
 const PLU=0.4,SYNC=0.005,TRP=10;
 // shaft state: w speed (fraction of rated), brk breaker closed, lock tripped open, iv intercept valve
 // position, PL lagged LP power (W), plu fast closure in, trp reverse power timer (s)
-const tgInit=(o:Rec={})=>({w:o.w??(o.brk?1:0),brk:!!o.brk,lock:false,iv:1,PL:o.PL||0,plu:false,trp:0});
+const tgInit=(o:{w?:number,brk?:boolean,PL?:number}={})=>({w:o.w??(o.brk?1:0),brk:!!o.brk,lock:false,iv:1,PL:o.PL||0,plu:false,trp:0});
 // one step of the shaft: hp, lp the steam's turbine work (W), PGR rated gross output (W), dt. Updates tg;
 // returns {Pe electrical W (step average), Pm shaft W (average), Pw windage W (average)}
-const tgStep=(tg:Rec,hp:number,lp:number,PGR:number,dt:number)=>{
+type Tg=ReturnType<typeof tgInit>;
+const tgStep=(tg:Tg,hp:number,lp:number,PGR:number,dt:number)=>{
   const n=Math.max(1,Math.ceil(dt/0.05)),h=dt/n,E0=HIN*PGR,a=Math.exp(-h/TRH),PW=PGR*PW0F;let Pe=0,Pm=0,Pw=0;
   for(let i=0;i<n;i++){
     tg.PL=lp+(tg.PL-lp)*a;const pm=hp+tg.iv*tg.PL,pw=PW*tg.w**3;
@@ -91,7 +91,7 @@ const tgStep=(tg:Rec,hp:number,lp:number,PGR:number,dt:number)=>{
 };
 // the operator's breaker switch: close (sync check against grid speed) or open. Returns '' or why it did
 // not close. log(text) records it.
-const breaker=(tg:Rec,close:boolean,log:(text:string)=>void=()=>{})=>{
+const breaker=(tg:Tg,close:boolean,log:(text:string)=>void=()=>{})=>{
   if(!close){if(tg.brk)log('Generator breaker opened');tg.brk=false;tg.lock=false;return ''}
   if(tg.brk)return '';
   if(tg.lock){log('Generator breaker: tripped, open it before closing');return 'lock'}
@@ -99,17 +99,17 @@ const breaker=(tg:Rec,close:boolean,log:(text:string)=>void=()=>{})=>{
   tg.brk=true;tg.trp=0;log('Generator breaker closed');return ''};
 // protective trips of the breaker, once per step before the valves move: sv stop valve position, Pm the
 // last shaft power, Pw the last windage
-const brkTrips=(tg:Rec,sv:number,Pm:number,Pw:number,dt:number,log:(text:string)=>void=()=>{})=>{
+const brkTrips=(tg:Tg,sv:number,Pm:number,Pw:number,dt:number,log:(text:string)=>void=()=>{})=>{
   if(!tg.brk)return;
   if(sv<0.1){tg.brk=false;tg.lock=true;log('Generator trip (turbine tripped)');return}
   tg.trp=Pm<Pw?tg.trp+dt:0;
   if(tg.trp>=TRP){tg.brk=false;tg.lock=true;tg.trp=0;log('Generator trip (reverse power)')}};
 // power–load unbalance and intercept valves: pLi the LP inlet pressure, Pe the generator load (W, 0 with the
 // breaker open), sv the stop valve position: sets tg.plu and moves tg.iv
-const pluStep=(tg:Rec,pLi:number,Pe:number,PGR:number,sv:number,dt:number)=>{
+const pluStep=(tg:Tg,pLi:number,Pe:number,PGR:number,sv:number,dt:number)=>{
   tg.plu=pLi/PLIR-Math.max(0,Pe)/PGR>PLU;
   const t=tg.plu||sv<0.9?0:tg.brk?1:clamp((1.05-tg.w)/0.03,0,1);
   tg.iv=t<tg.iv?t:Math.min(t,tg.iv+IVRATE*dt)};
-export type {Stages,Stodola,Line};
+export type {Stages,Stodola,Line,Tg};
 export {sPH,expansion,P1R,PXR,DMSR,PLIR,ETAH,ETAL,turbineLine,calib,stagePs,work,
   NR,HIN,ETAG,PW0F,TRH,IVRATE,PLU,SYNC,TRP,tgInit,tgStep,breaker,brkTrips,pluStep};
