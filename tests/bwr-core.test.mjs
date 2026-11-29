@@ -175,7 +175,7 @@ test('rods pulled far past critical at once: prompt critical, the model stops', 
 
 test('hot standby: critical at 1.5 % power with the pressure regulator in A; steady at dt 0.25 and 2 s', () => {
   for (const dt of [0.25, 2]) {
-    const q = 0.015 * Q0, hb = B.heatBalance(q, P0, 1), s = B.init({ P: P0, L: 14.3, gen: hb.W, cv: B.cvPos(hb.W, P0), fv: B.fwValve(hb.W, 1, P0), n: 1, tfw: hb.Tfw - 273.15 });
+    const q = 0.015 * Q0, hb = B.heatBalance(q, P0, 1, B.rpHeatAt(1)), s = B.init({ P: P0, L: 14.3, gen: hb.W, cv: B.cvPos(hb.W, P0), fv: B.fwValve(hb.W, 1, P0), n: 1, tfw: hb.Tfw - 273.15 });
     near(s.f.Pth, q + QL0, 1e-3 * q, 'init power: the heat balance plus the steady loss through the vessel steel');
     assert.deepEqual(s.core.x.slice(0, 2), [1, 1], 'deep groups out'); assert.equal(s.core.x[3], 0, 'power group in');
     assert.ok(s.core.x[2] * B.NPOS > XC[2] && s.core.x[2] * B.NPOS < XC[2] + 12, `critical on group 3 a little above hot zero power: ${s.core.x[2] * B.NPOS}`);

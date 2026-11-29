@@ -18,13 +18,14 @@ re-exports what the page and tests use (so they import `bwr-sim.js` only):
 | `bwr-turbine.js` | Turbine (step 15): expansion lines (`expansion`, `turbineLine`), Stodola stage pressures (`calib`, `stagePs`), turbine work (`work`); shaft and generator (`tgStep`), breaker (`breaker`, `brkTrips`), power–load unbalance and intercept valves (`pluStep`) | `tg {w, brk, lock, iv, PL, plu, trp}` |
 | `bwr-condenser.js` | Condenser shell (`condense`, `condSteady`), circulating water (`cwTarget`, `cwStep`), condenser air (`airFlows`, `airStep`, `sjSteam`, `sjCap`, `vpCap`, `blanket`) | `cd {Tc, Ms, Ma}`, `wcw`, `vb` |
 | `bwr-feed.js` | Hotwell (`hotwellMix`), condensate pump (`suction`, `cpFlow`), polisher, LP and HP heaters (`stage`, `heaterL`, `heater`, `train`), heater drains (`tubes`, `dumpX`, drain pump `dpFlow`), feed pump, min-flow line, feed valve and startup feed valve; the train solve (`network`) | `Mh`, `Thw`, `n`, `fv`, `sfv`, `xr`, `fpt`, `tlo`, `Tsu`, `Th`, shells `Mhs`, `Mls`, `psh`, `psl`, `Ths`, `Tls`, drain valves `xdh`, `xdl`, failures `fail` |
+| `bwr-pumps.js` | Pump heat: shaft power curves (`pump`, `shaft`), temperature rise of the pumped water (`rise`, `beta`), feed pump turbine drive steam (`fptDrop`, `fptCap`); used by bwr-feed.js, bwr-recirc.js and bwr-sim.js | none (`Pfp`, the feed pump's last shaft power, is on the plant state) |
 | `bwr-vessel.js` (end) | Vessel steel (`steelStep`), level instruments (`IZ`, `LV`, `toIn`, `fromIn`), bulk-flash void clearance `TAUF` | `Ts`, `Mbf` |
 | `bwr-containment.js` | Suppression pool (`poolStep`, `poolLevel`, limits `PLIM`) | `pool {M, T}` |
 | `bwr-rps.js` | Reactor protection: trip list `TRIPS` with setpoints `SP`, mode switch (`rpsMode`), `rpsCheck` (latch and log), `rpsReset`, bypass valve interlock `bpBlock` | `rps {mode, lat, log, off}` |
 
 `step()` runs the systems in this order on the start-of-step state: generator breaker trips and the turbine's
 power–load unbalance (bwr-turbine.js), reactor protection (bwr-rps.js), valves
-and SRVs, steam line (header pressure, turbine and bypass flows), CST valves, pump switches and feed train
+and SRVs, steam line (header pressure; turbine, bypass, air ejector and feed pump turbine flows), CST valves, pump switches and feed train
 valve travel, heater drain flows, the condensate/feed train solve (`network`) and the feed pump's
 low-suction trip, core and recirculation (substeps), downcomer mixing, circulating water and condenser air
 flows, turbine stage pressures (with the last step's extraction flows) and heaters, turbine work and the
@@ -39,12 +40,12 @@ and suppression pool, then the vessel mass and energy and the pressure solve.
 | `Z` | BAF 5.6, TAF 9.3, SHR 11.5, FW 13.0, NWL 14.3, MSL 16.5 m | Elevations above the inside bottom: active fuel, top of shroud, feedwater sparger, normal water level, main steam nozzle |
 | Core heat | from the kinetics (`u.heat` a number: that fixed heat, a test hook) | Heat to the coolant from the fuel node. Rated 3293 MW (`QC`) |
 | Main steam line | Dome → line → inboard MSIV → outboard MSIV → header (throttle, pressure `Pl`). Inflow w = √((P² − Pl²)/(`RL` + `RM`/a1² + `RM`/a2²)), a = MSIV position (flow area ∝ position). `DPL` 0.3 MPa dome-to-throttle drop at rated flow (`PL0` 6.7 MPa), each MSIV 15 % of the R | Pipes hold no steam: Pl solved algebraically each step (bisection) so the inflow equals the outflow (a header node would have τ ≈ 0.2 s, too fast for dt 2 s). MSIVs shut and a valve beyond open: Pl = condenser pressure; everything beyond shut: Pl = P. Illustrative numbers (typical of the class), not from one plant |
-| Turbine stop + control valves | w_t = `KT`·sv·fcv(cv)·Pl·ψ(Pc/Pl)/ψ*; fcv(x) = 1 − (1 − x)^1.5; `KT` so that valves wide open pass 105 % of rated (`VWO`) at 7.0 MPa dome | Choked ∝ Pl, subsonic factor near the condenser pressure (κ = 1.3). Control valve 86 % open at rated (`cvPos(w, P)` the lift for a flow). The characteristic is an illustrative shape, flattening near full open as a set of sequentially opened valves does. Stop valve: open/shut switch `u.sv`, trips shut in 0.2 s (`SVCLOSE`), opens in 5 s (`SVOPEN`). Control valve strokes in 5 s (`CVRATE`) |
+| Turbine stop + control valves | w_t = `KT`·sv·fcv(cv)·Pl·ψ(Pc/Pl)/ψ*; fcv(x) = 1 − (1 − x)^1.5; `KT` so that valves wide open pass 105 % of rated (`VWO`) at 7.0 MPa dome | Choked ∝ Pl, subsonic factor near the condenser pressure (κ = 1.3). Control valve 84 % open at rated (`cvPos(w, P)` the lift for a flow). The characteristic is an illustrative shape, flattening near full open as a set of sequentially opened valves does. Stop valve: open/shut switch `u.sv`, trips shut in 0.2 s (`SVCLOSE`), opens in 5 s (`SVOPEN`). Control valve strokes in 5 s (`CVRATE`) |
 | Bypass valve | w_b = `KB`·bp·Pl·ψ, `KB` = 0.25·WR/PL0 (`BPF` 25 % of rated at the rated throttle pressure, decided), linear; strokes in 0.5 s (`BPRATE`) | From the header straight to the condenser upper shell, throttled at constant enthalpy, so it arrives superheated (h of the dome steam); `condense()` takes any enthalpy. Stroke time illustrative (fast opening on a trip) |
 | MSIVs | Two in series, open/shut switches `u.ms1`, `u.ms2`; 4 s stroke each way (`MSRATE`) | Closure 3–5 s is the usual specification. Undefined switch commands hold the valve. Protection hook for step 11: `u.trip = {turbine, msiv}` shuts the stop valve / both MSIVs whatever the switches |
 | SRVs | `SRV` = 11 valves `{p, w}`: 4 × 1090 psig (7.617 MPa abs) rated 800,000 lb/h (100.8 kg/s), 4 × 1100 psig (7.686 MPa) 808,000 lb/h (101.8 kg/s), 3 × 1110 psig (7.755 MPa) 815,000 lb/h (102.7 kg/s); flow w·P/p × subsonic factor to the pool at 0.1 MPa | From a GE BWR/4 training lesson plan (NRC-hosted; group counts partly illegible in the OCR, read so that capacity ∝ set pressure, which it is for one valve model). Each valve: spring opens it fully above p, recloses below p − `BD` (0.25 MPa, illustrative; not in the source), latch `s.spr[i]`; or opened by hand, `u.srv[i]` true. Open = spring or hand. No automatic relief logic, low-low set or ADS |
 | Turbine stages (step 15) | Throttle (header, Pl, h of the dome steam) → stop and control valves (isenthalpic) → first stage p1 → HP turbine, HP heater extraction at peH → HP exhaust pX → MSR and crossover (pressure drop `DMSR`·(w/w_R)², 0.055 MPa at rated; pass-through: no moisture separation or reheat) → LP inlet pLi → LP turbine, LP heater extraction at peL → condenser Pc. Rated (illustrative): p1 `P1R` 5.90 MPa (88 % of PL0), peH 2.40, pX `PXR` 1.38, pLi `PLIR` 1.325, peL 0.28 MPa | Stodola's cone law for each of the four stage groups, w = K·√((p_in² − p_out²)/(p_in·v_in)), with p·v at the inlet held at its rated value, so p_in = √(p_out² + (w/K)²) solved back from Pc (`stagePs(TK, wt, wsH, wsL, Pc, Pl)`; groups carry wt, wt − wsH, wt − wsH, wt − wsH − wsL; p1 ≤ Pl). K from the rated point (`calib`, `TK` in bwr-feed.js: the rated extraction flows come from the heater design). The step uses the last step's extraction flows. 75 % flow: p1 4.42, peH 1.79, peL 0.21 MPa; 25 %: 1.47, 0.59, 0.07 MPa; at no flow every stage is at Pc. The control valves stay choked ∝ Pl whatever p1 |
-| Turbine expansion | `ETAH` 0.83 HP from (p1, h0), `ETAL` 0.87 LP from (pLi, hX) | `expansion(p0, h0, η)` → h(p) = h0 − η·(h0 − h_s(p)), h_s from the inlet entropy (`satS` in common.js). `turbineLine(ps, h0)` the whole line, carrying the stage pressures `.ps`; extraction leaves at h(pe), the rest exhausts wet at h(Pc) plus the windage heat. `work(wt, h0, line, wsH, wsL, hx)` → {hp, lp} W. Rated: hX 2553, exhaust 1941 kJ/kg; 1110 MWe gross (`PGR` 1113 MWe at the design condenser pressure). Efficiencies chosen for that output with the pass-through MSR |
+| Turbine expansion | `ETAH` 0.83 HP from (p1, h0), `ETAL` 0.87 LP from (pLi, hX) | `expansion(p0, h0, η)` → h(p) = h0 − η·(h0 − h_s(p)), h_s from the inlet entropy (`satS` in common.js). `turbineLine(ps, h0)` the whole line, carrying the stage pressures `.ps`; extraction leaves at h(pe), the rest exhausts wet at h(Pc) plus the windage heat. `work(wt, h0, line, wsH, wsL, hx)` → {hp, lp} W. Rated: hX 2553, exhaust 1941 kJ/kg; about 1090 MWe gross with the feed pump turbine's steam taken off the header (`PGR` 1102 MWe at the design condenser pressure; 1110 before). Efficiencies chosen for that output with the pass-through MSR |
 | Shaft, generator, grid | One shaft at `NR` 1800 rpm; inertia constant `HIN` 5 s on PGR (E = HIN·PGR·ω²); generator `ETAG` 0.985; windage `PW0F`·PGR·ω³ (0.5 %); LP power lags its steam with `TRH` 5 s (MSR and crossover steam) behind the intercept valves iv | `tgStep(tg, hp, lp, PGR, dt)` in substeps of ≤ 0.05 s. Breaker closed: ω = 1 (infinite 60 Hz grid), Pe = ETAG·(hp + iv·PL − windage). Open: dE/dt = hp + iv·PL − windage. Intercept valves shut at once on a turbine trip (stop valve < 90 %) and on the fast closure; breaker open they are governed, open below 102 % and shut above 105 % speed; reopen at `IVRATE` 10 %/s. All illustrative |
 | Breaker and turbine protection | Sync check `SYNC` 0.5 %; reverse power (shaft power below windage) for `TRP` 10 s trips it; a turbine trip (stop valve < 10 %) trips it; power–load unbalance `PLU` 40 % (pLi/PLIR − Pe/PGR) fast-closes the control valve (`trip.cvfast` in `valveStep`) and the intercept valves | `breaker(s, close)` the operator's switch (logged; returns '' or 'sync' / 'lock'). A trip locks the breaker open until the operator opens it. Overspeed 110 % and the control valve fast closure scram are in bwr-rps.js. Typical settings, not one plant's |
 | Condenser | Shell `VC` 4000 m³ of steam and air at one temperature Tc: Pc = p_sat(Tc) + Ma·R·Tc/VC (Dalton, R = 287); design circulating water `WCW` 38,000 kg/s at `TCW` 20 °C; bundle `UA0` 2.70×10⁸ W/K clean, `UAD` (`UA`) 2.4×10⁸ W/K at the rated air fraction; blanketing UA = UA0/(1 + (ya/`YA`)²), ya = pa/Pc, YA = 0.1; `PCMAX` 0.135 MPa | Steam saturated at Tc. Inflows `[w, h]` split into vapour w·(h − h′)/h_fg at Tc and liquid. Bundle: Q = m·c_p·(Tc − T_in)·(1 − e^(−UA/(m c_p))), w_c = Q/h_fg. Implicit each step: bisection on Tc for ρ″(Tc)·VC = Ms + (vapour − w_c)·dt, the air mass (updated first) held fixed over the solve, so the solve stays one-dimensional; UA follows ya(Tc) inside it. Liquid to the hotwell = inflow − storage change, at h′(Tc). Rated (two heater stages, drains pumped forward): 6.78 kPa (6.52 kPa steam + 0.26 kPa air), 37.7 °C, 2172 MW, CW out 33.7 °C (one heater stage, before step 5: 7.32 kPa, 39.2 °C, 2374 MW). Illustrative numbers (38 m³/s and ~7 kPa are typical of an 1100 MWe unit; UA chosen to give them). `condSteady(ins, cw, pa)` the steady Tc with air partial pressure pa at the tubes (default `PA0`). Condensate leaves at Tc, i.e. subcooled against Pc when there is air. Fault `'condenser'` above PCMAX (LP exhaust rupture diaphragms) |
@@ -59,7 +60,7 @@ and suppression pool, then the vessel mass and energy and the pressure solve.
 | Condensate pump | ΔP = φ·`HC0` − `KCP`·w², HC0 2.6 MPa, KCP 0.08 Pa/(kg/s)² (0.26 MPa at rated); constant speed, run switch `u.cp` | Suction at the impeller Pin = Pc + ρg·(`ZS` + `HWD`·fraction full), ZS 1 m pit. NPSHa = (Pin − p_sat(Thw))/ρg (3 m at half full, saturated); NPSHr = `NPR`·(w/WR)², NPR 2 m. φ = 1 while NPSHa ≥ NPSHr, falling linearly to 0 at NPSHa = NPSHr/2 (closed form: a quadratic in w², `cpFlow`); times hw/0.02 below 2 % (suction uncovering, vortexing). Stopped: a resistance KCP·w² (check valve: no reverse flow). All illustrative |
 | Heater drains (step 6) | HP shell `VHS` 30 m³, LP shell with drain tank `VLS` 60 m³ (fraction full `Mhs`/`MHS`, `Mls`/`MLS`), saturated at the shell pressure; HP drain valve `KDVH`·x·√(psH − psL) (linear); drain pump f·`HDP0` − `KDPP`·w², HDP0 3.5 MPa, 0.5 MPa lost at rated drains, suction psL + ρg·`ZDT` (5 m), f = level/0.1 below 10 %, discharge valve conductance `KDVL`·x, check valve; both valves half open (`XD0`) at rated; travel 10 %/s (`DRATE`) | HP drains cascade to the LP shell (they flash there: `stage(…, ins)` takes them as heat w·(h − h′(ps))); LP + cascaded drains are pumped into the condensate line after the LP heater (a branch into the feed pump suction node of `network`). Rated: drains 579 kg/s (`WDD`), LP extraction only 163 kg/s, HP heater inlet `THPI` 127.4 °C (LP outlet 126.5 °C mixed with the drains), condensate pump 1209 kg/s; `KFP` re-chosen (0.181) so the feed valve stays 74.5 % open. Tube flooding: above `LFL` 60 % the heated fraction a = (1 − level)/0.4 and the outlet is Tin + a·(T_sat(ps) − TTD − Tin). High-level dump (plant overflow): above `LDU` 80 % a valve opens (fully at 90 %) to the condenser, `KDDH`/`KDDL`·x·√(ps − Pc), sized for 1.4 × the shell's rated drains. With extraction steam the shell is at most at the extraction pressure (non-return valve); flash steam the tubes can't condense vents to the condenser (`f.wv`). `fail(s, 'hdv', on)`: the HP drain valve fails shut (event). All volumes, levels and pump numbers illustrative |
 | Polisher, LP heater drop | `KPOL`·w² 0.13 MPa, `KLP`·w² 0.10 MPa at rated | Polisher a pressure drop only (no chemistry) |
-| Feed pump | ΔP = n²·`HF0` − `KFP`·w², HF0 = H0 − HC0 = 7.4 MPa, KFP 0.181 (chosen so the rated discharge is unchanged; 0.099 before the drains were pumped forward); turbine-driven, run switch `u.fp`, speed `u.n` | Speed state `s.n` changes at most 10 %/s (`NRATE`); stopped, tripped or at zero speed the pump is the resistance KFP·w², so below ~2.5 MPa the condensate pump feeds the vessel through it. Shutoff of the two pumps at speed n: `shutoff(n, pc, Mh, dp)` = max(Pin + HC0, drain pump suction + HDP0) + n²·HF0 (10.04 MPa full speed, 7.37 MPa at 80 % on the condensate pump; about 11.2 MPa while the drain pump runs: it injects at the feed pump suction with more head). Low suction pressure trip: Ps < `PLO` 0.7 MPa for `TLO` 5 s sets the latch `s.fpt` (illustrative setting), cleared only by `u.fp` false; while tripped the speed runs down to 0. If Ps would fall below the vapour pressure at the LP heater outlet, the pump cavitates and delivers only what reaches its suction (`f.cav`). Drive steam not modelled |
+| Feed pump | ΔP = n²·`HF0` − `KFP`·w², HF0 = H0 − HC0 = 7.4 MPa, KFP 0.181 (chosen so the rated discharge is unchanged; 0.099 before the drains were pumped forward); turbine-driven, run switch `u.fp`, speed `u.n` | Speed state `s.n` changes at most 10 %/s (`NRATE`); stopped, tripped or at zero speed the pump is the resistance KFP·w², so below ~2.5 MPa the condensate pump feeds the vessel through it. Driven by its own turbine on header steam (see "Pump heat"). Shutoff of the two pumps at speed n: `shutoff(n, pc, Mh, dp)` = max(Pin + HC0, drain pump suction + HDP0) + n²·HF0 (10.04 MPa full speed, 7.37 MPa at 80 % on the condensate pump; about 11.2 MPa while the drain pump runs: it injects at the feed pump suction with more head). Low suction pressure trip: Ps < `PLO` 0.7 MPa for `TLO` 5 s sets the latch `s.fpt` (illustrative setting), cleared only by `u.fp` false; while tripped the speed runs down to 0. If Ps would fall below the vapour pressure at the LP heater outlet, the pump cavitates and delivers only what reaches its suction (`f.cav`). |
 | Min-flow valve | flow `KR`·xr·√(Pd − Pc), linear; KR sized for `WMIN` = 25 % of rated (447 kg/s) open at 9.9 MPa; stroke ≤ 20 %/s (`RRATE`); `u.rv` demand, `s.xr` position | Returns feed pump discharge water to the condenser at the LP heater outlet enthalpy (it flashes there) |
 | HP heater + piping drop | `KLN`·w², KLN = 0.094 Pa/(kg/s)² | 0.3 MPa at rated flow |
 | Feed valve | drop w²/(`KV`·x²)², KV = 2.31 (kg/s)/√Pa, quadratic characteristic; stroke ≤ 10 %/s (`FRATE`) | Zero flow if the drop would be negative (check valve). `fwFlow(n, x, P, Mh)` the steady train (condensate pump on, min-flow shut, drain pump at its design opening `DPD`), inverse `fwValve(w, n, P)` (rated drains `WDD` forward). Rated 1788 kg/s at 74.5 % open; 2364 kg/s wide open at 7 MPa (2261 at step 5, the condensate pump short of NPSH; 2400 kg/s before step 5) |
@@ -187,6 +188,53 @@ kinetics, decay, fuel, then `flow(h, k)` (the recirculation substep) and the voi
 mean heat to the coolant. `coreInit(q, Tc, Tin, v, x)`: steady at heat q (decay groups at equilibrium,
 long operation), rods along the sequence where it is critical unless x (array of 4) is given; q ≤ 0 gives
 a shut-down core (rods x, default all in) at the source level.
+
+## Pump heat (bwr-pumps.js)
+
+A pump's shaft work all ends up in the water it pumps: its losses heat the water at once, its hydraulic
+work later, through the valves and pipes downstream. Mechanical losses (bearings, seals) go to the water
+too. Shaft power on a centrifugal power curve with the affinity laws:
+
+P = n³·PR·(C0 + (1 − C0)·w/(n·WR)), PR = WR·ΔPR/(ρR·ηR), and at least w·ΔP/(ρ·EMAX)
+
+with `C0` 0.5 (half the rated power at shutoff), `EMAX` 0.88. The temperature rise of the pumped water w at T,
+ΔP its pressure rise: ΔT = (P/w − (1 − βT)·ΔP/ρ)/cp, β the liquid's expansion coefficient (from `liqRho`):
+the shaft work per kg less the enthalpy that compression alone adds at constant temperature. Near shutoff the
+flow is taken as at least 2 % of rated and the rise capped at `DTMAX` 50 K; no flow, no rise (no casing).
+
+| Pump | Rated flow, ΔP, η | Rated shaft power | Where the heat goes |
+|---|---|---|---|
+| Recirculation (`RCP`) | 4300 kg/s, 1.6 MPa, 0.85 | 10.7 MW = `QRP` | Vessel water (`U`) and the downcomer mix (`udc`), i.e. the core inlet; nothing with the breaker open |
+| Feed (`FPP`) | 1794 kg/s, 6.83 MPa, 0.80 | 16.3 MW | Feed between the feed pump suction `Tm` and the HP heater inlet `f.Thi` (+1.0 K at rated); the min-flow water leaves at `Thi` |
+| Condensate (`CPP`) | 1220 kg/s, 2.48 MPa, 0.80 | 3.8 MW | Condensate before the LP heater (+0.2 K), and the reject to the CST |
+| Heater drain (`DPP`) | 574 kg/s, 3.0 MPa, 0.75 | 2.4 MW | The drains it forwards (+0.7 K) |
+| CRD (`CRDP`, bwr-sim.js) | 3.8 kg/s, P + 1 MPa, 0.5 | 0.06 MW | Its drive water |
+
+Rated design: the rated steam flow is `WR` = (QR + QRP)/(h″ − h_fw) (bwr-steam.js; `QRP` is a constant that a
+test checks against `RCP`); the core's rated design point (`RATED`, bwr-core.js) takes the pump heat off the
+inlet subcooling; `init` takes the pump's heat off the core heat that makes `gen`; `heatBalance(Q, P, e, qp)`
+adds `qp` (`rpHeatAt(n)` = n³·QRP at MG set speed n). The heater design (`design()`, bwr-feed.js) includes
+the condensate, drain and feed pump rises, so the rated feed is still 216 °C (`THPI` is the HP heater inlet
+after the feed pump, `TMD` the feed pump suction). `train()` adds the rises on the rated curves at full speed,
+the feed pump passing at least `WMIN` (the min-flow line in A).
+
+**Feed pump turbine.** It takes saturated steam from the main steam header (a fourth outlet of `steamLine`,
+`fd`, beside the turbine, the bypass and the air ejector, so it is lost with the MSIVs) and exhausts to the
+condenser. Enthalpy drop Δh = `ETAT`·(h″(Pl) − h_s(pc)), `ETAT` 0.78, h_s the wet steam at the condenser
+pressure with the entropy s″(Pl); all of Δh is shaft work. Drive steam = last step's pump shaft power `s.Pfp`
+over Δh at last step's header pressure, up to the governor valve's capacity `KFX`·`WFD`·Pl/PL0·ψ (3 × rated
+drive flow; `WFD` 21.5 kg/s, 1.2 % of WR, at rated); exhaust h″ − Δh to the condenser. When it gets less
+power than the pump took (`f.fsl`), the pump's speed target is cut to n·∛(available/taken) and the speed
+follows at `NRATE`; a stopped pump starts only if the turbine can get steam at all. So the energy the feed
+gets is taken out of the drive steam, one step late. Rated turbine flow `WTR` = WR − WSJ − WFD; the
+condenser design and the Stodola constants include the drive turbine's exhaust, and the gross output is
+about 1090 MWe (1110 before). Real BWR/4 feed pump turbines run on reheated crossaround steam at power and
+switch to header steam at low load.
+
+Consequences: an MSIV closure is a loss of feed (the feed pump coasts down within seconds; a BWR/4 has
+RCIC and HPCI for this, the model neither); the level boils down at about 0.1 m/min after a rated
+isolation (L2 after about 8 min) until the vessel is depressurised below the condensate pump's shutoff
+(≈ 2.4 MPa with flow), which then feeds through the idle feed pump (tests/bwr.test.mjs).
 
 ## Recirculation (bwr-recirc.js)
 
@@ -450,7 +498,7 @@ air: `d.P` is the total, `d.ps`, `d.pa`, `d.Ma`; `u.hv` head vent. `API` 15.
   extractions fall, so the heaters lose less than with extraction pressures ∝ flow (then: 52 K / +17 %,
   34 K / +11 %, 63 K / +21 % with an APRM trip after about 2 min). Before the axial shape: +33 % on the drain
   valve failure, +46 % with both valves (scram after ~50 s).
-- Turbine and generator (tests/bwr-turbine.test.mjs): rated 1110 MWe, first stage 5.87 MPa (all rods out leaves the power 0.3 % under the heat balance). Load rejection at
+- Turbine and generator (tests/bwr-turbine.test.mjs): rated about 1090 MWe, first stage 5.87 MPa (all rods out leaves the power 0.3 % under the heat balance). Load rejection at
   rated in A: fast closure and scram in the same step, speed peaks 105 % (dt 0.25 and 2 s), no overspeed trip,
   back to 1800 rpm (1793 rpm at dt 2) on the governor; pressure peaks 7.52 MPa, no SRV lifts (7.60 at dt 2, just
   under the lowest set pressure 7.62; before the 1-D kinetics 7.54 / 7.62 with four SRVs lifting at dt 2).
@@ -482,7 +530,7 @@ air: `d.P` is the total, `d.ps`, `d.pa`, `d.Ma`; `u.hv` head vent. `API` 15.
 
 - Rated heat balance (3293 MW, 216 °C feed, 7.0 MPa → 1788 kg/s) stays steady at dt 0.25 and 2 s, with the
   pump at full speed, the feed valve 74.5 % open, the heater at 216 °C and the hotwell half full.
-- Steam line (tests/bwr-steam.test.mjs): 0.3 MPa dome-to-throttle at rated, control valve 86 % open, 105 % wide
+- Steam line (tests/bwr-steam.test.mjs): 0.3 MPa dome-to-throttle at rated, control valve 84 % open, 105 % wide
   open, bypass 25 % at 6.7 MPa (26 % with the turbine shut, the header nearer dome pressure). Rated with
   everything in A steady at dt 0.25 and 2 s. Turbine trip at rated, no scram: bypass fully open 0.75 s after the
   trip (dt 0.25; two steps at dt 2), all 11 SRVs open within 20 s and pressure passes 8 MPa. With a scram: peak
@@ -577,7 +625,7 @@ illustrative worths; no rod worth minimiser, rod sequence control or rod blocks;
 worth through the voids, see "Control rods"), CRD hydraulics beyond the pump flow (accumulators always charged,
 no drive water pressure or flow control, no scram discharge volume), subcooled
 boiling, core bypass flow,
-separate recirculation loops and jet pumps, recirculation pump heat, valves and limits, downcomer
+separate recirculation loops and jet pumps, recirculation flow-control valves and limits, downcomer
 stratification and steam carry-under, protection beyond the trips listed (no high drywell pressure, no
 RCIC/HPCI/ECCS start on L2/L1, no ADS, no end-of-cycle recirculation pump trip, single logic channel: no
 one-out-of-two-twice voting or channel tests), steam-line inventory and pressure waves (the header is
@@ -592,8 +640,8 @@ fraction; no air-cooling section), SJAE stages and inter/after-condensers, off-g
 and reheat, more than two heater stages, drain coolers, heater shell steam volume and heat capacity (the
 shell pressure follows the steam flow at once; one throttled extraction line per stage, where real
 extraction lines have only isolation and non-return valves), redundant pumps (one condensate pump stands for
-the condensate and booster pumps, one feed pump for three), feed pump drive steam and the pump's heating of
-the water, polisher chemistry, condensate and feed water inventory in
+the condensate and booster pumps, one feed pump for three), the feed pump turbine's crossaround steam supply, its minimum speed and own
+controls (it always runs on header steam), pump casings (no heat-up of a dead-headed pump), polisher chemistry, condensate and feed water inventory in
 the pipes, reactor water cleanup (only a pumped reject placeholder to the condenser), containment pressure and
 drywell (the pool has no air space; its heat-up is modelled), RHR (pool cooling is a fixed placeholder
 cooler). Level control: no automatic single/three-element transfer and no signal validation; the startup

@@ -23,12 +23,14 @@ export const run = (s, k, c, seconds, dt = 1, onStep) => {
   }
   return s;
 };
-// rated conditions: 3293 MW, 7.0 MPa, 216 °C feedwater; steam flow from the heat balance
+// rated conditions: 3293 MW core, 7.0 MPa, 216 °C feedwater; steam flow from the heat balance, with the
+// recirculation pump's heat (QRP) on top of the core's
 export const P0 = 7e6, Q0 = 3293e6, TFW = 216 + 273.15;
-export const W0 = Q0 / (common.sat(common.Tsat(P0)).hg - common.hLiq(TFW, P0));
+export const W0 = (Q0 + B.QRP) / (common.sat(common.Tsat(P0)).hg - common.hLiq(TFW, P0));
 export const FV0 = B.fwValve(W0, 1, P0);
-// control valve lift that passes the rated steam flow less the air ejector's motive steam (MSIVs and stop valve open, bypass shut)
-export const CV0 = B.cvPos(W0, P0, B.WSJ);
+// control valve lift that passes the rated steam flow less the air ejector's motive steam and the feed pump
+// turbine's drive steam (MSIVs and stop valve open, bypass shut)
+export const CV0 = B.cvPos(W0, P0, B.WSJ + B.fpSteam(W0));
 export const rated = () => B.init({ P: P0, L: 14.3, gen: W0, cv: CV0, fv: FV0, n: 1, tfw: 216 });
 // main steam valves: MSIVs and stop valve open; ISO: MSIVs shut
 export const OPEN = { ms1: true, ms2: true, sv: true }, ISO = { ms1: false, ms2: false };

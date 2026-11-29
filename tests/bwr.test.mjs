@@ -17,14 +17,15 @@ test('rated heat balance is a steady state at dt 0.25 and 2 s: pump, valve, heat
   for (const dt of [0.25, 2]) {
     const s = runPlant(rated(), RATED_U, 1200, dt);
     near(MPa(s.d.P), 7.0, 0.002, `P dt=${dt}`);
-    near(s.d.level, 14.3, 0.01, `level dt=${dt}`);
+    // (the drains run 0.3 kg/s off their design, so the feed valve passes 0.2 kg/s more than the steam)
+    near(s.d.level, 14.3, 0.015, `level dt=${dt}`);
     near(s.f.wst, W0, 1, `steam flow dt=${dt}`);
     near(s.f.fw, W0, 1, `feed flow dt=${dt}`);
     near(s.f.Tfw - 273.15, 216, 0.05, `feed temperature dt=${dt}`);
     near(s.f.hw, 0.5, 0.002, `hotwell holds: the condensate return matches the feed dt=${dt}`);
   }
   // heat balance helper agrees
-  const hb = B.heatBalance(Q0, P0, 1);
+  const hb = B.heatBalance(Q0, P0, 1, B.rpHeatAt(1));
   near(hb.W, W0, 0.01, 'heatBalance W'); near(hb.Tfw, TFW, 0.01, 'heatBalance Tfw');
 });
 
@@ -59,8 +60,9 @@ test('feedwater heater: the extraction valve sets the shell pressure, the shell 
   near(r.ws, B.WR * (common.hLiq(TFW, 7e6) - common.hLiq(B.THPI, 7e6)) / (r.hx - common.sat(r.T + B.TTD).hf), 1e-3, 'shell condenses what heats the feed (wet extraction steam)');
   assert.ok(r.hx < common.sat(r.T + B.TTD).hg, 'extraction steam is wet, on the expansion line');
   near(B.heaterT(0, 1), B.THW, 1e-9, 'no steam flow, no extraction: hotwell temperature');
-  near(B.heaterT(B.WR, 0), B.THW, 1e-9, 'extraction valve shut');
-  near(B.THW - 273.15, 37.4, 0.3, 'design hotwell temperature: condenser at rated (drains pumped forward)');
+  // extraction valve shut: the hotwell temperature plus the condensate and feed pumps' heat
+  { const r = B.heaterT(B.WR, 0) - B.THW; assert.ok(r > 0.7 && r < 1.3, `extraction valve shut: pump heat only, ${r} K`); }
+  near(B.THW - 273.15, 37.8, 0.3, 'design hotwell temperature: condenser at rated (drains pumped forward, the feed pump turbine exhausting into it)');
   near(B.TLPD - 273.15, 126.5, 0.3, 'LP heater design outlet');
   // throttling: the outlet falls monotonically as the valve closes; less feed flow, hotter outlet
   let last = 1e9;
@@ -108,16 +110,17 @@ test('feed pump speed in A holds the discharge-to-dome differential pressure, at
 
 test('mass and energy are conserved: closed vessel, then with feed and steam', () => {
   // the vessel steel exchanges heat with the water and loses some to the drywell: count both
-  const s = B.init({ P: 7e6, L: 14.3, tfw: 177 }), M0 = s.M, U0 = s.U + B.CST * s.Ts;let lost = 0;
-  runPlant(s, { heat: 10e6, ...NOFEED, cv: 0, sj: false, srv: [] }, 600, 1, x => { lost += x.f.Ql; return true; });
+  // (the recirculation pump at its 20 % minimum speed: its heat goes into the water too)
+  const s = B.init({ P: 7e6, L: 14.3, tfw: 177, mg: 0.2 }), M0 = s.M, U0 = s.U + B.CST * s.Ts;let lost = 0, qp = 0;
+  runPlant(s, { heat: 10e6, ...NOFEED, cv: 0, sj: false, srv: [] }, 600, 1, x => { lost += x.f.Ql; qp += x.f.Qrp; return true; });
   assert.equal(s.f.nsrv, 0, 'no SRV lifted');
   near(s.M, M0, 1e-6 * M0, 'mass');
-  near(s.U + B.CST * s.Ts - U0, 10e6 * 600 - lost, 1e-6 * U0, 'energy (water + steel − losses)');
+  near(s.U + B.CST * s.Ts - U0, 10e6 * 600 + qp - lost, 1e-6 * U0, 'energy (water + steel + pump heat − losses)');
   // with flows: integrate what went in and out at the start-of-step enthalpies the plant records
   // vessel plus hotwell change only by makeup in and relief out (the steam returns as condensate)
   let m = s.M, u = s.U, tot = s.M + s.Mh + s.cd.Ms + s.Mhs + s.Mls;
   runPlant(s, { heat: 100e6, n: 1, fv: 0.1, ext: 0.5, mu: 0.2, cv: 0.02, srv: [true] }, 300, 1, x => {
-    const f = x.f; m += f.fw - f.wst - f.wsrv; u += f.Q + f.Qs + f.fw * f.hfw - (f.wst + f.wsrv) * f.hg; tot += f.mk - f.wsrv; return true;
+    const f = x.f; m += f.fw - f.wst - f.wsrv; u += f.Q + f.Qrp + f.Qs + f.fw * f.hfw - (f.wst + f.wsrv) * f.hg; tot += f.mk - f.wsrv; return true;
   });
   assert.ok(s.f.fw > 10, `feed flowing: ${s.f.fw}`);
   near(s.M, m, 1e-3, 'mass with flows');
@@ -134,11 +137,13 @@ test('closing the MSIVs at rated heat: voids collapse (shrink), pressure rises, 
   const s = rated(), V0 = s.d.Vb, S0 = s.d.level - s.d.collapsed;let Smin = S0, Vmin = V0, Pmax = 0, srv = 0;
   runPlant(s, { ...RATED_U, ...ISO }, 6, 0.25, x => { Smin = Math.min(Smin, x.d.level - x.d.collapsed); Vmin = Math.min(Vmin, x.d.Vb); return true; });
   assert.ok(Smin < S0 - 0.06, `swell shrinks: min ${Smin} from ${S0}`);
-  assert.ok(Vmin < V0 - 2, `void volume falls: min ${Vmin} from ${V0} m³`);
+  // (1.5 m³ rather than 2: the feed pump coasts down as its turbine loses steam, so less cold feed comes in)
+  assert.ok(Vmin < V0 - 1.5, `void volume falls: min ${Vmin} from ${V0} m³`);
   assert.ok(s.d.P > 7.4e6, `pressure rises: ${MPa(s.d.P)}`);
-  // same at 300 MW: the springs lift the lowest bank, which holds pressure just above its set point
+  // same at 300 MW: the springs lift the lowest bank, which holds pressure just above its set point (for
+  // 300 s: with the feed pump's turbine out of steam the level boils down after that)
   const s2 = rated(), k = K.init(), c = { ...RATED_C(), heat: 300, auto: { fv: true, cv: true, bp: true, mk: true }, ...ISO };
-  run(s2, k, c, 900, 0.5, x => { Pmax = Math.max(Pmax, x.d.P); srv = Math.max(srv, x.f.nsrv); return true; });
+  run(s2, k, c, 300, 0.5, x => { Pmax = Math.max(Pmax, x.d.P); srv = Math.max(srv, x.f.nsrv); return true; });
   assert.ok(srv >= 4, `SRVs opened: ${srv}`);
   assert.ok(Pmax < B.SRV[B.NV - 1].p + 0.1e6, `springs hold it near the set pressures: ${MPa(Pmax)}`);
   assert.equal(B.fault(s2), '');
@@ -169,28 +174,40 @@ test('scram: heat follows the decay curve, ignores the slider, reset hands it ba
   near(s.f.Q, 50e6, 1, 'after reset the command applies');
 });
 
-test('MSIV closure with scram: pressure held by the relief valves, level kept by feedwater, hotwell by makeup', () => {
+test('MSIV closure with scram: the feed pump loses its drive steam; depressurised by hand, the condensate pump feeds', () => {
+  // The feed pump turbine takes its steam from the header behind the MSIVs: isolated, it coasts down and
+  // feed stops (a BWR/4 has RCIC and HPCI for this; the model has neither). Opening the SRVs by hand
+  // brings the vessel below the condensate pump's 2.6 MPa shutoff, and it feeds through the idle feed pump.
   const s = rated(), k = K.init(), c = { ...RATED_C(), auto: { fv: true, cv: true, bp: true, mk: true } };
   run(s, k, c, 10, 0.5); Object.assign(c, ISO); B.scram(s);
-  let Pmax = 0, Lmin = 99, Lmax = 0, Tf = 999;
-  run(s, k, c, 1800, 0.5, x => { Pmax = Math.max(Pmax, x.d.P); Lmin = Math.min(Lmin, x.d.level); Lmax = Math.max(Lmax, x.d.level); Tf = Math.min(Tf, x.f.Tfw); return true; });
+  run(s, k, c, 15, 0.5);
+  near(s.n, 0, 1e-9, 'feed pump stopped: no drive steam'); assert.ok(s.f.fsl, 'short of drive steam');
+  near(s.f.fw, 0, 1, 'no feed against vessel pressure');
+  let Pmax = 0, Lmin = 99, fwMax = 0, shut = false;
+  run(s, k, c, 15, 0.5, x => { Pmax = Math.max(Pmax, x.d.P); Lmin = Math.min(Lmin, x.d.level); return true; });
+  assert.ok(Pmax > 7.2e6, `pressure rises: ${MPa(Pmax)} MPa`);
+  c.srv = Array(B.NV).fill(true);
+  run(s, k, c, 300, 0.5, x => {
+    Lmin = Math.min(Lmin, x.d.level); fwMax = Math.max(fwMax, x.f.fw);
+    if (!shut && x.d.P < 1e6) { shut = true; c.srv = []; }
+    return true;
+  });
   assert.equal(B.fault(s), '');
-  assert.ok(Pmax > B.SRV[0].p, `lowest bank lifts: ${MPa(Pmax)}`);
-  assert.ok(Pmax < B.SRV[4].p, `only the lowest bank is needed: ${MPa(Pmax)}`);
-  assert.ok(Lmin > 12, `level min ${Lmin}`);
-  assert.ok(Lmax < B.Z.MSL - 0.15, `level max ${Lmax} (the SRV lifts swell it with flashing)`);
-  near(Tf, s.Thw, 0.5, 'no steam to the turbine, no extraction: feed cools to the hotwell temperature');
-  near(s.f.hw, 0.5, 0.03, 'makeup keeps the hotwell');
+  assert.ok(shut, 'depressurised below 1 MPa');
+  assert.ok(Lmin > B.Z.TAF, `level min ${Lmin} above the fuel`);
+  assert.ok(fwMax > 1000, `the condensate pump feeds once below its shutoff: ${fwMax} kg/s`);
+  assert.ok(s.d.level > 13, `level recovered: ${s.d.level}`);
 });
 
 test('hotwell: drains without makeup when steam is lost to the pool; pump loses suction when it is empty; overfills', () => {
-  // isolation at 200 MW with makeup in M at zero: the relief steam never returns
-  const hb = B.heatBalance(200e6, P0, 1), s = B.init({ P: P0, L: 14.3, gen: hb.W, ms: 0, fv: B.fwValve(hb.W, 1, P0), tfw: hb.Tfw - 273.15 });
-  const k = K.init(), c = { ...RATED_C(), heat: 200, ...ISO, mk: 0, auto: { fv: true, cv: true, bp: true, mk: false } };
+  // 400 MW with one SRV open by hand and makeup in M at zero: the relief steam never returns (an isolation
+  // would also stop the feed pump: its turbine takes header steam)
+  const hb = B.heatBalance(400e6, P0, 1, B.rpHeatAt(1)), s = B.init({ P: P0, L: 14.3, gen: hb.W, cv: B.cvPos(hb.W, P0, B.WSJ + B.fpSteam(hb.W)), fv: B.fwValve(hb.W, 1, P0), n: 1, tfw: hb.Tfw - 273.15 });
+  const k = K.init(), c = { ...RATED_C(), heat: 400, cv: s.cv * 100, mk: 0, srv: [true], auto: { fv: true, cv: true, bp: true, mk: false } };
   run(s, k, c, 1800, 1);
   assert.equal(B.fault(s), '');
   assert.ok(s.f.hw < 0.45, `hotwell drains: ${s.f.hw}`);
-  assert.equal(s.f.ret, 0, 'no condensate return while isolated');
+  assert.ok(s.f.ret < s.f.fw - 50, `the condensate return falls short of the feed: ${s.f.ret} < ${s.f.fw}`);
   // nearly empty hotwell: the pump delivers less than its curve
   const e = B.init({ P: P0, L: 14.3, hw: 0.02, n: 1 });
   B.step(e, { heat: 0, n: 1, fv: 0, ext: 0, cv: 0, hdp: false, srv: [] }, 0.5); e.fv = 1;
@@ -213,12 +230,14 @@ test('opening the steam valve depressurises: the water flashes and the level swe
 });
 
 test('cold feedwater condenses steam: pressure falls, voids vanish, water subcooled only slightly', () => {
-  const s = B.init({ P: 7e6, L: 14.3, fv: B.fwValve(100, 1, 7e6) });
+  // (the recirculation pump at its 20 % minimum speed: at full speed its 10.7 MW would boil the water)
+  const s = B.init({ P: 7e6, L: 14.3, fv: B.fwValve(100, 1, 7e6), mg: 0.2 });
   runPlant(s, { heat: 0, n: 1, fv: B.fwValve(100, 1, 7e6), ext: 0, mk: 0, cv: 0, srv: [] }, 60, 0.5);
   assert.ok(s.f.fw > 100, `about 100 kg/s of 46 °C feed (more as the pressure falls): ${s.f.fw}`);
   assert.ok(s.d.P < 6.75e6, `pressure falls: ${MPa(s.d.P)}`);
   assert.ok(s.d.sub > 0 && s.d.sub < 1, `subcooling ${s.d.sub} K`);
-  near(s.d.Vb, 0, 1e-6, 'no voids');
+  // the feed pump turbine still draws about 10 kg/s from the dome: a little flashing as the pressure falls
+  assert.ok(s.d.Vb < 0.5, `almost no voids: ${s.d.Vb} m³`);
 });
 
 test('SRV springs: each valve opens above its own set pressure and recloses its blowdown lower', () => {

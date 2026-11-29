@@ -21,6 +21,7 @@
 // rated point is exactly that. Nothing here is fitted to plant data.
 import {sat,Tsat,clamp,liqRho,cpL} from './common.js';
 import {WCR,LC,RATED,TREF,PRC} from './bwr-core.js';
+import {pump,shaft} from './bwr-pumps.js';
 const g=9.81,WDR=4300,HPR=1.6e6,AN=0.09,AT=0.566,KN=0.05,KS=0.1,KDF=0.73,KFT=0.1,HCH=5.3,ID=150,IC=15;
 // pump: ΔP = n²·HS − KPP·W|W|, shutoff 1.25 × the rated head; the MG set speed follows its demand
 // through the speed limiter at MGRATE (2 %/s), never below NMIN (20 %) while the pump breaker is closed;
@@ -47,6 +48,14 @@ const mgStep=(r,h)=>{
   if(r.on){const t=clamp(r.dm,NMIN,1);r.ng+=clamp(t-r.ng,-MGRATE*h,MGRATE*h)}
   else r.ng*=Math.exp(-h/TCD);
 };
+// Pump heat (bwr-pumps.js): the MG set's shaft power all goes into the vessel water, the pump's losses at
+// once and its hydraulic work through the loop friction; ERP 0.85 efficiency at rated (illustrative), so
+// about 10.7 MW at rated. Nothing while the breaker is open (the coasting pump's stored energy is small).
+const ERP=0.85,RCP=pump(WDR,HPR,DES.r,ERP);
+// shaft power (W) of the loop r at downcomer density rd
+const rpHeat=(r,rd=DES.r)=>r.on?shaft(RCP,r.ng,r.Wd,r.ng*r.ng*HS-KPP*sq(r.Wd),rd):0;
+// steady pump heat at MG set speed n 0–1 (rated curve: flow and head scale with the speed)
+const rpHeatAt=n=>shaft(RCP,n,n*WDR,n*n*HPR);
 // One substep h of the loop momentum: implicit Euler linearised about the present flows (numerical
 // Jacobian), stable for the stiff friction terms at any h used here.
 const loopStep=(r,p,h)=>{
@@ -58,4 +67,4 @@ const loopStep=(r,p,h)=>{
 // new loop state: breaker rp (default closed), speed n (default 1), flows from a steady solve with p
 const recircInit=(rp,n,p)=>{const r={on:rp,ng:rp?Math.max(n,NMIN):0,dm:n,Wd:rp?WDR*n:0,Wc:WCR*Math.max(n,0.3)};
   for(let i=0;i<1500;i++)loopStep(r,p,0.2);return r};
-export {WDR,HPR,AN,AT,KN,KS,KDF,KFT,HCH,ID,IC,HS,KPP,MGRATE,NMIN,TCD,DES,KLP,KC1,KC2,jet,natural,resid,mgStep,loopStep,recircInit};
+export {ERP,RCP,rpHeat,rpHeatAt,WDR,HPR,AN,AT,KN,KS,KDF,KFT,HCH,ID,IC,HS,KPP,MGRATE,NMIN,TCD,DES,KLP,KC1,KC2,jet,natural,resid,mgStep,loopStep,recircInit};
