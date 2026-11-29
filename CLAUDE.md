@@ -217,7 +217,7 @@ The old claude.ai artifact is no longer the live version; don't republish there.
 
 **Built pages:** `npm run build` writes the single-file pages to `dist/`. Cloudflare Workers (static assets,
 `wrangler.jsonc`, Worker `reactor-sim`; the name there must match the Worker's) builds them from the repo with
-Workers Builds: build command `npm run build`, deploy command `npx wrangler deploy`.
+Workers Builds: build command `npm run build`, deploy command `npx wrangler deploy`; other branches run `npx wrangler preview`, which needs the `previews` block in `wrangler.jsonc`.
 
 - `main` (production): `https://reactor-sim.sati290.workers.dev/` and `.../bwr.html`.
 - Other branches: preview URL `https://<branch>-reactor-sim.sati290.workers.dev/`, the branch name lower-cased
