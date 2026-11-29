@@ -121,8 +121,8 @@ button#scram{border-color:var(--warn);color:var(--warn);font-weight:600}
 button#scram[aria-pressed=true]{background:var(--warn);color:var(--bg);border-color:var(--warn)}
 button:disabled{opacity:.45;cursor:not-allowed}
 /* recirculation pump breaker: a plain toggle, filled while closed (pump running) */
-button#rp,button#crd{width:100%;font-size:15px;min-height:40px}
-button#rp[aria-pressed=true],button#crd[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button#rp,button#crd,button#hv{width:100%;font-size:15px;min-height:40px}
+button#rp[aria-pressed=true],button#crd[aria-pressed=true],button#hv[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .grp p.hint{font-size:13px}
 /* six gauges in one strip on desktop */
 @media(min-width:1101px){.gauges{grid-template-columns:repeat(6,minmax(0,1fr))}}
@@ -529,7 +529,7 @@ const setC=o=>{for(const k in o){if(k==='auto')Object.assign(auto,o[k]);else if(
 const setFwe=v=>{ctl.fwe=v===1?1:3;$('fwe1').setAttribute('aria-pressed',String(ctl.fwe===1));$('fwe3').setAttribute('aria-pressed',String(ctl.fwe===3))};
 $('fwe1').onclick=()=>{setFwe(1);if(s)syncAuto()};$('fwe3').onclick=()=>{setFwe(3);if(s)syncAuto()};
 const TOG={cwp:true,sj:true,vp:false,vb:false,hv:false},CDN={...TOG,cwv:100,tcw:20};
-const setTog=(k,v)=>{TOG[k]=ctl[k]=!!v;$(k).setAttribute('aria-pressed',String(!!v))};
+const setTog=(k,v)=>{TOG[k]=ctl[k]=!!v;$(k).setAttribute('aria-pressed',String(!!v));if(k==='hv')$(k).textContent=v?'Head vent open':'Head vent shut'};
 for(const k in TOG){setTog(k,TOG[k]);$(k).onclick=()=>setTog(k,!TOG[k])}
 // scenarios set the plant state, put every control in A (at low power the MG set in M: it holds its speed) and close
 // every SRV. The rod group sliders are set to where init made the core critical; the core flow setpoint to the
@@ -842,9 +842,8 @@ const drawVessel=dtReal=>{
   // down xle from the LP turbine; min-flow line ymf from the feed pump discharge into the condenser shell
   const xT0=W-96,xT1=W-18,yT0=hwT0-14,yMu=hwB0-16,xmu0=hwX1+24,xmuv=(hwX1+24+W-96)/2,xrj0=W*0.675-30,yRj=Hc-7;
   const xcp=W*0.675,xpo=W*0.622,xlh=W*0.575,xle=W*0.692,yle=ysu-56,ymf=hwT0-16,xmf=W*0.63;
-  // feed pump turbine xF0…xF1 left of the feed pump; its drive steam tees off the bypass line at ytee (header
-  // steam, upstream of the bypass valve) and runs down xd; governor valve at ydv
-  const xd=xr-26,xF0=xr-78,xF1=xr-30,ydv=ymf-30,ytee=ys+70;
+  // feed pump turbine xF0…xF1 left of the feed pump, its drive steam line xd off the header, governor valve at ydv
+  const xd=xr-26,xF0=xr-78,xF1=xr-30,ydv=ymf-30;
   // heater drains (step 6): HP drain xhd down from the HP heater to the LP heater, its valve at yhdv; LP drain
   // down from the LP heater to the drain tank xdt at the bottom, drain pump xdpp, its valve xdv, into the condensate line at xj
   const xhd=xlh-6,yhdv=(yh1+ymf)/2+4,ydt=Hc-26,xdt=W*0.542,xdpp=W*0.52,xdv=W*0.503,xj=xr+20,xld=xlh-24;
@@ -895,9 +894,9 @@ const drawVessel=dtReal=>{
       cx.strokeStyle=col.panel;cx.lineWidth=3;cx.beginPath();cx.moveTo(x-w/2-2.5,y-6);cx.lineTo(x-w/2-2.5,y+6);cx.moveTo(x+w/2+2.5,y-6);cx.lineTo(x+w/2+2.5,y+6);cx.stroke()};
     // the min-flow line crosses the LP extraction
     pipe([xr,ymf,hwX0-16,ymf,hwX0-16,hwT-16,hwX0,hwT-16],5);hopV(xle,ymf,5);
-    // feed pump turbine drive steam: off the bypass line, down past the feed line to the turbine beside the feed
+    // feed pump turbine drive steam: from the header down past the feed line to the turbine beside the feed
     // pump (its exhaust goes to the condenser); orange while it draws steam
-    {const pts=[xb,ytee,xd,ytee,xd,ysu-40,xF0+8,ysu-40,xF0+8,ysu-7];pipe(pts,5);hopV(xd,yf,5);
+    {const pts=[xd,ys,xd,ysu-40,xF0+8,ysu-40,xF0+8,ysu-7];pipe(pts,5);hopV(xd,yf,5);
      if(f.wfd>0.1){cx.strokeStyle=accA(0.35+0.5*clamp(f.wfd/30,0,1));cx.lineWidth=2.5;cx.beginPath();cx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)cx.lineTo(pts[i],pts[i+1]);cx.stroke()}
      pipe([xF1-8,ysu+12,xF1-8,ysu+34],7)}
     // heater drains (step 6): HP drains cascade to the LP heater (crossing the min-flow line); LP drains down to the
@@ -1046,12 +1045,9 @@ const drawVessel=dtReal=>{
    // bypass line: down from the tee before the stop valve and across into the condenser upper shell
    cx.strokeStyle=col.panel;cx.lineWidth=14;cx.beginPath();cx.moveTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke();
    pipe([xb,ys,xb,yby,hwX0+2,yby],8);
-   // the drive steam for the feed pump turbine shares the line down to its tee
-   if(wb>0.5||f.wfd>0.1){cx.strokeStyle=`${accA(0.35+0.5*clamp((wb+f.wfd)/450,0,1))}`;cx.lineWidth=3;cx.beginPath();cx.moveTo(xb,ys+8);cx.lineTo(xb,ytee);cx.stroke()}
-   if(wb>0.5){cx.strokeStyle=`${accA(0.35+0.5*clamp(wb/450,0,1))}`;cx.lineWidth=3;cx.beginPath();cx.moveTo(xb,ytee);cx.lineTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke()}
-   // the bypass valve on the run across to the condenser, between the bypass drop and the HP extraction
-   const xbv=(xb+xe)/2;valve(xbv,yby,false,s.bp,wb>0.5);
-   mlbl('Bypass valve',xbv,yby-40);mlbl(`${pos(s.bp)}`+(wb>0.5?` · ${wb.toFixed(0)} kg/s`:''),xbv,yby-22,'center',col.ink,true);
+   if(wb>0.5){cx.strokeStyle=`${accA(0.35+0.5*clamp(wb/450,0,1))}`;cx.lineWidth=3;cx.beginPath();cx.moveTo(xb,ys+8);cx.lineTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke()}
+   const ybv=ys+100;valve(xb,ybv,true,s.bp,wb>0.5);
+   mlbl('Bypass valve',xb+18,ybv-4,'left');mlbl(`${pos(s.bp)}`+(wb>0.5?` · ${wb.toFixed(0)} kg/s`:''),xb+18,ybv+14,'left',col.ink,true);mlbl('to condenser',xb+18,ybv+32,'left');
    valve(xm1,ys,false,s.ms[0],wst>0.5);valve(xm2,ys,false,s.ms[1],wst>0.5);
    mlbl('MSIV',xm1,ys+30);mlbl(pos(s.ms[0]),xm1,ys+48,'center',col.ink,true);mlbl('MSIV',xm2,ys+30);mlbl(pos(s.ms[1]),xm2,ys+48,'center',col.ink,true);
    valve(xsv,ys,false,s.sv,wt>0.5);
