@@ -305,7 +305,7 @@ pump flow into the vessel (a small, steady makeup, from the CST).
 insertion inside `decayFrac`. Rod blocks from the rod worth minimiser / rod sequence control are
 optional.
 
-**Done** (bwr-core.js; numbers in docs/bwr.md, "Control rods"): four ganged groups (1, 2 deep, 3 startup,
+**Done** (bwr-core.js; numbers in docs/bwr.md, "Control rods"): four groups (8 rods each, moved one rod a notch at a time; 1, 2 deep, 3 startup,
 4 power), positions 00–48 in notches of 2, bottom entry; each group lowers k∞ where it covers the fuel, so
 the worth comes from the axial shape (no separate worth curve). Rated is all rods out (the fuel zoning
 profile G(z) is calibrated there, so the rated and cold-feed behaviour is unchanged). Scram: 0.2 s delay,
