@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { B, K, near, runPlant, run, rated, RATED_U, RATED_C, Q0, P0, QL0, ISO, rodsC, ALLIN } from './bwr-helpers.mjs';
 import * as CORE from '../bwr-core.js';
+import { Tsat as common_Tsat } from '../common.js';
 const WCR0 = B.WCR;
 // rated command and settings with the kinetics in charge (no fixed heat), rods where init made it critical
 const KU = s => { const u = { ...RATED_U, rods: s.core.x.slice(), crd: true }; delete u.heat; return u; };
@@ -187,4 +188,20 @@ test('hot standby: critical at 1.5 % power with the pressure regulator in A; ste
     assert.ok(lo > 0.75 && hi < 1.3, `swing bounded: ${lo}–${hi} dt=${dt}`);
     near(s.d.P / 1e6, 7.0, 0.01, `pressure dt=${dt}`);
   }
+});
+
+test('heat-up loses reactivity with the rods held: the head over the core keeps it subcooled at heat-up power', () => {
+  // groups 1 and 2 out, group 3 at 40 %, 10 MW, 20 % core flow, saturated inlet, level 14 m, 100 → 286 °C
+  const x = [1, 1, 0.4, 0], r = [];
+  for (const T of [100, 150, 200, 250, 286]) {
+    let a = 1e4, b = 8e6; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; if (common_Tsat(m) < T + 273.15) a = m; else b = m; }
+    const st = CORE.steady(10e6, 0.2 * WCR0, 0, a, x, 14.0); r.push(st.rho);
+    if (T <= 200) assert.ok(st.v.ac < 0.002, `no core voids at ${T} °C: ${st.v.ac}`);
+  }
+  for (let i = 1; i < r.length; i++) assert.ok(r[i] < r[i - 1], `reactivity falls as it heats: ${r.map(v => (v / CORE.BETA).toFixed(2)).join(' → ')} $`);
+  assert.ok(r[0] - r[r.length - 1] > 1 * CORE.BETA, `more than 1 $ lost over the heat-up`);
+  // at 0.1 MPa, under 4.7 m of still water, the core boils about 10 K above the dome's saturation temperature
+  // (less once the chimney flashes: its mixture is lighter)
+  const v = CORE.voids(0, 0.2 * WCR0, 0, 0.101325e6, CORE.STGT, 14.0);
+  near(common_Tsat(v.pc) - common_Tsat(0.101325e6), 10, 1.5, 'head subcooling at 0.1 MPa (K)');
 });

@@ -77,7 +77,7 @@ const init=o=>{
    let Qp=rp?rpHeatAt(Math.max(mg,NMIN)):0,Q=o.q??Math.max(0,Q0-Qp);
    // vented (air in the dome): the core water boils at the saturation temperature of atmospheric pressure
    const Pv=o.air?PATM:P,dha=o.air?sat(Tsat(PATM)).uf-uf:0;
-   for(let i=0;i<8;i++){dh=Math.max(0,fw*(uf-ufw)-Qp)/Math.max(W,WMIN,fw);v=voids(Q,W,dh+dha,Pv);
+   for(let i=0;i<8;i++){dh=Math.max(0,fw*(uf-ufw)-Qp)/Math.max(W,WMIN,fw);v=voids(Q,W,dh+dha,Pv,undefined,o.L);
      rc=recircInit(rp,mg,{rd:liqRho(T-dh/cp,P),rc:rf,rg,ac:v.ac,ae:v.ae,xe:v.xe});W=rc.Wc;
      Qp=rpHeat(rc,liqRho(T-dh/cp,P));if(o.q==null)Q=Math.max(0,Q0-Qp)}
    s.rc=rc;s.core=coreInit(Q,T,T-dh/cp,v,o.rods);s.core.W=W;s.core.dh=dh+dha;s.Mb=rg*voidVol(s.core);s.Mfl=0;dh0=dh}
@@ -238,12 +238,12 @@ const step=(s,u,dt)=>{
   // The core inlet is downcomer water: inlet subcooling u′ − u_dc, at the downcomer temperature.
   // Recirculation: pump breaker u.rp (true closed; undefined keeps it), MG set speed demand u.mg 0–1
   // (undefined keeps it).
-  const k=s.core,rc=s.rc,fix=Number.isFinite(u.heat),W0=k.W,gc0=k.W*k.xe;
+  const k=s.core,rc=s.rc,fix=Number.isFinite(u.heat),W0=k.W,gc0=k.W*(k.xd??k.xe);
   if(u.rp!=null)rc.on=!!u.rp;if(u.mg!=null)rc.dm=clamp(u.mg,0,1);
   // (with air in the dome the core water boils at the saturation temperature of the whole pressure)
   k.dh=Math.max(0,(Ma0>0?sat(Tsat(P)).uf:uf)-Math.min(s.udc,uf));
   const Tin=d.Tdc,lpc={rd:liqRho(Tin,P),rc:rf,rg,ac:0,ae:0,xe:0};
-  const hq=coreStep(k,{P,Tc:d.T,dh:k.dh,Tin,rods:u.rods,crd:u.crd===true,scram:!!s.scram,heat:fix?(s.scram?s.scram.P0*decayFrac(s.t-s.scram.t):u.heat):undefined},dt,
+  const hq=coreStep(k,{P,L:d.level,Tc:d.T,dh:k.dh,Tin,rods:u.rods,crd:u.crd===true,scram:!!s.scram,heat:fix?(s.scram?s.scram.P0*decayFrac(s.t-s.scram.t):u.heat):undefined},dt,
     (h,c)=>{mgStep(rc,h);lpc.ac=c.ac;lpc.ae=c.ae;lpc.xe=c.xe;loopStep(rc,lpc,h);return rc.Wc});
   const Q=hq,Qrp=rpHeat(rc,lpc.rd);
   // downcomer: the feed and the separator return (core-region water) mix into it and the core flow draws
@@ -318,9 +318,9 @@ const step=(s,u,dt)=>{
   // steam that flashing makes beyond what the core boils (a depressurisation flashes water throughout
   // the vessel: the downcomer and lower plenum too, and those bubbles have further to go), which rises
   // out with TAUF
-  // (the core's steaming is taken as the larger of its start- and end-of-step values: after a scram it falls
+  // (the core's steaming, with what its water flashes in the chimney as it rises out of the core's head (see voids), is taken as the larger of its start- and end-of-step values: after a scram it falls
   // within a step, while the vessel still boils off the stored heat, which is not flashing)
-  const gen=(e.Mv-Mv-mc)/dt,g=Math.max(0,gen-Math.max(gc0,k.W*k.xe))*TAUF;
+  const gen=(e.Mv-Mv-mc)/dt,g=Math.max(0,gen-Math.max(gc0,k.W*k.xd))*TAUF;
   s.Mfl=g+(s.Mfl-g)*Math.exp(-dt/TAUF);
   s.Mb=Math.min(sat(e.T).rg*voidVol(k)+s.Mfl,0.9*e.Mv);
   Object.assign(s,{M,U,Mv:e.Mv});s.t+=dt;
@@ -366,6 +366,8 @@ const fail=(s,k,on=true)=>{s.fail[k]=!!on};
 // why the model must stop, or '' while the state is valid
 const fault=s=>{
   const d=s.d;
+  // a prompt-critical excursion first: it is what throws the vessel out of range within the step
+  if(s.core&&s.core.pc)return 'prompt';
   if(d.err)return 'range';
   if(d.level<Z.TAF)return 'uncovered';
   if(d.level>=Z.MSL)return 'flooded';
@@ -374,7 +376,6 @@ const fault=s=>{
   if(s.Mcst>CSTM)return 'cst';
   if(s.f.Pc>PCMAX)return 'condenser';
   if(s.pool.T>TPMAX)return 'pool';
-  if(s.core.pc)return 'prompt';
   return '';
 };
 // the condensate pump suction pressure the page reads for the shutoff-head message

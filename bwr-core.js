@@ -41,23 +41,40 @@ const DSUM=DF.reduce((a,b)=>a+b,0);
 // separators (VCH, 30 m³ of mixture, illustrative) at the exit void.
 const AF=7.5,LC=Z.TAF-Z.BAF,C0=1.1,VGJ=0.25,TAUV=0.7,WMIN=100,VCH=30,NZ=24;
 const voidVol=k=>AF*LC*k.ac+VCH*k.ae;
-// voids along the core for heat Q, flow W, inlet subcooling dh (J/kg), pressure P and power shape s.
-// Returns {ac core average, ae exit, xe exit quality, zb boiling boundary (fraction of LC), a node voids,
-// hs node subcooling J/kg (0 where boiling)}. Without s: the steady shape for these conditions (steady()).
-const voids=(Q,W,dh,P,s)=>{
-  if(!s)return steady(Q,W,dh,P).v;
-  const q=sat(Tsat(P)),rg=q.rg,rf=q.rf,hfg=q.hg-q.hf,w=Math.max(W,WMIN),G=w/AF,dh1=Math.max(0,dh),Q1=Math.max(0,Q);
-  const al=x=>x>0?(x=Math.min(1,x),x/(C0*(x+(1-x)*rg/rf)+rg*VGJ/G)):0;
+// voids along the core for heat Q, flow W, inlet subcooling dh (J/kg, below saturation at the dome pressure),
+// dome pressure P, power shape s and level L (m, default the normal water level).
+// The core sits under the water and the two-phase chimney above it: the voids are worked out at the core exit
+// pressure P + g·ρ_m·(L − TAF), ρ_m the mixture density at the exit void, so the water also needs the extra
+// enthalpy h′(P_core) − h′(P) to boil. That matters at low pressure: with the dome at 0.1 MPa and the level at
+// 14 m the core boils up to about 10 K above the dome's saturation temperature (1.2 K at 1.5 MPa, 0.3 K at 7 MPa), so
+// heat-up power makes no core voids, as in a real BWR. Without the head the core boiled tens of per cent void at
+// a few per cent power near atmospheric pressure, and their collapse as the pressure rose outweighed Doppler and
+// moderator: the reactivity rose during heat-up instead of falling. The chimney above the core is at the dome
+// pressure (its own head left out): the core water flashes there, so its void ae is that of the quality xd the
+// water reaches at the dome pressure.
+// Returns {ac core average, ae chimney, xe core exit quality (at the core pressure), zb boiling boundary (fraction of LC), a node voids,
+// hs node subcooling J/kg below saturation at the dome pressure (0 where boiling), pc core exit pressure, xd the
+// quality the core water reaches at the dome pressure: what the core boils plus what flashes in the chimney}.
+// Without s: the steady shape for these conditions (steady()).
+const GRAV=9.81;
+const voids=(Q,W,dh,P,s,L=Z.NWL)=>{
+  if(!s)return steady(Q,W,dh,P,undefined,L).v;
+  const q0=sat(Tsat(P)),hf0=q0.hf,rf0=q0.rf,rg0=q0.rg,hfg0=q0.hg-q0.hf,H=Math.max(0,L-Z.TAF),w=Math.max(W,WMIN),G=w/AF,Q1=Math.max(0,Q),dh0=Math.max(0,dh);
+  const alf=(rg,rf)=>x=>x>0?(x=Math.min(1,x),x/(C0*(x+(1-x)*rg/rf)+rg*VGJ/G)):0;
+  // chimney: the water leaving the core flashes as it rises to the dome pressure, so the chimney carries the
+  // quality xd the water has at the dome pressure, at its void ae; that mixture is the head over the core
+  const xd=Q1>w*dh0?Math.min(1,(Q1-w*dh0)/(w*hfg0)):0,ae=alf(rg0,rf0)(xd);
+  const pc=P+GRAV*((1-ae)*rf0+ae*rg0)*H,q=sat(Tsat(pc)),hfg=q.hg-q.hf,dhh=Math.max(0,q.hf-hf0),dh1=dh0+dhh,al=alf(q.rg,q.rf);
   const a=new Array(NZ),hs=new Array(NZ);let c0=0,ac=0,zb=1;
   for(let i=0;i<NZ;i++){
     const c1=c0+s[i]/NZ;let m=0,h=0;
-    for(let j=0;j<4;j++){const he=Q1*(c0+(c1-c0)*(j+0.5)/4)/w-dh1;m+=al(he/hfg);h+=Math.max(0,-he)}
+    for(let j=0;j<4;j++){const he=Q1*(c0+(c1-c0)*(j+0.5)/4)/w-dh1;m+=al(he/hfg);h+=Math.max(0,-he-dhh)}
     a[i]=m/4;hs[i]=h/4;ac+=a[i]/NZ;
     if(zb===1&&Q1*c1>w*dh1&&Q1>0)zb=(i+(w*dh1/Q1-c0)/(c1-c0))/NZ;
     c0=c1;
   }
   const xe=Q1>w*dh1?Math.min(1,(Q1-w*dh1)/(w*hfg)):0;
-  return {ac,ae:al(xe),xe,zb,a,hs};
+  return {ac,ae,xe,xd,zb,a,hs,pc};
 };
 // Axial power shape (roadmap: the fix for the cold-feed response). One-group diffusion over the NZ nodes; the
 // static (eigenvalue) form, used for the steady states and the rod pattern searches, is
@@ -138,7 +155,7 @@ const BSK=0.35,STGT=(()=>{const r=[...Array(NZ)].map((_,i)=>Math.sin(Math.PI*(zc
 // warms the core inlet and makes part of the steam): G(z) from the rated shape, so the core is exactly
 // critical there
 let GZ;
-const RATED=(()=>{const q=sat(TREF),hf=q.hf,hfg=q.hg-q.hf,hfw=sat(216+273.15).hf,W=(QC+QRP)/(hfg+hf-hfw),dh=(W*(hf-hfw)-QRP)/WCR,s=[...STGT],v=voids(QC,WCR,dh,PRC,s);
+const RATED=(()=>{const q=sat(TREF),hf=q.hf,hfg=q.hg-q.hf,hfw=sat(216+273.15).hf,W=(QC+QRP)/(hfg+hf-hfw),dh=(W*(hf-hfw)-QRP)/WCR,s=[...STGT],v=voids(QC,WCR,dh,PRC,s,Z.NWL);
   const f=localFb(v.a,v.hs,fuelT(QC,TREF),TREF,s),As=Amul(s);GZ=Object.freeze(s.map((si,i)=>As[i]/(si*(1+f[i]))));
   return {dh,v,s:STGT,x:XRATED}})();
 // shape and reactivity with fixed feedback f and rods x, from shape s (converged in place); returns ρ
@@ -147,12 +164,12 @@ const shapeAt=(f,x,s,it=200)=>1-iterate(kinf(f,rodR(x)),s,it);
 const rodsFor=(f,s,r)=>{let a=0,b=1;for(let i=0;i<40;i++){const m=(a+b)/2;if(1-lam(kinf(f,rodR(seq(m))),s)<r)a=m;else b=m}return seq((a+b)/2)};
 // Steady core at heat Q to the coolant, flow W, subcooling dh, pressure P (fuel at its steady temperature),
 // rods x (array of NG, 0–1; default: along the sequence, critical): the shape, the voids and (by default)
-// the rods solved together. Returns {s, v (voids with v.s), x, rho}.
-const steady=(Q,W,dh,P,x)=>{
+// the rods solved together, level L for the head over the core (see voids). Returns {s, v (voids with v.s), x, rho}.
+const steady=(Q,W,dh,P,x,L=Z.NWL)=>{
   const Tc=Tsat(P),Tf=fuelT(Math.max(0,Q),Tc),s=[...STGT];let v,xs=x?[...x]:[...XRATED];
-  for(let i=0;i<80;i++){v=voids(Q,W,dh,P,s);const f=localFb(v.a,v.hs,Tf,Tc,s);if(!x)xs=rodsFor(f,s,0);const sp=[...s];iterate(kinf(f,rodR(xs)),sp,2);
+  for(let i=0;i<80;i++){v=voids(Q,W,dh,P,s,L);const f=localFb(v.a,v.hs,Tf,Tc,s);if(!x)xs=rodsFor(f,s,0);const sp=[...s];iterate(kinf(f,rodR(xs)),sp,2);
     let e=0;for(let j=0;j<NZ;j++){e=Math.max(e,Math.abs(sp[j]-s[j]));s[j]=0.5*(s[j]+sp[j])}if(e<1e-7&&i>4)break}
-  v=voids(Q,W,dh,P,s);const f=localFb(v.a,v.hs,Tf,Tc,s);if(!x)xs=rodsFor(f,s,0);v.s=s;return {s,v,x:xs,rho:1-lam(kinf(f,rodR(xs)),s)}};
+  v=voids(Q,W,dh,P,s,L);const f=localFb(v.a,v.hs,Tf,Tc,s);if(!x)xs=rodsFor(f,s,0);v.s=s;return {s,v,x:xs,rho:1-lam(kinf(f,rodR(xs)),s)}};
 const peak=s=>{let m=0,j=0;for(let i=0;i<NZ;i++)if(s[i]>m){m=s[i];j=i}return {pk:m,zpk:zc(j)}};
 // Steady core at heat to coolant q (W), coolant temperature Tc, voids v (from voids() without a shape, so
 // with v.s, v.a, v.hs), rods x (array of NG, 0–1): fission power n with the decay groups at equilibrium (long
@@ -167,14 +184,14 @@ const coreInit=(q,Tc,Tin,v,x)=>{
     // eigenvalue shape at SRC/β)
     let ph=r<0?tri(F,1,Array(NZ).fill(SRC)):null;if(!ph||!ph.every(v=>v>0&&isFinite(v)))ph=s.map(v=>v*SRC/BETA);
     const n=ph.reduce((p,v)=>p+v,0)/NZ;for(let j=0;j<NZ;j++)s[j]=ph[j]/n;
-    return {...base,n,c:BI.map(b=>b*n),cz:BI.map(b=>ph.map((v,j)=>b*F[j]*v)),D:DF.map(()=>0),Tf:Tc,x:xs,ac:0,ae:0,xe:0,zb:1,s,a,hs,f,...peak(s),
+    return {...base,n,c:BI.map(b=>b*n),cz:BI.map(b=>ph.map((v,j)=>b*F[j]*v)),D:DF.map(()=>0),Tf:Tc,x:xs,ac:0,ae:0,xe:0,xd:0,zb:1,s,a,hs,f,...peak(s),
       rho:-SRC/n,q:n}}
   const n=q/(1+DSUM),c=BI.map(b=>b*n),D=DF.map(f=>f*n),Tf=fuelT(q,Tc),f=localFb(a,hs,Tf,Tc,s);
   let xs;if(x){xs=[...x];shapeAt(f,xs,s)}else xs=rodsFor(f,s,-SRC/n);
   const F=kinf(f,rodR(xs)),cz=BI.map(b=>s.map((si,j)=>b*F[j]*si*n));
-  return {...base,n,c,cz,D,Tf,x:xs,ac:v.ac,ae:v.ae,xe:v.xe,zb:v.zb,s,a,hs,f,...peak(s),rho:1-lam(F,s),q};
+  return {...base,n,c,cz,D,Tf,x:xs,ac:v.ac,ae:v.ae,xe:v.xe,xd:v.xd,zb:v.zb,s,a,hs,f,...peak(s),rho:1-lam(F,s),q};
 };
-// Advance the core by dt in substeps of at most HSUB. inp: {P dome pressure, Tc coolant (saturation)
+// Advance the core by dt in substeps of at most HSUB. inp: {P dome pressure, L level (m; for the head over the core, see voids), Tc coolant (saturation)
 // temperature, dh core inlet subcooling J/kg, Tin inlet temperature, rods array of NG 0–1 group position
 // demands (undefined: stay), crd true while the CRD pump supplies drive water (otherwise the rods cannot be
 // moved; the scram still works on the accumulators), scram true while scrammed, heat W fixed heat to coolant (test hook:
@@ -218,9 +235,9 @@ const coreStep=(k,inp,dt,flow)=>{
       q=Pt-MCF*(k.Tf-Tf0)/h;k.q=Pt;
     }
     qs+=q;
-    const W=flow(h,k),v=voids(q,W,inp.dh,inp.P,k.s),e=1-Math.exp(-h/TAUV);
+    const W=flow(h,k),v=voids(q,W,inp.dh,inp.P,k.s,inp.L),e=1-Math.exp(-h/TAUV);
     let ac=0;for(let i=0;i<NZ;i++){k.a[i]+=(v.a[i]-k.a[i])*e;ac+=k.a[i]/NZ}
-    k.hs=v.hs;k.ac=ac;k.ae+=(v.ae-k.ae)*e;k.xe=v.xe;k.zb=v.zb;k.W=W;
+    k.hs=v.hs;k.pcx=v.pc;k.ac=ac;k.ae+=(v.ae-k.ae)*e;k.xe=v.xe;k.xd=v.xd;k.zb=v.zb;k.W=W;
     // new feedback; with the fixed-heat hook (no kinetics) the shape follows it quasi-statically
     k.f=localFb(k.a,k.hs,k.Tf,inp.Tc,k.s);if(fix)iterate(kinf(k.f,R),k.s,2);
   }
@@ -229,6 +246,6 @@ const coreStep=(k,inp,dt,flow)=>{
   if(!fix){const r=k.n/n0;k.per=r>0&&Math.abs(Math.log(r))>1e-9?dt/Math.log(r):Infinity}
   return qs/N;
 };
-export {NZ,M2,DEXT,BSK,STGT,GZ,steady,localFb,peak,VCH,voidVol,QC,PRC,WCR,LAM,BF,BETA,LAMBDA,BI,SRC,AV,AD,AM,TREF,MCF,RF,DL,DF,DSUM,AF,LC,C0,VGJ,TAUV,WMIN,
+export {GRAV,NZ,M2,DEXT,BSK,STGT,GZ,steady,localFb,peak,VCH,voidVol,QC,PRC,WCR,LAM,BF,BETA,LAMBDA,BI,SRC,AV,AD,AM,TREF,MCF,RF,DL,DF,DSUM,AF,LC,C0,VGJ,TAUV,WMIN,
   NG,NPOS,NOTCH,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,HSUB,RATED,cov,rodR,kinf,seq,rodsFor,shapeAt,lam,iterate,
   voids,fuelT,coreInit,coreStep};

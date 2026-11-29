@@ -316,7 +316,9 @@ test('startup heat-up with the valve shut: pressure and level rise at the expect
   runPlant(s, { heat: 30e6, ...NOFEED, cv: 0, srv: [] }, 3600, 2);
   const rate = (s.d.T - T0);
   assert.ok(rate > 45 && rate < 75, `heat-up ${rate} K/h at 30 MW (water and vessel steel)`);
-  assert.ok(s.d.level > L0 + 0.5, `thermal expansion raises the level: ${s.d.level}`);
+  // (no core voids at 30 MW under the water's head: the rise is the water's expansion alone)
+  assert.ok(s.d.level > L0 + 0.4, `thermal expansion raises the level: ${s.d.level}`);
+  assert.ok(s.core.ac < 0.005, `no core voids at heat-up power: ${s.core.ac}`);
   assert.ok(s.d.P > 0.45e6, `pressurised: ${MPa(s.d.P)}`);
 });
 
