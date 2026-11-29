@@ -2,9 +2,10 @@
 // valves, the safety/relief valves (SRVs) and the steam nozzle flow factor. Pure functions, no DOM. An ES module; imports common.js. See docs/bwr.md.
 import {sat,Tsat,hLiq} from './common.js';
 // rated conditions (generic BWR/4 class): core thermal power QR, dome pressure PR, feedwater 216 °C;
-// rated steam flow WR from the heat balance
-const QR=3293e6,PR=7.0e6,TFR=216+273.15;
-const WR=QR/(sat(Tsat(PR)).hg-hLiq(TFR,PR));
+// rated steam flow WR from the heat balance: the core's heat plus the recirculation pump's QRP (its shaft
+// power at rated, bwr-recirc.js; a test checks the two agree). The feed pump's heat is in the 216 °C.
+const QR=3293e6,PR=7.0e6,TFR=216+273.15,QRP=10.7e6;
+const WR=(QR+QRP)/(sat(Tsat(PR)).hg-hLiq(TFR,PR));
 // ---- main steam line and turbine valves ----
 // Dome → main steam line → inboard MSIV → outboard MSIV → header (the throttle) → turbine stop valve →
 // turbine control valve → turbine stub; a bypass valve from the header straight to the condenser.
@@ -31,18 +32,20 @@ const MSRATE=0.25,SVCLOSE=5,SVOPEN=0.2,CVRATE=0.2,BPRATE=2;
 // v {ms:[a1,a2], sv, cv, bp}; Pl0 the last header pressure (kept while the header is shut in at both ends);
 // sj (optional) the steam jet air ejector's motive steam draw at header pressure Pl (kg/s), a third outlet of
 // the header beside the turbine and the bypass, so it has steam whenever the MSIVs are open.
-// Returns {Pl, w line flow, wt turbine, wb bypass, wsj air ejector} (kg/s); w = wt + wb + wsj exactly.
-const steamLine=(P,pc,v,Pl0=P,sj)=>{
-  const g1=v.ms[0]**2,g2=v.ms[1]**2,K=KT*v.sv*fcv(v.cv)+KB*v.bp,none={w:0,wt:0,wb:0,wsj:0},out=K>0||!!sj;
+// fd (optional) the feed pump turbine's drive steam draw at Pl, a fourth outlet the same way.
+// Returns {Pl, w line flow, wt turbine, wb bypass, wsj air ejector, wfd drive steam} (kg/s); w = wt + wb + wsj + wfd exactly.
+const steamLine=(P,pc,v,Pl0=P,sj,fd)=>{
+  const g1=v.ms[0]**2,g2=v.ms[1]**2,K=KT*v.sv*fcv(v.cv)+KB*v.bp,none={w:0,wt:0,wb:0,wsj:0,wfd:0},out=K>0||!!sj||!!fd;
   if(!(g1>0&&g2>0))return {Pl:out?pc:Math.min(P,Math.max(pc,Pl0)),...none};
   if(!out||!(P>pc))return {Pl:P,...none};
-  const Rs=RL+RM/g1+RM/g2,ws=Pl=>sj?sj(Pl):0,g=Pl=>Math.sqrt((P*P-Pl*Pl)/Rs)-K*Pl*subF(Pl,pc)-ws(Pl);
+  const Rs=RL+RM/g1+RM/g2,ws=Pl=>(sj?sj(Pl):0)+(fd?fd(Pl):0),g=Pl=>Math.sqrt((P*P-Pl*Pl)/Rs)-K*Pl*subF(Pl,pc)-ws(Pl);
   let a=pc,b=P;for(let i=0;i<50;i++){const m=(a+b)/2;if(g(m)>0)a=m;else b=m}
-  const Pl=(a+b)/2,wsj=ws(Pl),wv=K*Pl*subF(Pl,pc),wt=KT*v.sv*fcv(v.cv)*Pl*subF(Pl,pc);
-  return {Pl,w:wv+wsj,wt,wb:wv-wt,wsj};
+  const Pl=(a+b)/2,wsj=sj?sj(Pl):0,wfd=fd?fd(Pl):0,wv=K*Pl*subF(Pl,pc),wt=KT*v.sv*fcv(v.cv)*Pl*subF(Pl,pc);
+  return {Pl,w:wv+wsj+wfd,wt,wb:wv-wt,wsj,wfd};
 };
 // control valve lift that passes w − wsj (kg/s) to the turbine at dome pressure P, MSIVs and stop valve open,
-// bypass shut (choked), with wsj (default none) going to the air ejector; null if wide open would not pass it
+// bypass shut (choked), with wsj (default none) going to the air ejector and the feed pump turbine; null if
+// wide open would not pass it
 const cvPos=(w,P,wsj=0)=>{const Pl=Math.sqrt(P*P-RS0*w*w),f=(w-wsj)/(KT*Pl);return Pl>0&&f<=1?fcvInv(Math.max(0,f)):null};
 // valve travel: each moves toward its target at its stroke rate. u.trip is the hook for reactor
 // protection (bwr-rps.js): trip.turbine shuts the stop valve, trip.msiv the MSIVs, trip.bypass the bypass
@@ -81,5 +84,5 @@ const srvStep=(spr,man,P)=>{
   let wsrv=0,nsrv=0;open.forEach((o,i)=>{if(o){wsrv+=wSRV(i,P);nsrv++}});
   return {open,wsrv,nsrv};
 };
-export {QR,PR,TFR,WR,SRV,NV,PB,BD,psig,lbh,subF,wSRV,srvStep,
+export {QR,QRP,PR,TFR,WR,SRV,NV,PB,BD,psig,lbh,subF,wSRV,srvStep,
   DPL,PL0,RS0,RM,RL,VWO,KT,BPF,KB,fcv,fcvInv,MSRATE,SVCLOSE,SVOPEN,CVRATE,BPRATE,steamLine,cvPos,valveStep};

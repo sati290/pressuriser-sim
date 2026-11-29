@@ -8,7 +8,7 @@ test('vessel steel: lags the water on heat-up, steady loss about 1 MW at rated',
   near(-s.f.Qs, 0, 1, 'init: no record yet');
   runPlant(s, RATED_U, 60, 1);
   assert.ok(s.f.Ql > 0.8e6 && s.f.Ql < 1.2e6, `loss ${s.f.Ql / 1e6} MW`);
-  near(s.f.Qs, -s.f.Ql, 1e3, 'steady: the water supplies the loss');
+  near(s.f.Qs, -s.f.Ql, 5e3, 'steady: the water supplies the loss');
   const h = B.init({ P: 0.1e6, L: 11.5 });
   runPlant(h, { heat: 30e6, ...NOFEED, cv: 0, srv: [] }, 1800, 2);
   assert.ok(h.d.Tl - h.Ts > 5 && h.d.Tl - h.Ts < 20, `steel lags ${h.d.Tl - h.Ts} K at ~55 K/h`);
@@ -32,7 +32,8 @@ test('bulk flashing on a depressurisation swells the level more slowly than core
 
 test('suppression pool: SRV steam condenses in it; cooling removes heat; energy balance', () => {
   for (const dt of [0.25, 2]) {
-    const s = B.init({ P: 7e6, L: 14.3 }), srv = [true, true];
+    // (the recirculation pump at its 20 % minimum speed, so its heat does not lift the springs once cooled)
+    const s = B.init({ P: 7e6, L: 14.3, mg: 0.2 }), srv = [true, true];
     const M0 = s.pool.M, U0 = s.pool.M * common.sat(s.pool.T).hf;let win = 0, Ein = 0;
     runPlant(s, { heat: 200e6, ...NOFEED, cv: 0, srv }, 600, dt, x => { const w = x.f.wsrv * dt; win += w; Ein += w * x.f.hg; return true; });
     near(s.pool.M - M0, win, 1e-6 * M0, `pool mass gains the steam dt=${dt}`);

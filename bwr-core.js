@@ -7,6 +7,7 @@
 // are round generic beginning-of-cycle values, illustrative, not from one plant's data.
 import {sat,Tsat,clamp} from './common.js';
 import {Z} from './bwr-vessel.js';
+import {QRP} from './bwr-steam.js';
 // rated thermal power, dome pressure and core flow (BWR/4 class: 3293 MW, 7.0 MPa, 12,900 kg/s ≈ 102 Mlb/h)
 const QC=3293e6,PRC=7.0e6,WCR=12900;
 // six delayed-neutron groups: decay constants (1/s) and fractions of β
@@ -133,10 +134,11 @@ const fuelT=(q,Tc)=>Tc+q*RF;
 // the generic rated shape: chopped sine with zeros DEXT beyond the fuel, skewed to the bottom by BSK
 const BSK=0.35,STGT=(()=>{const r=[...Array(NZ)].map((_,i)=>Math.sin(Math.PI*(zc(i)*LC+DEXT)/(LC+2*DEXT))*(1+BSK*(1-2*zc(i))));
   const m=r.reduce((a,b)=>a+b,0)/NZ;return Object.freeze(r.map(v=>v/m))})();
-// rated design (feed at 216 °C mixed into the core flow, all rods out): G(z) from the rated shape, so the
-// core is exactly critical there
+// rated design (feed at 216 °C mixed into the core flow, all rods out; the recirculation pump's heat QRP
+// warms the core inlet and makes part of the steam): G(z) from the rated shape, so the core is exactly
+// critical there
 let GZ;
-const RATED=(()=>{const q=sat(TREF),hf=q.hf,hfg=q.hg-q.hf,hfw=sat(216+273.15).hf,W=QC/(hfg+hf-hfw),dh=W*(hf-hfw)/WCR,s=[...STGT],v=voids(QC,WCR,dh,PRC,s);
+const RATED=(()=>{const q=sat(TREF),hf=q.hf,hfg=q.hg-q.hf,hfw=sat(216+273.15).hf,W=(QC+QRP)/(hfg+hf-hfw),dh=(W*(hf-hfw)-QRP)/WCR,s=[...STGT],v=voids(QC,WCR,dh,PRC,s);
   const f=localFb(v.a,v.hs,fuelT(QC,TREF),TREF,s),As=Amul(s);GZ=Object.freeze(s.map((si,i)=>As[i]/(si*(1+f[i]))));
   return {dh,v,s:STGT,x:XRATED}})();
 // shape and reactivity with fixed feedback f and rods x, from shape s (converged in place); returns ρ

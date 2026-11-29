@@ -7,7 +7,7 @@ test('rated: the downcomer is about 9 K subcooled, the core region saturated; in
   const s = rated(), q = common.sat(s.d.T), uf = q.uf, ufw = common.hLiq(TFW, P0) - P0 / common.liqRho(TFW, P0);
   near(s.d.sub, 0, 1e-4, 'core region saturated');
   assert.ok(s.d.subdc > 7 && s.d.subdc < 11, `downcomer subcooling ${s.d.subdc} K`);
-  near(s.f.dhin, s.f.fw * 0 + B.WR * (uf - ufw) / s.f.Wc, 300, 'inlet subcooling = fw·(u′ − u_fw)/W');
+  near(s.f.dhin, (B.WR * (uf - ufw) - s.f.Qrp) / s.f.Wc, 300, 'inlet subcooling = (fw·(u′ − u_fw) − recirculation pump heat)/W');
   for (const dt of [0.25, 2]) { const r = runPlant(rated(), RATED_U, 300, dt); near(r.d.subdc, s.d.subdc, 0.05, `steady dt=${dt}`); }
 });
 
@@ -33,7 +33,7 @@ test('mass and energy are conserved with the kinetics, recirculation and downcom
   for (const dt of [0.25, 2]) {
     const s = rated(), c = { ...RATED_C(), rods: rodsC(s), mg: 100, wset: 100, rp: true }; delete c.heat; c.auto.mg = true; c.auto.cv = false; c.auto.bp = false;
     const k = K.init(c); let m = s.M, e = s.U;
-    const acc = x => { const f = x.f; m += (f.fw - f.wrw - f.wst - f.wsrv) * dt; e += (f.Q + f.Qs + f.fw * f.hfw - f.wrw * f.hrw - (f.wst + f.wsrv) * f.hg) * dt; return true; };
+    const acc = x => { const f = x.f; m += (f.fw - f.wrw - f.wst - f.wsrv) * dt; e += (f.Q + f.Qrp + f.Qs + f.fw * f.hfw - f.wrw * f.hrw - (f.wst + f.wsrv) * f.hg) * dt; return true; };
     run(s, k, c, 60, dt, acc); c.cv = 0;
     run(s, k, c, 2, dt, acc); B.scram(s); c.rods = ALLIN();
     run(s, k, c, 300, dt, acc);

@@ -31,12 +31,12 @@ test('stage pressures: rated points, Stodola fall with flow, the condenser press
   near(K.MWR / (B.PGR * B.WR / B.WTR), 1, 0.005, 'MW per unit of rated steam');
 });
 
-test('rated: on the grid at 1800 rpm, about 1110 MWe, steady at dt 0.25 and 2 s', () => {
+test('rated: on the grid at 1800 rpm, about 1090 MWe (the feed pump turbine’s steam bypasses the main turbine), steady at dt 0.25 and 2 s', () => {
   for (const dt of [0.25, 2]) {
     const [s, c, k] = ratedA();
     run(s, k, c, 300, dt);
     assert.equal(s.tg.brk, true); near(s.tg.w, 1, 0, 'grid speed');
-    near(s.f.Pgen / 1e6, 1110, 10, `gross output dt=${dt}`);
+    near(s.f.Pgen / 1e6, 1090, 10, `gross output dt=${dt}`);
     near(s.d.P / 1e6, 7, 0.005, `pressure dt=${dt}`);
     // all rods out leaves the power 0.3 % under init's heat balance (tests/bwr-core.test.mjs), the first stage with it
     near(s.f.p1 / 1e6, 5.88, 0.03, `first stage dt=${dt}`);
@@ -93,7 +93,7 @@ test('load set: the control valve follows it, the bypass takes the rest, pressur
     assert.ok(s.f.wb > 350, `bypass ${s.f.wb} dt=${dt}`);
     assert.ok(s.f.pe < 1.9e6 && s.f.pe > 1.6e6, `HP extraction falls with the turbine flow: ${s.f.pe} dt=${dt}`);
     c.mw = 1200; run(s, k, c, 300, dt);
-    near(s.f.Pgen / 1e6, 1110, 10, `back dt=${dt}`);
+    near(s.f.Pgen / 1e6, 1090, 10, `back dt=${dt}`);
     assert.ok(s.f.wb < 1, 'bypass shut');
     assert.equal(s.rps.log.length, 0, 'no trip');
   }

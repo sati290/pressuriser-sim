@@ -45,7 +45,7 @@ const FWMAX=2500,MKMAX=100;
 // bwr-steam.js (the tests check): rated steam WR, rated throttle pressure PL0, turbine valve constant KT,
 // bypass capacity BPF of rated.
 const KP=3.4e-6,TIP=30;
-const WR=1788.0622120891583,PL0=6.7e6,KT=2.815429037009538e-4,BPF=0.25;
+const WR=1793.872192553584,PL0=6.7e6,KT=2.8245772576885545e-4,BPF=0.25;
 const fcvInv=f=>1-(1-clamp(f,0,1))**(2/3),fcv=x=>1-(1-clamp(x,0,1))**1.5;
 // Speed/load channel of the EHC, the third limit on the control valves beside the pressure regulator and
 // the load limit (the valves take the lowest of the three; the bypass the rest of the pressure regulator's
@@ -58,7 +58,7 @@ const fcvInv=f=>1-(1-clamp(f,0,1))**(2/3),fcv=x=>1-(1-clamp(x,0,1))**1.5;
 // constant HIN 5 s in the plant) against the controller's step, so the governor's gain is cut to HIN/dt at
 // large steps (2.5 at the page's 2 s step: 40 % droop), which keeps the loop stable. Must match
 // bwr-sim.js: NR, HIN, MWR (the tests check). Illustrative settings.
-const NR=1800,HIN=5,MWR=1115e6,LRATE=5e6,TIMW=20,DROOP=0.05,ACC=0.005;
+const NR=1800,HIN=5,MWR=1117e6,LRATE=5e6,TIMW=20,DROOP=0.05,ACC=0.005;
 // flow fraction of rated that the control valve passes at lift x at the rated throttle pressure
 const cvFlow=x=>KT*PL0*fcv(x)/WR,cvLift=D=>fcvInv(D*WR/(KT*PL0));
 // feedwater, three-element: main steam flow (feedforward) + PI on the level error, 800 kg/s per m,

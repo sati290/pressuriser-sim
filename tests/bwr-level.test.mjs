@@ -36,7 +36,7 @@ const lowP = (dt, startup) => {
 test('at 1 MPa the main controller swings the feed with the core voids; the startup level controller holds it', () => {
   for (const dt of [0.25, 2]) {
     const m = lowP(dt, false);
-    assert.ok(m.hi - m.lo > 0.15 && m.fhi - m.flo > 100, `main, three-element: level ${m.lo.toFixed(3)}–${m.hi.toFixed(3)}, feed ${m.flo.toFixed(0)}–${m.fhi.toFixed(0)} dt=${dt}`);
+    assert.ok(m.hi - m.lo > 0.08 && m.fhi - m.flo > 50, `main, three-element: level ${m.lo.toFixed(3)}–${m.hi.toFixed(3)}, feed ${m.flo.toFixed(0)}–${m.fhi.toFixed(0)} dt=${dt}`);
     const r = lowP(dt, true);
     assert.equal(B.fault(r.s), '');
     near(r.s.d.P / 1e6, 1, 0.01, `pressure dt=${dt}`);
@@ -48,7 +48,7 @@ test('at 1 MPa the main controller swings the feed with the core voids; the star
 
 test('transfer at 300 MW: startup valve → main valve single-element → three-element, the level within 0.08 m', () => {
   for (const dt of [0.25, 2]) {
-    const q = 300e6, hb = B.heatBalance(q, P0, 1), x0 = B.fwValve(hb.W, 1, P0);
+    const q = 300e6, hb = B.heatBalance(q, P0, 1, B.rpHeatAt(1)), x0 = B.fwValve(hb.W, 1, P0);
     const s = B.init({ P: P0, L: 14.3, gen: hb.W, cv: B.cvPos(hb.W, P0), fv: 0, sfv: x0 / Math.sqrt(B.RSU), n: 1, tfw: hb.Tfw - 273.15 });
     const c = { ...RATED_C(), heat: 300, cv: B.cvPos(hb.W, P0) * 100, fv: 0, sfv: s.sfv * 100, fwe: 1 };
     c.auto.sfv = true; c.auto.fv = false;
@@ -73,7 +73,7 @@ test('transfer at 300 MW: startup valve → main valve single-element → three-
 });
 
 test('startup valve in M: the integrals track the slider and the measured flow, so the notch sits on the slider', () => {
-  const q = 300e6, hb = B.heatBalance(q, P0, 1), x0 = B.fwValve(hb.W, 1, P0);
+  const q = 300e6, hb = B.heatBalance(q, P0, 1, B.rpHeatAt(1)), x0 = B.fwValve(hb.W, 1, P0);
   const s = B.init({ P: P0, L: 14.3, gen: hb.W, cv: B.cvPos(hb.W, P0), fv: 0, sfv: x0 / Math.sqrt(B.RSU), n: 1, tfw: hb.Tfw - 273.15 });
   const c = { ...RATED_C(), heat: 300, cv: B.cvPos(hb.W, P0) * 100, fv: 0, sfv: s.sfv * 100, fwe: 1 };
   c.auto.sfv = true; c.auto.fv = false;

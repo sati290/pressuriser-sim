@@ -10,11 +10,11 @@ test('rated split: condensate pump, polisher, LP heater, drains pumped forward, 
     assert.ok(f.Ps > 2.3e6 && f.Ps < 2.5e6, `feed pump suction ${f.Ps} dt=${dt}`);
     assert.ok(f.Pcd > f.Ps + 0.08e6 && f.Pcd < B.HC0, `polisher and LP heater drop: ${f.Pcd - f.Ps} dt=${dt}`);
     near(f.wcp + f.wd, f.fw, 1e-6, `condensate + pumped drains = feed flow with the min-flow valve shut dt=${dt}`);
-    // 0.1 kg/s short: the extraction pressures see the air in the condenser (0.26 kPa over the design
+    // 0.3 kg/s short: the extraction pressures see the air in the condenser (0.28 kPa over the design
     // exhaust pressure), so the drain valves at their design opening pass slightly more than the shells take
-    near(f.wd, f.ws + f.wsl, 0.15, `all the extraction steam comes back as drains dt=${dt}`);
+    near(f.wd, f.ws + f.wsl, 0.35, `all the extraction steam comes back as drains dt=${dt}`);
     near(f.Tlp - 273.15, 126.5, 0.3, `LP heater outlet dt=${dt}`);
-    near(f.Tm - 273.15, 127.4, 0.1, `the hotter drains raise the HP heater inlet dt=${dt}`);
+    near(f.Tm - 273.15, 127.6, 0.1, `the hotter drains (and the drain pump's heat) raise the feed pump suction dt=${dt}`);
     near(f.Tfw - 273.15, 216, 0.05, `HP heater outlet dt=${dt}`);
     assert.ok(f.ws > 400 && f.ws < 440, `HP extraction ${f.ws} dt=${dt}`);
     // the cascaded HP drains flash in the LP shell and do much of its heating
@@ -24,7 +24,7 @@ test('rated split: condensate pump, polisher, LP heater, drains pumped forward, 
     assert.equal(f.phi, 1, 'no cavitation at rated');
     // the second extraction does more work in the turbine, and the drains keep their heat out of the
     // condenser: about 1130 MWe (920 with one stage, 1046 with two and drains to the condenser)
-    assert.ok(f.Pgen > 1100e6 && f.Pgen < 1160e6, `gross output ${f.Pgen / 1e6} dt=${dt}`);
+    assert.ok(f.Pgen > 1080e6 && f.Pgen < 1140e6, `gross output (less the feed pump turbine's steam) ${f.Pgen / 1e6} dt=${dt}`);
     near((f.Qc + f.Pgen / B.ETAG) / Q0, 1, 0.01, `heat balance closes dt=${dt}`);
   }
 });
@@ -109,7 +109,8 @@ const AUTO_ALL = () => ({ ...RATED_C(), exl: 100, auto: { ...RATED_C().auto, rv:
 
 test('heater drains: HP cascades to LP, drains pumped forward; level control in A holds both shells through a load step', () => {
   near(B.WDD, B.WSD + B.WSLD, 1e-9, 'design drains: both extractions');
-  near(B.THPI - 273.15, 127.4, 0.1, 'HP heater design inlet: LP outlet mixed with the drains');
+  near(B.TMD - 273.15, 127.6, 0.1, 'feed pump suction at design: LP outlet mixed with the drains (the pumps warm both a little)');
+  near(B.THPI - B.TMD, 1.04, 0.05, 'HP heater design inlet: the feed pump warms the feed about 1 K');
   near(B.heaterT(B.WTR, 1, B.WR) - 273.15, 216, 0.01, 'steady train at rated');
   for (const dt of [0.25, 2]) {
     const c = AUTO_ALL(), s = rated(), k = K.init(c);

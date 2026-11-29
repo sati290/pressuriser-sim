@@ -7,11 +7,12 @@ import { B, K, near, MPa, run, runPlant, rated, RATED_U, RATED_C, OPEN, ISO, CV0
 const line = (P, v, pc = 7e3) => B.steamLine(P, pc, { ms: [1, 1], sv: 1, cv: 0, bp: 0, ...v });
 
 test('steam line: 0.3 MPa to the throttle at rated, control valve about 87 % open, 105 % wide open, bypass 25 %', () => {
-  const r = B.steamLine(P0, 7e3, { ms: [1, 1], sv: 1, cv: CV0, bp: 0 }, P0, () => B.WSJ);
-  near(r.w, W0, 1e-6, 'rated flow at the rated lift, with the air ejector');
-  near(r.wt, W0 - B.WSJ, 1e-6, 'turbine flow: the air ejector takes its motive steam off the header');
+  const r = B.steamLine(P0, 7e3, { ms: [1, 1], sv: 1, cv: CV0, bp: 0 }, P0, () => B.WSJ, () => B.fpSteam(W0));
+  near(r.w, W0, 1e-6, 'rated flow at the rated lift, with the air ejector and the feed pump turbine');
+  near(r.wfd, B.fpSteam(W0), 1e-9, 'feed pump turbine drive steam');
+  near(r.wt, W0 - B.WSJ - B.fpSteam(W0), 1e-6, 'turbine flow: the air ejector and the feed pump turbine take their steam off the header');
   near(MPa(P0 - r.Pl), 0.3, 1e-6, 'dome-to-throttle drop');
-  assert.ok(CV0 > 0.85 && CV0 < 0.9, `rated lift ${CV0}`);
+  assert.ok(CV0 > 0.82 && CV0 < 0.87, `rated lift ${CV0} (the feed pump turbine's steam does not pass the valve)`);
   near(line(P0, { cv: 1 }).w / B.WR, 1.05, 1e-6, 'valves wide open');
   near(B.KB * B.PL0 / B.WR, 0.25, 1e-12, 'bypass capacity at the rated throttle pressure');
   const b = line(P0, { sv: 0, cv: 1, bp: 1 });
@@ -60,7 +61,7 @@ test('rated with everything in A at dt 0.25 and 2 s: control valve about 87 %, b
     near(MPa(s.f.Pl), 6.7, 0.003, `header dt=${dt}`);
     near(s.cv, CV0, 0.003, `control valve dt=${dt}`);
     assert.equal(s.f.wb, 0, `bypass shut dt=${dt}`);
-    near(s.f.wt + s.f.wsj, W0, 2, `turbine flow plus the air ejector's motive steam dt=${dt}`);
+    near(s.f.wt + s.f.wsj + s.f.wfd, W0, 2, `turbine flow plus the air ejector's motive steam and the feed pump turbine's drive steam dt=${dt}`);
     near(s.d.level, 14.3, 0.01, `level dt=${dt}`);
   }
 });
@@ -136,7 +137,7 @@ test('mass and energy: vessel + hotwell + condenser with the bypass open', () =>
   const s = rated();
   let m = s.M, u = s.U, tot = s.M + s.Mh + s.cd.Ms + s.Mhs + s.Mls;
   runPlant(s, { ...RATED_U, cv: 0.5, bp: 0.7, mu: 0.1, srv: [true] }, 300, 1, x => {
-    const f = x.f; m += f.fw - f.wst - f.wsrv; u += f.Q + f.Qs + f.fw * f.hfw - (f.wst + f.wsrv) * f.hg; tot += f.mk - f.wsrv; return true;
+    const f = x.f; m += f.fw - f.wst - f.wsrv; u += f.Q + f.Qrp + f.Qs + f.fw * f.hfw - (f.wst + f.wsrv) * f.hg; tot += f.mk - f.wsrv; return true;
   });
   assert.ok(s.f.wb > 200 && s.f.wt > 500, `both paths flowing: ${s.f.wb}, ${s.f.wt}`);
   near(s.M, m, 1e-3, 'vessel mass'); near(s.U, u, 1e-9 * Math.abs(u), 'vessel energy');
