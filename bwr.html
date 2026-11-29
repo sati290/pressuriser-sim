@@ -892,12 +892,16 @@ const drawVessel=dtReal=>{
     // a vertical pipe of width w passing over a horizontal one at (x, y): gaps mark that they are not joined
     const hopV=(x,y,w)=>{cx.strokeStyle=col.panel;cx.lineWidth=w+4;cx.beginPath();cx.moveTo(x,y-9);cx.lineTo(x,y+9);cx.stroke();pipe([x,y-9,x,y+9],w);
       cx.strokeStyle=col.panel;cx.lineWidth=3;cx.beginPath();cx.moveTo(x-w/2-2.5,y-6);cx.lineTo(x-w/2-2.5,y+6);cx.moveTo(x+w/2+2.5,y-6);cx.lineTo(x+w/2+2.5,y+6);cx.stroke()};
+    // the same with the horizontal line on top: the vertical line breaks
+    const hopH=(x,y,w)=>{cx.strokeStyle=col.panel;cx.lineWidth=w+4;cx.beginPath();cx.moveTo(x-9,y);cx.lineTo(x+9,y);cx.stroke();pipe([x-9,y,x+9,y],w);
+      cx.strokeStyle=col.panel;cx.lineWidth=3;cx.beginPath();cx.moveTo(x-6,y-w/2-2.5);cx.lineTo(x+6,y-w/2-2.5);cx.moveTo(x-6,y+w/2+2.5);cx.lineTo(x+6,y+w/2+2.5);cx.stroke()};
     // the min-flow line crosses the LP extraction
     pipe([xr,ymf,hwX0-16,ymf,hwX0-16,hwT-16,hwX0,hwT-16],5);hopV(xle,ymf,5);
     // feed pump turbine drive steam: from the header down past the feed line to the turbine beside the feed
     // pump (its exhaust goes to the condenser); orange while it draws steam
-    {const pts=[xd,ys,xd,ysu-40,xF0+8,ysu-40,xF0+8,ysu-7];pipe(pts,5);hopV(xd,yf,5);
+    {const pts=[xd,ys,xd,ysu-40,xF0+8,ysu-40,xF0+8,ysu-7];pipe(pts,5);
      if(f.wfd>0.1){cx.strokeStyle=accA(0.35+0.5*clamp(f.wfd/30,0,1));cx.lineWidth=2.5;cx.beginPath();cx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)cx.lineTo(pts[i],pts[i+1]);cx.stroke()}
+     hopH(xd,yf,10);
      pipe([xF1-8,ysu+12,xF1-8,ysu+34],7)}
     // heater drains (step 6): HP drains cascade to the LP heater (crossing the min-flow line); LP drains down to the
     // drain tank, then the drain pump and its valve into the condensate line just before the feed pump
