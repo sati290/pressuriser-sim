@@ -825,9 +825,12 @@ const drawVessel=dtReal=>{
   const lbl=(t,x,y,c,b)=>{cx.font=(b?'600 15px':'13px')+' Geist,system-ui,sans-serif';cx.fillStyle=c;cx.fillText(t,x,y)};
   // valve symbol (bow tie) at x,y; vertical when v; open fraction a fills it hollow (open) to solid (shut). Only
   // the switched valves (ck) can be clicked; the others (moved by a slider) are drawn faint so they don't look clickable
-  const valve=(x,y,v,a,flow,k=1,ck=false)=>{const w=12*k,h=9*k;cx.save();if(!ck)cx.globalAlpha=0.4;cx.beginPath();
+  const valve=(x,y,v,a,flow,k=1,ck=false)=>{const w=12*k,h=9*k;cx.save();cx.beginPath();
     if(v){cx.moveTo(x-h,y-w);cx.lineTo(x+h,y-w);cx.lineTo(x-h,y+w);cx.lineTo(x+h,y+w)}else{cx.moveTo(x-w,y-h);cx.lineTo(x+w,y+h);cx.lineTo(x+w,y-h);cx.lineTo(x-w,y+h)}
-    cx.closePath();cx.fillStyle=a>0.001?col.panel:col.ink;cx.fill();cx.lineWidth=k<1?1.5:2;cx.lineJoin='miter';cx.strokeStyle=flow?col.acc:col.ink;cx.stroke();
+    cx.closePath();cx.lineWidth=k<1?1.5:2;cx.lineJoin='miter';
+    // faint but opaque: a solid backing in the panel colour first, so the pipe doesn't show through
+    if(!ck){cx.fillStyle=col.panel;cx.fill();cx.strokeStyle=col.panel;cx.stroke();cx.globalAlpha=0.4}
+    cx.fillStyle=a>0.001?col.panel:col.ink;cx.fill();cx.lineWidth=k<1?1.5:2;cx.lineJoin='miter';cx.strokeStyle=flow?col.acc:col.ink;cx.stroke();
     if(a>0.001&&a<0.999){cx.globalAlpha*=1-a;cx.fillStyle=col.ink;cx.fill()}cx.restore()};
   // pump symbol: circle of radius r with a triangle pointing at angle ang (the flow direction). st: 0 stopped
   // (filled), 1 started but not pumping (hollow, dashed orange ring, orange outline triangle), 2 running, 3 running
