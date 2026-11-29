@@ -383,7 +383,7 @@ button#rp[aria-pressed=true],button#crd[aria-pressed=true]{background:var(--ink)
   <div class="notes card">
     <div><h2>Things to try</h2>
       <ol>
-        <li><b>Cold shutdown.</b> The vessel is at 40 °C with the head vent open: the dome is air at atmospheric pressure over the water (the steam in it is only its 7 kPa vapour pressure). The mode switch is in Shutdown, which holds a scram in; the rods are all in, the CRD pump runs, the recirculation pump turns at its 20 % minimum speed, and the cleanup reject in A holds the level against the CRD pump's 3.8 kg/s. The MSIVs and the stop valve are shut, the feed pump is stopped and the condenser is open to atmosphere with no vacuum equipment running. To start up: switch the mode to Startup and reset the trips, pull groups 1 and 2 fully out, then group 3 a notch at a time: cold, the reactor goes critical near position 8, earlier than at 100 °C (colder water is more reactive). Heat up with the vent open: the rising vapour pressure drives the air out through it. Near 100 °C steam blows from the vent; shut it then, or the pressure rises against it and it blows vessel water away. Air left in the dome when the vent shuts stays there (its partial pressure is shown under the dome pressure) until steam carries it out through the steam lines. Open the MSIVs and carry on as in <i>Startup</i>.</li>
+        <li><b>Cold shutdown.</b> The vessel is at 40 °C with the head vent open: the dome is air at atmospheric pressure over the water (the steam in it is only its 7 kPa vapour pressure). The mode switch is in Shutdown, which holds a scram in; the rods are all in and every pump is stopped: the recirculation pump's breaker is open, and the CRD, condensate, feed, drain and circulating water pumps are off (shutdown cooling, which would hold a real plant here, is not modelled). Every actuator with an M/A switch is in M and shut, and so is the circulating water valve. The MSIVs and the stop valve are shut and the condenser is open to atmosphere with no vacuum equipment running. To start up: start the CRD pump (the rods can't move without it; its 3.8 kg/s goes into the vessel: put the cleanup reject in A to take it back out), close the recirculation pump's breaker (the MG set comes up to its 20 % minimum speed), open the circulating water valve and start its pump before any steam reaches the condenser, start the condensate pump before the feed is needed and put the controllers you want in A (as in <i>Startup</i>), then switch the mode to Startup and reset the trips, pull groups 1 and 2 fully out, then group 3 a notch at a time: cold, the reactor goes critical near position 8, earlier than at 100 °C (colder water is more reactive). Heat up with the vent open: the rising vapour pressure drives the air out through it. Near 100 °C steam blows from the vent; shut it then, or the pressure rises against it and it blows vessel water away. Air left in the dome when the vent shuts stays there (its partial pressure is shown under the dome pressure) until steam carries it out through the steam lines. Open the MSIVs and carry on as in <i>Startup</i>.</li>
         <li><b>Startup.</b> The vessel is at 100 °C and atmospheric pressure with the head vent just shut, the level at 14.0 m, the rods all in and the reactor subcritical, the recirculation pump at its 20 % minimum speed, the mode switch in Startup. The MSIVs are open, the turbine stop valve shut; the bypass valve in A will hold 7 MPa once the pressure gets there. The condenser starts open to atmosphere, full of air, with the vacuum pump running: it pulls the shell down to about 19 kPa in an hour and 12 kPa in two. The turbine is tripped on low vacuum until you reset it with a vacuum pulled. Pull the rods in order: groups 1 and 2 fully out (the reactor stays subcritical, the source counts multiply), then group 3 a notch at a time. It goes critical near position 11 (at 100 °C); the period readout shows how fast the power rises, and a notch there is worth about 0.3 $, a period near half a minute: wait between notches. Heat-up then follows the power: keep it under 55 °C per hour by trimming group 3. As the water heats the reactor loses reactivity (Doppler and moderator), so group 3 comes out further, to near 19 hot; then group 4 for the power ascension. With the rods in from below and no voids the power sits high in the core (watch the core in the mimic); the voids pull it down as the power rises. The CRD pump puts 3.8 kg/s of storage tank water into the vessel all the while. The water expands about 3 m on the way to 7 MPa; the cleanup reject in A sends up to 10 kg/s of it to the condenser while the startup feed valve in A stays shut; it starts feeding once steam leaves. The CRD pump's 3.8 kg/s takes part of the reject's capacity: from about 4 MPa the reject is wide open even at 40 °C/h and the level creeps up. At 55 °C/h it peaks about 0.1 m below L8; a little faster and the expansion outruns the reject near rated pressure: the level reaches L8, which trips the feed pump and the turbine. Once steam flows, press <i>Air ejector steam</i> and stop the vacuum pump when the ejector has the condenser below about 15 kPa. Switch the mode to Run before the power passes 15 %, where the Startup APRM trip scrams it. To roll the turbine, open the stop valve with the control valve in A: the speed governor brings it to the speed set (9 rpm/s, about 3½ min to 1800 rpm). Press the breaker to close it onto the grid, then the pressure regulator moves the reactor's steam from the bypass to the turbine.</li>
         <li><b>Rated power.</b> Every control starts in A, balanced: all rods out, core flow 100 %, feed pump at full speed, feed valve 75 % open, feed at 216 °C. Change the power the BWR way, with the core flow setpoint: at 75 % flow the voids grow, the void feedback takes the power down to about 87 % and the steam, feed and extraction flows follow; back at 100 % it returns. Insert group 4 to 24 (the lower half of the core) and the power falls about 6 % while the peak moves up the core. A few notches in (shallow rods) hardly change the power: see the limitations. Trip the recirculation pump: the pump coasts down, natural circulation keeps about a third of the flow and the power settles near 58 %.</li>
         <li><b>Turbine trip</b> at rated power, everything in A. The stop valve shuts in 0.2 s and its position switch scrams the reactor; the bypass valve opens fully but passes only 25 % of rated steam, and the pressure peaks near 7.52 MPa about 6 s after the trip, over the 7.31 MPa high-pressure scram setting and just below the lowest safety/relief valves (7.62 MPa; 7.60 at 1000×, 2 s steps). The fission power is gone in about 3 s; what pushes the pressure up for the next few seconds is the heat stored in the fuel, more than the bypass can pass. The voids collapse and the level drops through L3 (a second scram signal) and recovers; the feedwater controller sets its level setpoint down 0.45 m after a scram, so the refill does not overshoot to L8. The bypass then carries the decay heat to the condenser at 7 MPa. Set the <b>load limit</b> below 100 % at rated power instead, and the bypass takes the steam the turbine may not.</li>
@@ -561,10 +561,11 @@ const atPower=(Q,mg,cfg,byp,su)=>{const qp=BWRSim.rpHeatAt(mg/100),{W,Tfw}=byp?{
 // vacuum is pulled and the trip reset)
 $('scStart').onclick=()=>start({P:0.1e6,L:14.0,q:0,rods:[0,0,0,0],mg:0.2,sv:0,vac:false,mode:'startup'},{mg:20,n:0,fv:0,sfv:0,fwe:1,ext:0,exl:0,rv:0,hdv:50,ldv:50,mu:0,rj:0,cv:0,bp:0,sv:false,pset:7,lset:14.0,dpset:2.2,win:21600,sj:false,vp:true,auto:{mg:false,fv:false,sfv:true}});
 // cold shutdown, mode switch in Shutdown (a scram held in): 40 °C, the head vent open, air at atmospheric
-// pressure in the dome; rods in, the recirculation pump at minimum speed, the CRD pump running, the cleanup
-// reject in A holding the level against the CRD flow. MSIVs and the stop valve shut. The condenser open to
-// atmosphere with no vacuum equipment running; the circulating water in service; feed pump stopped.
-$('scCold').onclick=()=>start({air:true,Tl:40,L:14.0,q:0,rods:[0,0,0,0],mg:0.2,ms:0,sv:0,vac:false,mode:'shutdown'},{mg:20,n:0,fv:0,sfv:0,fwe:1,ext:0,exl:0,rv:0,hdv:50,ldv:50,mu:0,rj:0,cv:0,bp:0,ms1:false,ms2:false,sv:false,pset:7,lset:14.0,dpset:2.2,win:21600,sj:false,vp:false,hv:true,auto:{mg:false,fv:false,sfv:true}});
+// pressure in the dome; rods in. Every pump stopped: the recirculation pump's breaker open (the MG set at its
+// 20 % minimum for when it closes), the CRD, condensate, feed, drain and circulating water pumps off. Every
+// M/A actuator in M and shut, the circulating water valve shut too. MSIVs and the stop valve shut. The
+// condenser open to atmosphere with no vacuum equipment running.
+$('scCold').onclick=()=>{start({air:true,Tl:40,L:14.0,q:0,rods:[0,0,0,0],rp:false,mg:0,ms:0,sv:0,vac:false,mode:'shutdown'},{mg:20,n:0,fv:0,sfv:0,fwe:1,ext:0,exl:0,rv:0,hdv:0,ldv:0,mu:0,rj:0,rw:0,cv:0,bp:0,ms1:false,ms2:false,sv:false,cp:false,fp:false,hdp:false,crd:false,cwp:false,cwv:0,pset:7,lset:14.0,dpset:2.2,win:21600,sj:false,vp:false,hv:true,auto:Object.fromEntries(Object.keys(MAN.auto).map(k=>[k,false]))});s.xdh=s.xdl=s.wcw=0};
 // hot standby: critical at 1.5 % of rated power, pumps at 30 % speed, stop valve shut, the bypass passing the steam
 $('scHot').onclick=()=>atPower(0.015*QC/1e6,30,{win:3600,auto:{mg:false}},true,true);
 $('scRated').onclick=()=>atPower(3293,100,{win:600});
@@ -841,6 +842,9 @@ const drawVessel=dtReal=>{
   // down xle from the LP turbine; min-flow line ymf from the feed pump discharge into the condenser shell
   const xT0=W-96,xT1=W-18,yT0=hwT0-14,yMu=hwB0-16,xmu0=hwX1+24,xmuv=(hwX1+24+W-96)/2,xrj0=W*0.675-30,yRj=Hc-7;
   const xcp=W*0.675,xpo=W*0.622,xlh=W*0.575,xle=W*0.692,yle=ysu-56,ymf=hwT0-16,xmf=W*0.63;
+  // feed pump turbine xF0…xF1 left of the feed pump; its drive steam tees off the bypass line at ytee (header
+  // steam, upstream of the bypass valve) and runs down xd; governor valve at ydv
+  const xd=xr-26,xF0=xr-78,xF1=xr-30,ydv=ymf-30,ytee=ys+70;
   // heater drains (step 6): HP drain xhd down from the HP heater to the LP heater, its valve at yhdv; LP drain
   // down from the LP heater to the drain tank xdt at the bottom, drain pump xdpp, its valve xdv, into the condensate line at xj
   const xhd=xlh-6,yhdv=(yh1+ymf)/2+4,ydt=Hc-26,xdt=W*0.542,xdpp=W*0.52,xdv=W*0.503,xj=xr+20,xld=xlh-24;
@@ -891,6 +895,11 @@ const drawVessel=dtReal=>{
       cx.strokeStyle=col.panel;cx.lineWidth=3;cx.beginPath();cx.moveTo(x-w/2-2.5,y-6);cx.lineTo(x-w/2-2.5,y+6);cx.moveTo(x+w/2+2.5,y-6);cx.lineTo(x+w/2+2.5,y+6);cx.stroke()};
     // the min-flow line crosses the LP extraction
     pipe([xr,ymf,hwX0-16,ymf,hwX0-16,hwT-16,hwX0,hwT-16],5);hopV(xle,ymf,5);
+    // feed pump turbine drive steam: off the bypass line, down past the feed line to the turbine beside the feed
+    // pump (its exhaust goes to the condenser); orange while it draws steam
+    {const pts=[xb,ytee,xd,ytee,xd,ysu-40,xF0+8,ysu-40,xF0+8,ysu-7];pipe(pts,5);hopV(xd,yf,5);
+     if(f.wfd>0.1){cx.strokeStyle=accA(0.35+0.5*clamp(f.wfd/30,0,1));cx.lineWidth=2.5;cx.beginPath();cx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)cx.lineTo(pts[i],pts[i+1]);cx.stroke()}
+     pipe([xF1-8,ysu+12,xF1-8,ysu+34],7)}
     // heater drains (step 6): HP drains cascade to the LP heater (crossing the min-flow line); LP drains down to the
     // drain tank, then the drain pump and its valve into the condensate line just before the feed pump
     pipe([xr+15,yh1-8,xhd,yh1-8,xhd,ysu-11],4);hopV(xhd,ymf,4);
@@ -1037,9 +1046,12 @@ const drawVessel=dtReal=>{
    // bypass line: down from the tee before the stop valve and across into the condenser upper shell
    cx.strokeStyle=col.panel;cx.lineWidth=14;cx.beginPath();cx.moveTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke();
    pipe([xb,ys,xb,yby,hwX0+2,yby],8);
-   if(wb>0.5){cx.strokeStyle=`${accA(0.35+0.5*clamp(wb/450,0,1))}`;cx.lineWidth=3;cx.beginPath();cx.moveTo(xb,ys+8);cx.lineTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke()}
-   const ybv=ys+100;valve(xb,ybv,true,s.bp,wb>0.5);
-   mlbl('Bypass valve',xb+18,ybv-4,'left');mlbl(`${pos(s.bp)}`+(wb>0.5?` · ${wb.toFixed(0)} kg/s`:''),xb+18,ybv+14,'left',col.ink,true);mlbl('to condenser',xb+18,ybv+32,'left');
+   // the drive steam for the feed pump turbine shares the line down to its tee
+   if(wb>0.5||f.wfd>0.1){cx.strokeStyle=`${accA(0.35+0.5*clamp((wb+f.wfd)/450,0,1))}`;cx.lineWidth=3;cx.beginPath();cx.moveTo(xb,ys+8);cx.lineTo(xb,ytee);cx.stroke()}
+   if(wb>0.5){cx.strokeStyle=`${accA(0.35+0.5*clamp(wb/450,0,1))}`;cx.lineWidth=3;cx.beginPath();cx.moveTo(xb,ytee);cx.lineTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke()}
+   // the bypass valve on the run across to the condenser, between the bypass drop and the HP extraction
+   const xbv=(xb+xe)/2;valve(xbv,yby,false,s.bp,wb>0.5);
+   mlbl('Bypass valve',xbv,yby-40);mlbl(`${pos(s.bp)}`+(wb>0.5?` · ${wb.toFixed(0)} kg/s`:''),xbv,yby-22,'center',col.ink,true);
    valve(xm1,ys,false,s.ms[0],wst>0.5);valve(xm2,ys,false,s.ms[1],wst>0.5);
    mlbl('MSIV',xm1,ys+30);mlbl(pos(s.ms[0]),xm1,ys+48,'center',col.ink,true);mlbl('MSIV',xm2,ys+30);mlbl(pos(s.ms[1]),xm2,ys+48,'center',col.ink,true);
    valve(xsv,ys,false,s.sv,wt>0.5);
@@ -1096,13 +1108,20 @@ const drawVessel=dtReal=>{
     const yp=ysu;
     cx.beginPath();cx.arc(xr,yp,15,0,7);cx.fillStyle=f.n>0?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=fl?col.acc:col.ink;cx.stroke();
     cx.beginPath();cx.moveTo(xr,yp-10);cx.lineTo(xr-8,yp+6);cx.lineTo(xr+8,yp+6);cx.closePath();cx.fillStyle=f.n>0?(fl?col.acc:col.ink):col.panel;cx.fill();
-    cx.textAlign='right';
-    lbl('Feed pump',xr-22,yp-58,col.mute);lbl(f.n>0.001?`${(f.n*100).toFixed(0)} %`:'stopped',xr-22,yp-40,col.ink,true);if(f.n>0.001)lbl(`${(f.Pd/1e6).toFixed(2)} MPa`,xr-22,yp-22,f.Pd<d.P?col.acc:col.ink,true);
-    // its turbine: header steam in (to the condenser), the pump's heat in the feed
-    if(f.fsl&&ctl.fp&&!s.fpt)lbl('no drive steam',xr-22,yp-4,col.acc,true);else if(f.n>0.001)lbl(`+${f.dTfp.toFixed(1)} K · drive ${f.wfd.toFixed(1)} kg/s`,xr-22,yp-4,col.mute);
+    cx.textAlign='left';
+    lbl('Feed pump',xr+20,yp-58,col.mute);lbl(f.n>0.001?`${(f.n*100).toFixed(0)} %`:'stopped',xr+20,yp-40,col.ink,true);if(f.n>0.001)lbl(`${(f.Pd/1e6).toFixed(2)} MPa`,xr+20,yp-22,f.Pd<d.P?col.acc:col.ink,true);
+    // its turbine: narrow inlet on the left, the shaft to the pump, the exhaust down to the condenser
+    {const dr=f.wfd>0.1,h0=7,h1=13;cx.strokeStyle=col.mute;cx.lineWidth=2;cx.beginPath();cx.moveTo(xF1,yp);cx.lineTo(xr-15,yp);cx.stroke();
+     cx.beginPath();cx.moveTo(xF0,yp-h0);cx.lineTo(xF1,yp-h1);cx.lineTo(xF1,yp+h1);cx.lineTo(xF0,yp+h0);cx.closePath();cx.fillStyle=col.panel;cx.fill();cx.lineWidth=2;cx.strokeStyle=dr?col.acc:col.ink;cx.stroke();
+     cx.textAlign='center';cx.font='11px Geist,system-ui,sans-serif';cx.fillStyle=col.mute;cx.fillText('FPT',(xF0+xF1)/2,yp+4);
+     cx.textAlign='right';lbl('exhaust to condenser',xF1-16,yp+32,col.mute);
+     // governor valve on the drive steam line: its opening is the drive flow over its capacity
+     const cap=BWRSim.fptCap(f.Pl,f.Pc,BWRSim.WFD),a=cap>0?clamp(f.wfd/cap,0,1):0,ns=f.fsl&&ctl.fp&&!s.fpt;
+     valve(xd,ydv,true,a,dr);lbl(`Drive steam ${(a*100).toFixed(0)} %`,xd-16,ydv-4,col.mute);
+     lbl(ns?'no steam':dr?`${f.wfd.toFixed(1)} kg/s`:'none',xd-16,ydv+14,ns?col.acc:dr?col.ink:col.mute,true)}
     // heater: shell with the tube bundle, tinted by how much it heats; the hot line enters its side
     const hw=30,hh=yh1-yh0,heat=clamp((f.Tfw-THW)/170,0,1);
-    lbl(`HP heater ${(f.LH*100).toFixed(0)} %`,xr-24,yhm-4,f.LH>0.6?col.acc:col.mute);if(f.wduh>0.5)lbl(`dump ${f.wduh.toFixed(0)} kg/s to condenser`,xr-24,yhm+32,col.acc,true);lbl(`${(f.Tfw-273.15).toFixed(0)} °C`+(!f.ps?'':` · ${(f.ps/1e6).toFixed(2)} MPa`),xr-24,yhm+14,col.ink,true);
+    cx.textAlign='left';lbl(`HP heater ${(f.LH*100).toFixed(0)} %`,xr+22,yhm-26,f.LH>0.6?col.acc:col.mute);lbl(`${(f.Tfw-273.15).toFixed(0)} °C`+(!f.ps?'':` · ${(f.ps/1e6).toFixed(2)} MPa`),xr+22,yhm-8,col.ink,true);cx.textAlign='right';if(f.wduh>0.5)lbl(`dump ${f.wduh.toFixed(0)} kg/s to condenser`,xd-10,yhm+14,col.acc,true);
     cx.textAlign='left';
     cx.fillStyle=col.panel;cx.fillRect(xr-hw/2,yh0,hw,hh);
     if(heat>0.01){cx.fillStyle=`${accA(0.15+0.55*heat)}`;cx.fillRect(xr-hw/2,yh0,hw,hh)}
