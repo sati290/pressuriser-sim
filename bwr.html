@@ -823,11 +823,12 @@ const drawVessel=dtReal=>{
   const shape=()=>{cx.beginPath();cx.roundRect(x0,yt,vw,vh,[rad,rad,rad,rad])};
   const pipe=(pts,w)=>{cx.strokeStyle=col.metal;cx.lineWidth=w;cx.lineJoin='round';cx.lineCap='butt';cx.beginPath();cx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)cx.lineTo(pts[i],pts[i+1]);cx.stroke()};
   const lbl=(t,x,y,c,b)=>{cx.font=(b?'600 15px':'13px')+' Geist,system-ui,sans-serif';cx.fillStyle=c;cx.fillText(t,x,y)};
-  // valve symbol (bow tie) at x,y; vertical when v; open fraction a fills it hollow (open) to solid (shut)
-  const valve=(x,y,v,a,flow,k=1)=>{const w=12*k,h=9*k;cx.beginPath();
+  // valve symbol (bow tie) at x,y; vertical when v; open fraction a fills it hollow (open) to solid (shut). Only
+  // the switched valves (ck) can be clicked; the others (moved by a slider) are drawn faint so they don't look clickable
+  const valve=(x,y,v,a,flow,k=1,ck=false)=>{const w=12*k,h=9*k;cx.save();if(!ck)cx.globalAlpha=0.4;cx.beginPath();
     if(v){cx.moveTo(x-h,y-w);cx.lineTo(x+h,y-w);cx.lineTo(x-h,y+w);cx.lineTo(x+h,y+w)}else{cx.moveTo(x-w,y-h);cx.lineTo(x+w,y+h);cx.lineTo(x+w,y-h);cx.lineTo(x-w,y+h)}
     cx.closePath();cx.fillStyle=a>0.001?col.panel:col.ink;cx.fill();cx.lineWidth=k<1?1.5:2;cx.lineJoin='miter';cx.strokeStyle=flow?col.acc:col.ink;cx.stroke();
-    if(a>0.001&&a<0.999){cx.globalAlpha=1-a;cx.fillStyle=col.ink;cx.fill();cx.globalAlpha=1}};
+    if(a>0.001&&a<0.999){cx.globalAlpha*=1-a;cx.fillStyle=col.ink;cx.fill()}cx.restore()};
   // pump symbol: circle of radius r with a triangle pointing at angle ang (the flow direction). st: 0 stopped
   // (filled), 1 started but not pumping (hollow, dashed orange ring, orange outline triangle), 2 running, 3 running
   // and moving water (orange)
@@ -1049,7 +1050,7 @@ const drawVessel=dtReal=>{
       cx.textAlign='center';lbl(t,xSc,y+5,on?col.panel:idle?col.acc:col.ink)};
     unit(yA,f.sjc>0.01,f.sj&&f.sjc<=0.01,'SJAE');unit(yV,f.vpc>0.01,f.vp&&f.vpc<=0.01,'Vac. pump');hot('vp',xSc,yV,xS1-xS0+6,26);hot('sja',xSc,yA,xS1-xS0+6,26);
     // motive steam valve on the line over the turbine hall
-    {const xv=W*0.79;valve(xv,yt-2,false,f.sj?1:0,f.wsj>0.01);hot('sj',xv,yt-2,32,26)}
+    {const xv=W*0.79;valve(xv,yt-2,false,f.sj?1:0,f.wsj>0.01,1,true);hot('sj',xv,yt-2,32,26)}
     // circulating water pump on the inlet line: filled while running, orange while it moves water
     {const xp=hwX1+(W-hwX1)*0.3,on=!!ctl.cwp,fl=f.wcw>1;pumpG(xp,ycw2,12,Math.PI,on?(fl?3:1):0);hot('cwp',xp,ycw2,30,30)}
     cx.textAlign='right';lbl('off-gas',W-6,yA+36,col.mute);
@@ -1059,7 +1060,7 @@ const drawVessel=dtReal=>{
     // air partial pressure in the shell, beside the condenser title
     cx.textAlign='right';lbl(`air ${(f.pa/1e3).toFixed(2)} kPa`,hwX1-10,yct+22,f.ya>0.2?col.acc:col.mute);
     // vacuum breaker on the exhaust hood: a stub to atmosphere with a valve
-    pipe([xvb,yct,xvb,yct-36],5);valve(xvb,yct-20,true,f.vb,f.wvb>0.01);hot('vb',xvb,yct-20,26,32);
+    pipe([xvb,yct,xvb,yct-36],5);valve(xvb,yct-20,true,f.vb,f.wvb>0.01,1,true);hot('vb',xvb,yct-20,26,32);
     cx.textAlign='left';lbl('Vacuum breaker',xvb+16,yct-26,col.mute);lbl(f.vb>0.001?`${(f.vb*100).toFixed(0)} % open`:'shut',xvb+16,yct-8,f.vb>0.001?col.acc:col.ink,f.vb>0.001);
   }
   // steam line: MSIVs, the bypass branch to the condenser, turbine stop and control valves; SRVs on the branch
@@ -1071,14 +1072,14 @@ const drawVessel=dtReal=>{
    if(wb>0.5){cx.strokeStyle=`${accA(0.35+0.5*clamp(wb/450,0,1))}`;cx.lineWidth=3;cx.beginPath();cx.moveTo(xb,ys+8);cx.lineTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke()}
    const ybv=ys+100;valve(xb,ybv,true,s.bp,wb>0.5);
    mlbl('Bypass valve',xb+18,ybv-4,'left');mlbl(`${pos(s.bp)}`+(wb>0.5?` · ${wb.toFixed(0)} kg/s`:''),xb+18,ybv+14,'left',col.ink,true);mlbl('to condenser',xb+18,ybv+32,'left');
-   valve(xm1,ys,false,s.ms[0],wst>0.5);valve(xm2,ys,false,s.ms[1],wst>0.5);hot('ms1',xm1,ys,32,28);hot('ms2',xm2,ys,32,28);
+   valve(xm1,ys,false,s.ms[0],wst>0.5,1,true);valve(xm2,ys,false,s.ms[1],wst>0.5,1,true);hot('ms1',xm1,ys,32,28);hot('ms2',xm2,ys,32,28);
    mlbl('MSIV',xm1,ys+30);mlbl(pos(s.ms[0]),xm1,ys+48,'center',col.ink,true);mlbl('MSIV',xm2,ys+30);mlbl(pos(s.ms[1]),xm2,ys+48,'center',col.ink,true);
-   valve(xsv,ys,false,s.sv,wt>0.5);hot('sv',xsv,ys,30,28);
+   valve(xsv,ys,false,s.sv,wt>0.5,1,true);hot('sv',xsv,ys,30,28);
    mlbl(`Header ${(f.Pl/1e6).toFixed(2)} MPa`,xb+12,ys-34,'left',col.mute);
    cx.textAlign='left'}
   valve(xv,ys,false,vopen,wt>0.5);
   // one valve per SRV on its rung: open (hollow) by hand or on its spring, orange while it blows
-  for(let i=0;i<NV;i++){const y=yr0+i*srp,o=srvMan[i]||!!(f.spr&&f.spr[i]);valve((xs+xi)/2,y,false,o?1:0,o&&f.wsrv>0.5,0.55);hot('srv'+i,(xs+xi)/2,y,30,srp)}
+  for(let i=0;i<NV;i++){const y=yr0+i*srp,o=srvMan[i]||!!(f.spr&&f.spr[i]);valve((xs+xi)/2,y,false,o?1:0,o&&f.wsrv>0.5,0.55,true);hot('srv'+i,(xs+xi)/2,y,30,srp)}
   const yvs=yr1+30;
   const vtxt=`${(vopen*100).toFixed(vopen<0.1&&vopen>0?1:0)} %`;
   cx.textAlign='left';lbl('Stop · control valves',xb+12,ys+40,col.mute);lbl((s.sv<0.001?'Stop shut · ':s.sv<0.999?`Stop ${(s.sv*100).toFixed(0)} % · `:'')+'Control '+vtxt,xb+12,ys+58,col.ink,true);if(wt>0.5)lbl(`${wt.toFixed(0)} kg/s to turbine`,xb+12,ys+76,col.mute);
@@ -1191,11 +1192,8 @@ const drawVessel=dtReal=>{
   // reactor head vent: from the top of the head, a valve and the line away to the drywell
   {const hx=x0+vw*0.5,hy=14,fl=Math.abs(f.whva||0)+(f.whvs||0)>1e-3;
    cx.strokeStyle=fl?col.acc:col.metal;cx.lineWidth=3;cx.beginPath();cx.moveTo(hx,yt);cx.lineTo(hx,hy);cx.lineTo(hx+40,hy);cx.stroke();
-   valve(hx+20,hy,false,f.hv?1:0,fl);cx.textAlign='left';
+   valve(hx+20,hy,false,f.hv?1:0,fl,1,true);cx.textAlign='left';
    lbl(f.hv?'Head vent open':'Head vent shut',hx+46,hy+5,f.hv?col.ink:col.mute);hot('hv',hx+20,hy,30,26)}
-  // a light wash of the panel colour over everything but the switches, so what can be clicked stands out
-  {cx.save();cx.beginPath();cx.rect(0,0,W,Hc);for(const k in HS){const [x,y,w,h]=HS[k];cx.roundRect(x+1,y+1,w-2,h-2,6)}
-   cx.globalAlpha=0.36;cx.fillStyle=col.panel;cx.fill('evenodd');cx.restore()}
   placeHot();
 };
 
