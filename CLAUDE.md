@@ -33,9 +33,10 @@ Pages stay at the repo root (so the raw.githack URLs don't change); scripts are 
 | `docs/backlog.md` | Ideas for next iterations, roughly prioritised. |
 | `tools/build.mjs` | `npm run build`: packs each page into one self-contained file in `dist/` (git-ignored): esbuild bundles the page's module script with everything it imports into one inline script, and the Geist font (npm `@fontsource-variable/geist`, latin + latin-ext) is inlined as base64 woff2 in place of the Google Fonts links. The footer gets ` · build <sha>`. Fails if a page still references any file or host. The built pages open from `file://`. Dev dependencies: `esbuild`, `@fontsource-variable/geist` (`npm ci`). |
 | `tools/screenshot.mjs` | Playwright (Node): renders both pages at 3 widths × light/dark (`--page` for one), fails on JS errors or horizontal overflow. Serves the repo itself over http. `--dist` renders the built pages instead and also opens each from `file://` offline, checking that the script finished and the inlined font loaded. |
+| `wrangler.jsonc` | Cloudflare Workers config: static assets from `dist/`, no Worker script. Dev dependency `wrangler` (pinned). |
 | `tools/serve.mjs` | Dependency-free static server for `npm run serve` (port 8000, or `node tools/serve.mjs <port>`); also exports `serve(port)`. |
 | `tools/vapour-table.mjs` | Regenerates the superheated-steam table `VT` in `src/pwr/sim.js` from IAPWS-IF97 region 2. |
-| `.github/workflows/test.yml` | GitHub Actions: runs `npm test` (Node 24) on every pull request and on pushes to `main`; shows as the "Tests" check on PRs. The build is not run here: the host (Cloudflare Pages) builds and checks it. |
+| `.github/workflows/test.yml` | GitHub Actions: runs `npm test` (Node 24) on every pull request and on pushes to `main`; shows as the "Tests" check on PRs. The build is not run here: the host (Cloudflare Workers Builds) builds and checks it. |
 
 ## Commands
 
@@ -214,9 +215,10 @@ pushing a branch is publishing it.
 
 The old claude.ai artifact is no longer the live version; don't republish there.
 
-**Built pages:** `npm run build` writes the single-file pages to `dist/`. A host that builds from the repo (planned: Cloudflare Pages, build command
-`npm run build`, output `dist`) gives each branch a preview of the built files and deploys `main`. Once the
-sources move to TypeScript, raw.githack can no longer run them and the built previews replace it.
+**Built pages:** `npm run build` writes the single-file pages to `dist/`. Cloudflare Workers (static assets,
+`wrangler.jsonc`) builds them from the repo with Workers Builds: build command `npm run build`, deploy command
+`npx wrangler deploy`; `main` is production, and other branches get preview URLs (non-production branch builds).
+Once the sources move to TypeScript, raw.githack can no longer run them and these built previews replace it.
 
 **Version:** every change you push bumps the last number of `VERSION` in `src/version.js` by one (0.1.0 →
 0.1.1 → …), once per push, whatever files changed. Keep `version` in package.json equal to it. Mention the new version in your reply. The owner

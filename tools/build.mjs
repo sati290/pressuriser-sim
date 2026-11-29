@@ -20,8 +20,8 @@ const { values: a } = parseArgs({ options: {
 } });
 const PAGES = ['index.html', 'bwr.html'];
 
-// Commit for the footer: Cloudflare Pages and GitHub Actions set it; otherwise ask git
-const sha = (process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || (() => {
+// Commit for the footer: Cloudflare Workers Builds and GitHub Actions set it; otherwise ask git
+const sha = (process.env.WORKERS_CI_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || (() => {
   try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(); }
   catch { return ''; }
 })()).slice(0, 7);
