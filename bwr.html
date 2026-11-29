@@ -875,9 +875,9 @@ const drawVessel=dtReal=>{
   const lbl=(t,x,y,c,b)=>{cx.font=(b?'600 15px':'13px')+' Geist,system-ui,sans-serif';cx.fillStyle=c;cx.fillText(t,x,y)};
   // valve symbol (bow tie) at x,y; vertical when v; open fraction a: both triangles hollow (open), the first
   // (left or upper) filled (throttled), both filled (shut); orange outline while it passes flow. hd the head on a
-  // stem towards dr ('u', or 'r' on a vertical valve; 'ur' where both are taken): 'A'/'M' actuator dome filled in auto, hollow in manual, 'H' handwheel
+  // stem towards dr ('u', or 'r' on a vertical valve; 'd' only for the feed pump, boxed in on three sides): 'A'/'M' actuator dome filled in auto, hollow in manual, 'H' handwheel
   // (manual only), '' none (on/off valve). docs/mimic-controls.md
-  const DIR={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0],ur:[Math.SQRT1_2,-Math.SQRT1_2]};
+  const DIR={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
   const head=(x,y,r0,r1,hd,dr,k=1)=>{if(!hd)return;const [ux,uy]=DIR[dr],ex=x+ux*r1,ey=y+uy*r1;cx.save();cx.lineWidth=1.5;cx.strokeStyle=col.ink;
     cx.beginPath();cx.moveTo(x+ux*r0,y+uy*r0);cx.lineTo(ex,ey);cx.stroke();
     if(hd==='H'){cx.lineWidth=2;cx.lineCap='round';cx.beginPath();cx.moveTo(ex-uy*7*k,ey-ux*7*k);cx.lineTo(ex+uy*7*k,ey+ux*7*k);cx.stroke()}
@@ -1197,7 +1197,7 @@ const drawVessel=dtReal=>{
        for(let i=0;i<5;i++){const ph=(tt+i/5)%1;cx.globalAlpha=1-ph*0.6;cx.beginPath();cx.arc(hwX1-6-((i*7)%5)*2,ym+ph*fall,2.2,0,7);cx.fill()}cx.globalAlpha=1}}
     // pump at the foot of the riser: circle with a triangle pointing up, filled while running
     const yp=ysu;
-    const fpIdle=ctl.fp&&f.n<=0.001;pumpG(xr,yp,15,-Math.PI/2,f.n>0.001?(ctl.fp&&!s.fpt?(fl?3:2):4):fpIdle?1:0,hdOf('n'),'ur');hot('fp',xr,yp,36,36);
+    const fpIdle=ctl.fp&&f.n<=0.001;pumpG(xr,yp,15,-Math.PI/2,f.n>0.001?(ctl.fp&&!s.fpt?(fl?3:2):4):fpIdle?1:0,hdOf('n'),'d');hot('fp',xr,yp,36,36);
     cx.textAlign='left';
     lbl('Feed pump',xr+20,yp-58,col.mute);lbl(f.n>0.001?`${(f.n*100).toFixed(0)} %`:s.fpt?'tripped':fpIdle?'not turning':'stopped',xr+20,yp-40,f.n<=0.001&&(fpIdle||s.fpt)?col.acc:col.ink,true);if(f.n>0.001)lbl(`${(f.Pd/1e6).toFixed(2)} MPa`,xr+20,yp-22,f.Pd<d.P?col.acc:col.ink,true);
     // its turbine: narrow inlet on the left, the shaft to the pump, the exhaust down to the condenser
