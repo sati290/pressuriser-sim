@@ -179,7 +179,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .mhint.on{display:grid;gap:2px}
 .mhint b{font-weight:600}
 .mhint span{color:var(--acc);font-weight:600}
-.mhint small{font-size:12px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -750,40 +749,39 @@ const runSw=k=>({state:()=>ctl[k]?'running':'stopped',act:()=>ctl[k]?'stop it':'
 const togSw=(k,on,off,a1,a0)=>({state:()=>TOG[k]?on:off,act:()=>TOG[k]?a1:a0,go:()=>setTog(k,!TOG[k])});
 const swv=(k,i)=>({state:()=>{const x=k==='sv'?s.sv:s.ms[i];return sw[k]?(x<0.999?`opening, ${vpos(x)}`:'open'):(x>0.001?`closing, ${vpos(x)}`:'shut')},
   act:()=>sw[k]?'shut it':'open it',go:()=>{sw[k]=!sw[k];readCtl()}});
-const MPa2=p=>(p/1e6).toFixed(3);
+// why a started air ejector does nothing (as the mimic says beside it)
+const sjWhy=()=>s.f.wsj<0.01?'no steam':s.f.Pc>BWRSim.PSB1?'broken':'low steam';
 const MIM={
-  hv:{n:'Reactor head vent',...togSw('hv','open','shut','shut it','open it'),i:'A 2-in line from the top of the vessel head. Open in cold shutdown, so the dome stays at atmospheric pressure with air in it; shut it during the heat-up once steam blows out of it, before the pressure rises. Left open at pressure it blows steam (vessel water) out of the plant.'},
-  crd:{n:'Control rod drive pump',...runSw('crd'),state:()=>ctl.crd?'running':'stopped: the rods can\'t be moved',i:'Drive water for moving the rods, cooling water for the drives (3.8 kg/s from the storage tank into the vessel). Stopped, the rods can\'t be moved; the scram works on its accumulators.'},
-  rp:{n:'Recirculation pump breaker',state:()=>ctl.rp?'closed, the pump running':'open, the pump tripped',act:()=>ctl.rp?'trip the pump (it coasts down)':'start the pump (it runs up to at least 20 % speed)',go:()=>{ctl.rp=!ctl.rp}},
-  ms1:{n:'Inboard MSIV',...swv('ms1',0),i:'Main steam isolation valve inside containment. Strokes in 4 s.'},
-  ms2:{n:'Outboard MSIV',...swv('ms2',1),i:'Main steam isolation valve outside containment. Strokes in 4 s.'},
-  sv:{n:'Turbine stop valve',...swv('sv'),i:'Trips shut in 0.2 s, opens over 5 s.'},
+  hv:{n:'Reactor head vent',...togSw('hv','open','shut','shut it','open it')},
+  crd:{n:'Control rod drive pump',...runSw('crd'),state:()=>ctl.crd?(s.f.wcd>0.01?'running':'started, no water'):'stopped, rods can\'t move'},
+  rp:{n:'Recirculation pump breaker',state:()=>ctl.rp?'closed, the pump running':'open, the pump tripped',act:()=>ctl.rp?'trip the pump':'start the pump',go:()=>{ctl.rp=!ctl.rp}},
+  ms1:{n:'Inboard MSIV',...swv('ms1',0)},
+  ms2:{n:'Outboard MSIV',...swv('ms2',1)},
+  sv:{n:'Turbine stop valve',...swv('sv')},
   // a tripped breaker is opened first (that resets the trip), then closed, through the sync check
   brk:{n:'Generator breaker',state:()=>s.tg.brk?'closed, on the grid':s.tg.lock?'tripped open':'open',
-    act:()=>s.tg.brk?'open it (at power, a load rejection)':s.tg.lock?'reset the trip (it stays open; click again to close)':'close it onto the grid (only within 0.5 % of 1800 rpm)',
-    go:()=>{if(!halted)BWRSim.breaker(s,!(s.tg.brk||s.tg.lock))},i:'A turbine trip, or 10 s of the generator motoring the turbine, trips it open.'},
-  sj:{n:'Air ejector motive steam valve',...togSw('sj','open','shut','shut it','open it'),i:'It needs main steam above 0.7 MPa (full capacity from 1.2 MPa) and suction below 25 kPa; above 35 kPa it breaks.'},
+    act:()=>s.tg.brk?'open it':s.tg.lock?'reset the trip':'close it onto the grid',
+    go:()=>{if(!halted)BWRSim.breaker(s,!(s.tg.brk||s.tg.lock))}},
+  sj:{n:'Air ejector motive steam valve',...togSw('sj','open','shut','shut it','open it'),state:()=>TOG.sj?(s.f.sjc>0.01?'open':`open, ejector not working (${sjWhy()})`):'shut'},
   // the SJAE itself switches the same motive steam valve (it runs on that steam alone)
-  sja:{n:'Steam jet air ejector',...togSw('sj','steam valve open','steam valve shut','shut its motive steam','open its motive steam'),i:'It needs main steam above 0.7 MPa (full capacity from 1.2 MPa) and suction below 25 kPa; above 35 kPa it breaks.'},
-  vp:{n:'Mechanical vacuum pump',...togSw('vp','running','stopped','stop it','start it'),i:'For pulling vacuum at startup: useful from atmospheric down to about 15 kPa, nothing below 7 kPa.'},
-  vb:{n:'Vacuum breaker',...togSw('vb','open','shut','shut it','open it'),i:'Lets atmospheric air into the condenser shell (strokes in 20 s). Breaks vacuum in about 5 minutes.'},
-  cwp:{n:'Circulating water pump',...togSw('cwp','running','stopped','stop it','start it'),i:'The flow runs up or coasts down over about 12 s. Its valve and the inlet temperature are on the condenser panel.'},
-  cp:{n:'Condensate pump',...runSw('cp'),i:'Constant-speed motor. It draws from the hotwell and pushes the condensate through the polisher and the LP heater to the feed pump suction (2.6 MPa at shutoff).'},
+  sja:{n:'Steam jet air ejector',...togSw('sj','','','shut its motive steam','open its motive steam'),state:()=>TOG.sj?(s.f.sjc>0.01?'working':`started, not working (${sjWhy()})`):'motive steam shut'},
+  vp:{n:'Mechanical vacuum pump',...togSw('vp','','','stop it','start it'),state:()=>TOG.vp?(s.f.vpc>0.01?'running':'started, no capacity (below 7 kPa)'):'stopped'},
+  vb:{n:'Vacuum breaker',...togSw('vb','open','shut','shut it','open it')},
+  cwp:{n:'Circulating water pump',...togSw('cwp','','','stop it','start it'),state:()=>TOG.cwp?(s.f.wcw>1?'running':'started, no flow'):s.f.wcw>1?'stopped, coasting down':'stopped'},
+  cp:{n:'Condensate pump',...runSw('cp'),state:()=>ctl.cp?(s.f.wcp>0.5?'running':'started, no flow'):'stopped'},
   // a tripped feed pump resets when its switch goes to stop
-  fp:{n:'Feed pump',state:()=>s.fpt?'tripped on low suction pressure':ctl.fp?'running':'stopped',act:()=>s.fpt?(ctl.fp?'switch it to stop (resets the trip)':'switch it to run'):ctl.fp?'stop it':'start it',go:()=>{ctl.fp=!ctl.fp},
-    i:'It trips on low suction pressure (below 0.7 MPa for 5 s). Its speed is the slider in the feedwater group.'},
-  hdp:{n:'Heater drain pump',...runSw('hdp'),i:'Constant-speed motor. It forwards the LP heater drains (with the HP drains cascaded into them) from the drain tank into the condensate line after the LP heater.'},
-  pc:{n:'Suppression pool cooling',state:()=>pcool?'on':'off',act:()=>pcool?'stop it':'start it',go:()=>{pcool=!pcool},i:'Placeholder for an RHR loop in pool cooling: a fixed cooler against 30 °C service water, about 1.5 MW per kelvin above it.'}};
+  fp:{n:'Feed pump',state:()=>s.fpt?'tripped on low suction pressure':ctl.fp?(s.f.n>0.001?'running':s.f.fsl?'started, not turning (no drive steam)':'started, not turning'):'stopped',act:()=>s.fpt?(ctl.fp?'stop it (resets the trip)':'start it'):ctl.fp?'stop it':'start it',go:()=>{ctl.fp=!ctl.fp}},
+  hdp:{n:'Heater drain pump',...runSw('hdp'),state:()=>ctl.hdp?(s.f.wd>0.5?'running':'started, no flow'):'stopped'},
+  pc:{n:'Suppression pool cooling',state:()=>pcool?'on':'off',act:()=>pcool?'stop it':'start it',go:()=>{pcool=!pcool}}};
 // one per safety/relief valve: opened by hand on a click, released on the next (the spring may still hold it open)
 SRV.forEach((v,i)=>{MIM['srv'+i]={n:`Safety/relief valve ${i+1}`,state:()=>srvMan[i]?'open by hand':s.f.spr&&s.f.spr[i]?'open on its spring':'shut',
-  act:()=>srvMan[i]?'release it (it shuts unless its spring holds it open)':'open it by hand',go:()=>{srvMan[i]=!srvMan[i]},
-  i:`Its spring opens it at ${MPa2(v.p)} MPa and recloses it ${(BD/1e6).toFixed(2)} MPa lower; ${v.w.toFixed(1)} kg/s at that pressure, into the suppression pool.`}});
+  act:()=>srvMan[i]?'release it':'open it by hand',go:()=>{srvMan[i]=!srvMan[i]}}});
 const hotL=document.createElement('div');hotL.className='hot';$('mimic').after(hotL);
 const hintB=document.createElement('div');hintB.className='mhint';hintB.setAttribute('role','tooltip');hintB.id='mhint';document.body.append(hintB);
 let hotK='';
-const hintText=k=>{const m=MIM[k];return [`${m.n}: ${m.state()}`,`Click to ${m.act()}`,m.i||'']};
-const showHint=k=>{if(!s)return;hotK=k;const [a,b,c]=hintText(k),e=hintB;
-  e.innerHTML='';const h=document.createElement('b'),q=document.createElement('span'),r=document.createElement('small');h.textContent=a;q.textContent=b;r.textContent=c;e.append(h,q);if(c)e.append(r);
+const hintText=k=>{const m=MIM[k];return [`${m.n}: ${m.state()}`,`Click to ${m.act()}`]};
+const showHint=k=>{if(!s)return;hotK=k;const [a,b]=hintText(k),e=hintB;
+  e.innerHTML='';const h=document.createElement('b'),q=document.createElement('span');h.textContent=a;q.textContent=b;e.append(h,q);
   e.classList.add('on');const R=MIM[k].b.getBoundingClientRect(),w=e.offsetWidth,ht=e.offsetHeight;
   let x=R.left+R.width/2-w/2,y=R.bottom+8;if(y+ht>innerHeight-8)y=R.top-ht-8;
   e.style.left=clamp(x,8,innerWidth-w-8)+'px';e.style.top=Math.max(8,y)+'px'};
@@ -830,6 +828,13 @@ const drawVessel=dtReal=>{
     if(v){cx.moveTo(x-h,y-w);cx.lineTo(x+h,y-w);cx.lineTo(x-h,y+w);cx.lineTo(x+h,y+w)}else{cx.moveTo(x-w,y-h);cx.lineTo(x+w,y+h);cx.lineTo(x+w,y-h);cx.lineTo(x-w,y+h)}
     cx.closePath();cx.fillStyle=a>0.001?col.panel:col.ink;cx.fill();cx.lineWidth=k<1?1.5:2;cx.lineJoin='miter';cx.strokeStyle=flow?col.acc:col.ink;cx.stroke();
     if(a>0.001&&a<0.999){cx.globalAlpha=1-a;cx.fillStyle=col.ink;cx.fill();cx.globalAlpha=1}};
+  // pump symbol: circle of radius r with a triangle pointing at angle ang (the flow direction). st: 0 stopped
+  // (filled), 1 started but not pumping (hollow, dashed orange ring, orange outline triangle), 2 running, 3 running
+  // and moving water (orange)
+  const pumpG=(x,y,r,ang,st)=>{cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=st?col.panel:col.ink;cx.fill();cx.lineWidth=2;
+    if(st===1)cx.setLineDash([3,3]);cx.strokeStyle=st===1||st===3?col.acc:col.ink;cx.stroke();cx.setLineDash([]);
+    const c=Math.cos(ang),sn=Math.sin(ang),P=(a,b)=>[x+c*a*r-sn*b*r,y+sn*a*r+c*b*r];cx.beginPath();cx.moveTo(...P(0.66,0));cx.lineTo(...P(-0.4,0.53));cx.lineTo(...P(-0.4,-0.53));cx.closePath();
+    if(st===1){cx.lineWidth=1.5;cx.strokeStyle=col.acc;cx.stroke()}else{cx.fillStyle=st===0?col.panel:st===3?col.acc:col.ink;cx.fill()}};
   const ys=Y(Z.MSL),yf=Y(Z.FW),lev=clamp(d.level,0,H),ly=Y(lev),lc=Y(clamp(d.collapsed,0,H));
   // feedwater train geometry (desktop): hotwell at the bottom right under the turbine end, pump at the foot
   // of the riser xr, heater on the riser, feed valve on the run into the vessel at the sparger elevation
@@ -1013,10 +1018,9 @@ const drawVessel=dtReal=>{
      cx.beginPath();cx.rect(xg-8,yk-8,16,16);cx.fillStyle=c?col.ink:col.panel;cx.fill();cx.strokeStyle=s.tg.lock?col.acc:col.ink;cx.stroke();
      mlbl('grid',xg,ys-86,'center');mlbl('Breaker',xg-16,yk+5,'right');hot('brk',xg,yk,30,30)}
     // CRD pump under the vessel: circle with a triangle towards the vessel, filled while running
-    {const xp=x0+vw*0.62,yp=yb+18,on=f.crd,fl=f.wcd>0.01;cx.beginPath();cx.arc(xp,yp,10,0,7);cx.fillStyle=on?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=fl?col.acc:col.ink;cx.stroke();
-     cx.beginPath();cx.moveTo(xp,yp-7);cx.lineTo(xp-6,yp+4);cx.lineTo(xp+6,yp+4);cx.closePath();cx.fillStyle=on?(fl?col.acc:col.ink):col.panel;cx.fill();
+    {const xp=x0+vw*0.62,yp=yb+18,on=f.crd,fl=f.wcd>0.01;pumpG(xp,yp,10,-Math.PI/2,on?(fl?3:1):0);
      mlbl('CRD pump',xp+16,yp+5,'left');cx.font='13px Geist,system-ui,sans-serif';const tw=cx.measureText('CRD pump').width;
-     lbl(on?`${f.wcd.toFixed(1)} kg/s`:'stopped',xp+22+tw,yp+5,on?col.ink:col.mute,true);hot('crd',xp,yp,28,28)}
+     lbl(on?(fl?`${f.wcd.toFixed(1)} kg/s`:'no water'):'stopped',xp+22+tw,yp+5,on?(fl?col.ink:col.acc):col.mute,true);hot('crd',xp,yp,28,28)}
     // condenser shell above the hotwell, tube bundle, circulating water, air removal
     solid(()=>{cx.moveTo(hwX0,hwT+2);cx.lineTo(hwX0,yct);cx.lineTo(hwX1,yct);cx.lineTo(hwX1,hwT+2)},false);
     mlbl('Condenser',hwX0+10,yct+22,'left');cx.textAlign='left';lbl(`${(f.Pc/1e3).toFixed(1)} kPa · ${(f.Tc-273.15).toFixed(1)} °C`,hwX0+10,yct+40,f.Pc>25e3?col.acc:col.ink,true);
@@ -1032,23 +1036,25 @@ const drawVessel=dtReal=>{
     pipe([hwX1,ycw1,W,ycw1],10);pipe([hwX1,ycw2,W,ycw2],10);
     if(f.wcw>1){cx.save();cx.globalAlpha=clamp(f.wcw/BWRSim.WCW,0.3,1);cx.strokeStyle=col.water;cx.lineWidth=5;cx.beginPath();cx.moveTo(hwX1,ycw1);cx.lineTo(W,ycw1);cx.moveTo(hwX1,ycw2);cx.lineTo(W,ycw2);cx.stroke();cx.restore()}
     cx.textAlign='right';lbl(`CW out ${(f.Tcw-273.15).toFixed(1)} °C`,W-6,ycw1-8,col.mute);
-    lbl(`CW in ${(f.Tcwi-273.15).toFixed(1)} °C`,W-6,ycw2-8,col.mute);lbl(f.wcw>1?`${(f.wcw/1000).toFixed(1)} t/s`:'pump stopped',W-6,ycw2+22,f.wcw<0.5*BWRSim.WCW?col.acc:col.ink,true);
+    lbl(`CW in ${(f.Tcwi-273.15).toFixed(1)} °C`,W-6,ycw2-8,col.mute);lbl(f.wcw>1?`${(f.wcw/1000).toFixed(1)} t/s`:ctl.cwp?'no flow':'pump stopped',W-6,ycw2+22,f.wcw<0.5*BWRSim.WCW?col.acc:col.ink,true);
     // motive steam from the main steam header (tapped between the outboard MSIV and the bypass tee) over the turbine hall down to the SJAE; suction lines from the
     // shell's air-cooling section to the SJAE and the vacuum pump; off-gas out of the SJAE bottom
     pipe([xsj,ys,xsj,yt-2,W-6,yt-2,W-6,yA-30,W*0.975,yA-30,W*0.975,yA-10],4);
     if(f.wsj>0.01){cx.strokeStyle=accA(.7);cx.lineWidth=2;cx.beginPath();cx.moveTo(xsj,ys);cx.lineTo(xsj,yt-2);cx.lineTo(W-6,yt-2);cx.lineTo(W-6,yA-30);cx.lineTo(W*0.975,yA-30);cx.lineTo(W*0.975,yA-10);cx.stroke()}
     pipe([hwX1,yA,xS0,yA],5);pipe([hwX1,yV,xS0,yV],5);pipe([W*0.955,yA+10,W*0.955,yA+42,W,yA+42],5);
     for(const[y,on]of [[yA,f.sjc>0.01],[yV,f.vpc>0.01]])if(on){cx.strokeStyle=col.ink;cx.lineWidth=2;cx.beginPath();cx.moveTo(hwX1,y);cx.lineTo(xS0,y);cx.stroke()}
-    const unit=(y,on,t)=>{solid(()=>cx.roundRect(xS0,y-10,xS1-xS0,20,3),true);if(on){cx.fillStyle=col.ink;cx.beginPath();cx.roundRect(xS0,y-10,xS1-xS0,20,3);cx.fill()}cx.textAlign='center';lbl(t,xSc,y+5,on?col.panel:col.ink)};
-    unit(yA,f.sjc>0.01,'SJAE');unit(yV,f.vpc>0.01,'Vac. pump');hot('vp',xSc,yV,xS1-xS0+6,26);hot('sja',xSc,yA,xS1-xS0+6,26);
+    // filled while working; started but not working: hollow with a dashed orange outline and orange text
+    const unit=(y,on,idle,t)=>{solid(()=>cx.roundRect(xS0,y-10,xS1-xS0,20,3),true);if(on){cx.fillStyle=col.ink;cx.beginPath();cx.roundRect(xS0,y-10,xS1-xS0,20,3);cx.fill()}
+      else if(idle){cx.save();cx.setLineDash([3,3]);cx.lineWidth=2;cx.strokeStyle=col.acc;cx.beginPath();cx.roundRect(xS0,y-10,xS1-xS0,20,3);cx.stroke();cx.restore()}
+      cx.textAlign='center';lbl(t,xSc,y+5,on?col.panel:idle?col.acc:col.ink)};
+    unit(yA,f.sjc>0.01,f.sj&&f.sjc<=0.01,'SJAE');unit(yV,f.vpc>0.01,f.vp&&f.vpc<=0.01,'Vac. pump');hot('vp',xSc,yV,xS1-xS0+6,26);hot('sja',xSc,yA,xS1-xS0+6,26);
     // motive steam valve on the line over the turbine hall
     {const xv=W*0.79;valve(xv,yt-2,false,f.sj?1:0,f.wsj>0.01);hot('sj',xv,yt-2,32,26)}
     // circulating water pump on the inlet line: filled while running, orange while it moves water
-    {const xp=hwX1+(W-hwX1)*0.3,on=!!ctl.cwp,fl=f.wcw>1;cx.beginPath();cx.arc(xp,ycw2,12,0,7);cx.fillStyle=on?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=fl?col.acc:col.ink;cx.stroke();
-     cx.beginPath();cx.moveTo(xp-8,ycw2);cx.lineTo(xp+5,ycw2-7);cx.lineTo(xp+5,ycw2+7);cx.closePath();cx.fillStyle=on?(fl?col.acc:col.ink):col.panel;cx.fill();hot('cwp',xp,ycw2,30,30)}
+    {const xp=hwX1+(W-hwX1)*0.3,on=!!ctl.cwp,fl=f.wcw>1;pumpG(xp,ycw2,12,Math.PI,on?(fl?3:1):0);hot('cwp',xp,ycw2,30,30)}
     cx.textAlign='right';lbl('off-gas',W-6,yA+36,col.mute);
-    lbl(f.sj?(f.sjc>0.01?`${(f.waout*3600).toFixed(0)} kg/h`:f.wsj<0.01?'no steam':f.Pc>BWRSim.PSB1?'broken':'low steam'):'shut',xS0-6,yA-6,f.sj&&f.sjc<0.01&&f.wst>0.5?col.acc:col.mute);
-    lbl(f.vp?(f.vpc>0.01?'running':'no capacity'):'off',xS0-6,yV-6,col.mute);
+    lbl(f.sj?(f.sjc>0.01?`${(f.waout*3600).toFixed(0)} kg/h`:f.wsj<0.01?'no steam':f.Pc>BWRSim.PSB1?'broken':'low steam'):'shut',xS0-6,yA-6,f.sj&&f.sjc<=0.01?col.acc:col.mute);
+    lbl(f.vp?(f.vpc>0.01?'running':'no capacity'):'off',xS0-6,yV-6,f.vp&&f.vpc<=0.01?col.acc:col.mute);
     lbl(f.wsj>0.01?`motive steam to SJAE ${f.wsj.toFixed(1)} kg/s`:'motive steam to SJAE',W-14,yt+16,col.mute);
     // air partial pressure in the shell, beside the condenser title
     cx.textAlign='right';lbl(`air ${(f.pa/1e3).toFixed(2)} kPa`,hwX1-10,yct+22,f.ya>0.2?col.acc:col.mute);
@@ -1124,10 +1130,9 @@ const drawVessel=dtReal=>{
        for(let i=0;i<5;i++){const ph=(tt+i/5)%1;cx.globalAlpha=1-ph*0.6;cx.beginPath();cx.arc(hwX1-6-((i*7)%5)*2,ym+ph*fall,2.2,0,7);cx.fill()}cx.globalAlpha=1}}
     // pump at the foot of the riser: circle with a triangle pointing up, filled while running
     const yp=ysu;
-    cx.beginPath();cx.arc(xr,yp,15,0,7);cx.fillStyle=f.n>0?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=fl?col.acc:col.ink;cx.stroke();
-    cx.beginPath();cx.moveTo(xr,yp-10);cx.lineTo(xr-8,yp+6);cx.lineTo(xr+8,yp+6);cx.closePath();cx.fillStyle=f.n>0?(fl?col.acc:col.ink):col.panel;cx.fill();hot('fp',xr,yp,36,36);
+    const fpIdle=ctl.fp&&f.n<=0.001;pumpG(xr,yp,15,-Math.PI/2,f.n>0.001?(fl?3:2):fpIdle?1:0);hot('fp',xr,yp,36,36);
     cx.textAlign='left';
-    lbl('Feed pump',xr+20,yp-58,col.mute);lbl(f.n>0.001?`${(f.n*100).toFixed(0)} %`:'stopped',xr+20,yp-40,col.ink,true);if(f.n>0.001)lbl(`${(f.Pd/1e6).toFixed(2)} MPa`,xr+20,yp-22,f.Pd<d.P?col.acc:col.ink,true);
+    lbl('Feed pump',xr+20,yp-58,col.mute);lbl(f.n>0.001?`${(f.n*100).toFixed(0)} %`:s.fpt?'tripped':fpIdle?'not turning':'stopped',xr+20,yp-40,f.n<=0.001&&(fpIdle||s.fpt)?col.acc:col.ink,true);if(f.n>0.001)lbl(`${(f.Pd/1e6).toFixed(2)} MPa`,xr+20,yp-22,f.Pd<d.P?col.acc:col.ink,true);
     // its turbine: narrow inlet on the left, the shaft to the pump, the exhaust down to the condenser
     {const dr=f.wfd>0.1,h0=7,h1=13;cx.strokeStyle=col.mute;cx.lineWidth=2;cx.beginPath();cx.moveTo(xF1,yp);cx.lineTo(xr-15,yp);cx.stroke();
      cx.beginPath();cx.moveTo(xF0,yp-h0);cx.lineTo(xF1,yp-h1);cx.lineTo(xF1,yp+h1);cx.lineTo(xF0,yp+h0);cx.closePath();cx.fillStyle=col.panel;cx.fill();cx.lineWidth=2;cx.strokeStyle=dr?col.acc:col.ink;cx.stroke();
@@ -1147,9 +1152,8 @@ const drawVessel=dtReal=>{
     cx.lineWidth=2;cx.strokeRect(xr-hw/2,yh0,hw,hh);
     // condensate train (step 5): condensate pump, polisher, LP heater with its extraction, min-flow valve
     {const yc=ysu,run=f.cp,cf=f.wcp>0.5;
-     cx.beginPath();cx.arc(xcp,yc,13,0,7);cx.fillStyle=run?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=cf?col.acc:col.ink;cx.stroke();
-     cx.beginPath();cx.moveTo(xcp-9,yc);cx.lineTo(xcp+5,yc-7);cx.lineTo(xcp+5,yc+7);cx.closePath();cx.fillStyle=run?(cf?col.acc:col.ink):col.panel;cx.fill();
-     hot('cp',xcp,yc,32,32);cx.textAlign='center';lbl('Cond. pump',xcp,yc-40,col.mute);lbl(run?`${f.wcp.toFixed(0)} kg/s`:'stopped',xcp,yc-22,f.phi<0.999?col.acc:col.ink,true);
+     pumpG(xcp,yc,13,Math.PI,run?(cf?3:1):0);
+     hot('cp',xcp,yc,32,32);cx.textAlign='center';lbl('Cond. pump',xcp,yc-40,col.mute);lbl(run?(cf?`${f.wcp.toFixed(0)} kg/s`:'no flow'):'stopped',xcp,yc-22,f.phi<0.999||run&&!cf?col.acc:col.ink,true);
      solid(()=>cx.roundRect(xpo-26,yc-10,52,20,4),true);
      cx.textAlign='center';lbl('Polisher',xpo-6,yc-40,col.mute);lbl(`${(f.Pcd/1e6).toFixed(2)} MPa`,xpo-6,yc-22,col.ink,true);
      const lw=56,lh=22,heat=clamp((f.Tlp-f.Thw)/90,0,1);
@@ -1164,8 +1168,7 @@ const drawVessel=dtReal=>{
       cx.fillStyle=col.water;cx.globalAlpha=0.85;const hl=th*clamp(f.LL,0,1);cx.fillRect(xdt-tw/2,ydt+th/2-hl,tw,hl);cx.globalAlpha=1;
       cx.lineWidth=2;cx.strokeStyle=col.ink;cx.strokeRect(xdt-tw/2,ydt-th/2,tw,th);
       cx.textAlign='right';lbl('Drain tank',xdt+tw/2,ydt-th/2-6,f.LL>0.6?col.acc:col.mute);
-      const on=f.hdp,df=f.wd>0.5;cx.beginPath();cx.arc(xdpp,ydt,8,0,7);cx.fillStyle=on?col.panel:col.ink;cx.fill();cx.lineWidth=2;cx.strokeStyle=df?col.acc:col.ink;cx.stroke();
-      cx.beginPath();cx.moveTo(xdpp-5,ydt);cx.lineTo(xdpp+3,ydt-4);cx.lineTo(xdpp+3,ydt+4);cx.closePath();cx.fillStyle=on?(df?col.acc:col.ink):col.panel;cx.fill();
+      const on=f.hdp,df=f.wd>0.5;pumpG(xdpp,ydt,8,Math.PI,on?(df?3:1):0);
       hot('hdp',xdpp,ydt,24,24);valve(xdv,ydt,false,s.xdl,df);
       valve(xhd,yhdv,true,s.xdh,f.wdh>0.5);cx.textAlign='right';lbl(f.hdvf?'HP drain failed':'HP drain',xhd-16,yhdv-4,f.hdvf?col.acc:col.mute,f.hdvf);
       lbl(f.wdh>0.5?`${(s.xdh*100).toFixed(0)} % · ${f.wdh.toFixed(0)} kg/s`:`${(s.xdh*100).toFixed(0)} %`,xhd-16,yhdv+14,col.ink,true)}
