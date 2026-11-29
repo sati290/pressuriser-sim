@@ -31,10 +31,11 @@ Pages stay at the repo root (so the raw.githack URLs don't change); scripts are 
 | `docs/bwr.md` | BWR model equations, constants, controllers, validation numbers, what is not modelled. |
 | `docs/roadmap.md` | BWR roadmap: what is done (one line each) and the steps left, with the owner's decisions. |
 | `docs/backlog.md` | Ideas for next iterations, roughly prioritised. |
-| `tools/screenshot.mjs` | Playwright (Node): renders both pages at 3 widths × light/dark (`--page` for one), fails on JS errors or horizontal overflow. Serves the repo itself over http. |
+| `tools/build.mjs` | `npm run build`: packs each page into one self-contained file in `dist/` (git-ignored): esbuild bundles the page's module script with everything it imports into one inline script, and the Geist font (npm `@fontsource-variable/geist`, latin + latin-ext) is inlined as base64 woff2 in place of the Google Fonts links. The footer gets ` · build <sha>`. Fails if a page still references any file or host. The built pages open from `file://`. Dev dependencies: `esbuild`, `@fontsource-variable/geist` (`npm ci`). |
+| `tools/screenshot.mjs` | Playwright (Node): renders both pages at 3 widths × light/dark (`--page` for one), fails on JS errors or horizontal overflow. Serves the repo itself over http. `--dist` renders the built pages instead and also opens each from `file://` offline, checking that the script finished and the inlined font loaded. |
 | `tools/serve.mjs` | Dependency-free static server for `npm run serve` (port 8000, or `node tools/serve.mjs <port>`); also exports `serve(port)`. |
 | `tools/vapour-table.mjs` | Regenerates the superheated-steam table `VT` in `src/pwr/sim.js` from IAPWS-IF97 region 2. |
-| `.github/workflows/test.yml` | GitHub Actions: runs `npm test` (Node 24) on every pull request and on pushes to `main`; shows as the "Tests" check on PRs. |
+| `.github/workflows/test.yml` | GitHub Actions on every pull request and on pushes to `main` (Node 24): job `test` runs `npm test` (the "Tests" check); job `build` runs `npm ci && npm run build` and uploads `dist/` as the run's `pages` artifact. |
 
 ## Commands
 
@@ -45,10 +46,13 @@ node --test --test-name-pattern='bwr: rps' tests/bwr/*.test.mjs   # one group
 npm run shots                 # screenshots into shots/ (needs: npm i -D playwright && npx playwright install chromium)
 node tools/screenshot.mjs --chrome /usr/bin/google-chrome   # use an existing Chrome
 npm run serve                 # http://localhost:8000 (index.html can't be opened from file://)
+npm ci && npm run build       # single-file pages into dist/ (these do open from file://)
+npm run shots:dist            # screenshots + file:// check of the built pages
 ```
 
 Always run `npm test` after touching any of the scripts, and the screenshot
-tool after any CSS/markup/drawing change.
+tool after any CSS/markup/drawing change. After changing a page's `<head>`, its font links, its module
+script or `tools/build.mjs`, also run `npm run build && npm run shots:dist`.
 
 ## Code structure
 
@@ -209,6 +213,11 @@ pushing a branch is publishing it.
 - The BWR page is `bwr.html` at the same places (e.g. `.../<branch>/bwr.html`).
 
 The old claude.ai artifact is no longer the live version; don't republish there.
+
+**Built pages:** `npm run build` writes the single-file pages to `dist/`; every PR's `build` check keeps them as a
+downloadable artifact. A host that builds from the repo (planned: Cloudflare Pages, build command
+`npm run build`, output `dist`) gives each branch a preview of the built files and deploys `main`. Once the
+sources move to TypeScript, raw.githack can no longer run them and the built previews replace it.
 
 **Version:** every change you push bumps the last number of `VERSION` in `src/version.js` by one (0.1.0 →
 0.1.1 → …), once per push, whatever files changed. Keep `version` in package.json equal to it. Mention the new version in your reply. The owner
