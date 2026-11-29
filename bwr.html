@@ -893,7 +893,8 @@ const drawVessel=dtReal=>{
     const hopV=(x,y,w)=>{cx.strokeStyle=col.panel;cx.lineWidth=w+4;cx.beginPath();cx.moveTo(x,y-9);cx.lineTo(x,y+9);cx.stroke();pipe([x,y-9,x,y+9],w);
       cx.strokeStyle=col.panel;cx.lineWidth=3;cx.beginPath();cx.moveTo(x-w/2-2.5,y-6);cx.lineTo(x-w/2-2.5,y+6);cx.moveTo(x+w/2+2.5,y-6);cx.lineTo(x+w/2+2.5,y+6);cx.stroke()};
     // the same with the horizontal line on top: the vertical line breaks
-    const hopH=(x,y,w)=>{cx.strokeStyle=col.panel;cx.lineWidth=w+4;cx.beginPath();cx.moveTo(x-9,y);cx.lineTo(x+9,y);cx.stroke();pipe([x-9,y,x+9,y],w);
+    // (the horizontal line is redrawn over the vertical one only, so its ends fall on itself and leave no seam)
+    const hopH=(x,y,w)=>{pipe([x-6,y,x+6,y],w);
       cx.strokeStyle=col.panel;cx.lineWidth=3;cx.beginPath();cx.moveTo(x-6,y-w/2-2.5);cx.lineTo(x+6,y-w/2-2.5);cx.moveTo(x-6,y+w/2+2.5);cx.lineTo(x+6,y+w/2+2.5);cx.stroke()};
     // the min-flow line crosses the LP extraction
     pipe([xr,ymf,hwX0-16,ymf,hwX0-16,hwT-16,hwX0,hwT-16],5);hopV(xle,ymf,5);
