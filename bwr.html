@@ -875,9 +875,9 @@ const drawVessel=dtReal=>{
   const lbl=(t,x,y,c,b)=>{cx.font=(b?'600 15px':'13px')+' Geist,system-ui,sans-serif';cx.fillStyle=c;cx.fillText(t,x,y)};
   // valve symbol (bow tie) at x,y; vertical when v; open fraction a: both triangles hollow (open), the first
   // (left or upper) filled (throttled), both filled (shut); orange outline while it passes flow. hd the head on a
-  // stem towards dr ('u','d','l','r'): 'A'/'M' actuator dome filled in auto, hollow in manual, 'H' handwheel
+  // stem towards dr ('u', or 'r' on a vertical valve; 'ur' where both are taken): 'A'/'M' actuator dome filled in auto, hollow in manual, 'H' handwheel
   // (manual only), '' none (on/off valve). docs/mimic-controls.md
-  const DIR={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+  const DIR={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0],ur:[Math.SQRT1_2,-Math.SQRT1_2]};
   const head=(x,y,r0,r1,hd,dr,k=1)=>{if(!hd)return;const [ux,uy]=DIR[dr],ex=x+ux*r1,ey=y+uy*r1;cx.save();cx.lineWidth=1.5;cx.strokeStyle=col.ink;
     cx.beginPath();cx.moveTo(x+ux*r0,y+uy*r0);cx.lineTo(ex,ey);cx.stroke();
     if(hd==='H'){cx.lineWidth=2;cx.lineCap='round';cx.beginPath();cx.moveTo(ex-uy*7*k,ey-ux*7*k);cx.lineTo(ex+uy*7*k,ey+ux*7*k);cx.stroke()}
@@ -1118,7 +1118,7 @@ const drawVessel=dtReal=>{
     {const xv=W*0.79;valve(xv,yt-2,false,f.sj?1:0,f.wsj>0.01);hot('sj',xv,yt-2,32,26)}
     // circulating water pump on the inlet line: filled while running, orange while it moves water
     {const xp=hwX1+(W-hwX1)*0.3,on=!!ctl.cwp,fl=f.wcw>1;pumpG(xp,ycw2,12,Math.PI,on?(fl?3:1):fl?4:0);hot('cwp',xp,ycw2,30,30);
-     const xw=hwX1+(W-hwX1)*0.12;valve(xw,ycw2,false,f.cwv??ctl.cwv/100,fl,1,'H','d');hot('cwv',xw,ycw2,28,28)}
+     const xw=hwX1+(W-hwX1)*0.12;valve(xw,ycw2,false,f.cwv??ctl.cwv/100,fl,1,'H','u');hot('cwv',xw,ycw2,28,28)}
     cx.textAlign='right';lbl('off-gas',W-6,yA+36,col.mute);
     lbl(f.sj?(f.sjc>0.01?`${(f.waout*3600).toFixed(0)} kg/h`:f.wsj<0.01?'no steam':f.Pc>BWRSim.PSB1?'broken':'low steam'):'shut',xS0-6,yA-6,f.sj&&f.sjc<=0.01?col.acc:col.mute);
     lbl(f.vp?(f.vpc>0.01?'running':'no capacity'):'off',xS0-6,yV-6,f.vp&&f.vpc<=0.01?col.acc:col.mute);
@@ -1136,8 +1136,8 @@ const drawVessel=dtReal=>{
    cx.strokeStyle=col.panel;cx.lineWidth=14;cx.beginPath();cx.moveTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke();
    pipe([xb,ys,xb,yby,hwX0+2,yby],8);
    if(wb>0.5){cx.strokeStyle=`${accA(0.35+0.5*clamp(wb/450,0,1))}`;cx.lineWidth=3;cx.beginPath();cx.moveTo(xb,ys+8);cx.lineTo(xb,yby);cx.lineTo(hwX0,yby);cx.stroke()}
-   const ybv=ys+100;valve(xb,ybv,true,s.bp,wb>0.5,1,hdOf('bp'),'l');hot('bp',xb,ybv,28,32);
-   mlbl('Bypass valve',xb+18,ybv-4,'left');mlbl(`${pos(s.bp)}`+(wb>0.5?` · ${wb.toFixed(0)} kg/s`:''),xb+18,ybv+14,'left',col.ink,true);mlbl('to condenser',xb+18,ybv+32,'left');
+   const ybv=ys+100;valve(xb,ybv,true,s.bp,wb>0.5,1,hdOf('bp'),'r');hot('bp',xb,ybv,28,32);
+   mlbl('Bypass valve',xb+30,ybv-4,'left');mlbl(`${pos(s.bp)}`+(wb>0.5?` · ${wb.toFixed(0)} kg/s`:''),xb+30,ybv+14,'left',col.ink,true);mlbl('to condenser',xb+30,ybv+32,'left');
    valve(xm1,ys,false,s.ms[0],wst>0.5);valve(xm2,ys,false,s.ms[1],wst>0.5);hot('ms1',xm1,ys,32,28);hot('ms2',xm2,ys,32,28);
    mlbl('MSIV',xm1,ys+30);mlbl(pos(s.ms[0]),xm1,ys+48,'center',col.ink,true);mlbl('MSIV',xm2,ys+30);mlbl(pos(s.ms[1]),xm2,ys+48,'center',col.ink,true);
    valve(xsv,ys,false,s.sv,wt>0.5);hot('sv',xsv,ys,30,28);
@@ -1167,11 +1167,11 @@ const drawVessel=dtReal=>{
   {const yS=yf-30,a=xfv-22,b=xfv+22,su=(f.wsu||0)>0.5;pipe([a,yf,a,yS,b,yS,b,yf],6);
    if(su){cx.strokeStyle=accA(0.35+0.5*clamp(f.wsu/290,0,1));cx.lineWidth=3;cx.beginPath();cx.moveTo(a,yf);cx.lineTo(a,yS);cx.lineTo(b,yS);cx.lineTo(b,yf);cx.stroke()}
    valve(xfv,yS,false,s.sfv,su,1,hdOf('sfv'),'u');hot('sfv',xfv,yS,32,26);cx.textAlign='center';lbl(`Startup ${(s.sfv*100).toFixed(s.sfv<0.1&&s.sfv>0?1:0)} %`,xfv,yS-24,col.ink,true)}
-  valve(xfv,yf,false,s.fv,f.fw-(f.wsu||0)>0.5,1,hdOf('fv'),'d');hot('fv',xfv,yf+2,32,26);
+  valve(xfv,yf,false,s.fv,f.fw-(f.wsu||0)>0.5,1,hdOf('fv'),'u');hot('fv',xfv,yf,32,26);
   cx.textAlign='left';
   {
-    cx.textAlign='center';lbl(`Feed valve ${(s.fv*100).toFixed(s.fv<0.1&&s.fv>0?1:0)} %`,xfv,yf+36,col.ink,true);
-    lbl(`${f.fw.toFixed(0)} kg/s · ${(f.Tfw-273.15).toFixed(0)} °C`,xfv,yf+54,col.ink);cx.textAlign='left';
+    cx.textAlign='center';lbl(`Feed valve ${(s.fv*100).toFixed(s.fv<0.1&&s.fv>0?1:0)} %`,xfv,yf+30,col.ink,true);
+    lbl(`${f.fw.toFixed(0)} kg/s · ${(f.Tfw-273.15).toFixed(0)} °C`,xfv,yf+48,col.ink);cx.textAlign='left';
     // hotwell: fill shows the fraction full; the pump suction leaves from its bottom
     const hwH=hwB-hwT,lvl=hwT+hwH*(1-clamp(f.hw,0,1));
     cx.fillStyle=col.water;cx.globalAlpha=0.85;cx.beginPath();cx.roundRect(hwX0,lvl,hwW,hwB-lvl,[0,0,10,10]);cx.fill();cx.globalAlpha=1;
@@ -1188,8 +1188,8 @@ const drawVessel=dtReal=>{
      cx.textAlign='left';lbl('CST',xT0+8,yT0+20,tl<yT0+8?'rgba(255,255,255,.92)':col.mute);
      lbl(`${(f.cst*100).toFixed(0)} %`,xT0+8,yT0+38,tl<yT0+26?'#fff':col.ink,true);
      const mu=f.wmu>0.5,rj=f.wrj>0.5;
-     valve(xmuv,yMu,false,s.xmu,mu,1,hdOf('mu'),'d');hot('mu',xmuv,yMu,32,28);
-     cx.textAlign='center';lbl('Makeup',xmuv,yMu-(mu?34:14),col.mute);if(mu)lbl(f.wmu.toFixed(0),xmuv,yMu-14,col.ink,true);
+     valve(xmuv,yMu,false,s.xmu,mu,1,hdOf('mu'),'u');hot('mu',xmuv,yMu,32,28);
+     cx.textAlign='center';lbl('Makeup',xmuv,yMu-(mu?42:22),col.mute);if(mu)lbl(f.wmu.toFixed(0),xmuv,yMu-22,col.ink,true);
      valve(xT0+18,(yRj+hwB0)/2,true,s.xrj,rj,1,hdOf('rj'),'r');hot('rj',xT0+18,(yRj+hwB0)/2,28,32);
      cx.textAlign='right';lbl(rj?`Reject ${f.wrj.toFixed(0)}`:'Reject',xT0+1,(yRj+hwB0)/2+5,rj?col.ink:col.mute,rj);
      cx.textAlign='left';
@@ -1197,7 +1197,7 @@ const drawVessel=dtReal=>{
        for(let i=0;i<5;i++){const ph=(tt+i/5)%1;cx.globalAlpha=1-ph*0.6;cx.beginPath();cx.arc(hwX1-6-((i*7)%5)*2,ym+ph*fall,2.2,0,7);cx.fill()}cx.globalAlpha=1}}
     // pump at the foot of the riser: circle with a triangle pointing up, filled while running
     const yp=ysu;
-    const fpIdle=ctl.fp&&f.n<=0.001;pumpG(xr,yp,15,-Math.PI/2,f.n>0.001?(ctl.fp&&!s.fpt?(fl?3:2):4):fpIdle?1:0,hdOf('n'),'d');hot('fp',xr,yp,36,36);
+    const fpIdle=ctl.fp&&f.n<=0.001;pumpG(xr,yp,15,-Math.PI/2,f.n>0.001?(ctl.fp&&!s.fpt?(fl?3:2):4):fpIdle?1:0,hdOf('n'),'ur');hot('fp',xr,yp,36,36);
     cx.textAlign='left';
     lbl('Feed pump',xr+20,yp-58,col.mute);lbl(f.n>0.001?`${(f.n*100).toFixed(0)} %`:s.fpt?'tripped':fpIdle?'not turning':'stopped',xr+20,yp-40,f.n<=0.001&&(fpIdle||s.fpt)?col.acc:col.ink,true);if(f.n>0.001)lbl(`${(f.Pd/1e6).toFixed(2)} MPa`,xr+20,yp-22,f.Pd<d.P?col.acc:col.ink,true);
     // its turbine: narrow inlet on the left, the shaft to the pump, the exhaust down to the condenser

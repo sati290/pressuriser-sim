@@ -30,6 +30,8 @@ clickable, and "Symbol sheet", the legend). This file is the short spec; the can
   shut. Orange outline while it passes flow.
 - M/A: an actuator dome on a stem, filled = auto, hollow = manual. A handwheel (T) marks a manual-only valve
   set by position. On/off valves have no head. Pumps with speed control carry the dome too.
+- The head sits on top of a horizontal valve and on the right of a vertical one, never below or left. The feed
+  pump's dome is at its top right (riser above, suction on the right).
 - Pumps: unchanged (filled = stopped, hollow = running, orange = moving water or coasting down, dashed orange
   ring = started but not pumping).
 
