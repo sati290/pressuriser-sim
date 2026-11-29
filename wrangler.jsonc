@@ -2,7 +2,7 @@
 // Workers Builds runs `npm run build`, then `npx wrangler deploy`; see CLAUDE.md, "Publishing".
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "pressuriser-sim",
+  "name": "reactor-sim",
   "compatibility_date": "2026-11-29",
   "assets": { "directory": "./dist" }
 }
