@@ -1,12 +1,13 @@
 // Pressuriser + RCS plant model: pure physics, no DOM, no automatic control.
-// step() takes final actuator commands (from the operator or from control.js; the plant can't tell).
-// An ES module; imports only common.js. Equations and constants are described in docs/physics.md.
+// step() takes final actuator commands (from the operator or from control.ts; the plant can't tell).
+// An ES module; imports only common.ts. Equations and constants are described in docs/physics.md.
 //
 // The pressuriser is two regions at one pressure, never forced into equilibrium: water (compressed
 // liquid, may be below or above saturation) and a gas space of steam and/or nitrogen with its own
 // temperature (steam superheated, saturated, or wet for one step before the condensate rains out).
 // With no gas space it is water-solid. Below the water sits the insurge layer.
-import {sat,Tsat,clamp,kap,liqRho,hLiq,cpL,inv,Tuf,LIM,QP,QB,T0,THI} from '../common.js';
+import {sat,Tsat,clamp,kap,liqRho,hLiq,cpL,inv,Tuf,LIM,QP,QB,T0,THI} from '../common.ts';
+import type {Rec} from '../common.ts';
 const VP=51,VR=280,CM=0.6e9,TAU=300;
 // nitrogen (ideal gas): gas constant, cv, cp (J/kg/K); steam gas constant; supply header
 // pressure (Pa), supply flow at 1 MPa across the valve (kg/s), supply temperature (K); below N2MIN of
@@ -27,7 +28,7 @@ const TAUNE=Object.freeze({fl:5,sc:300,sh:30}),MVMIN=1e-3;
 const VT=[[40,23.96,-0.004242,1456,-0.7933],[50,39.01,-0.007717,1467,-0.8227],[60,61.45,-0.01337,1480,-0.8307],[70,93.94,-0.02246,1494,-0.829],[80,139.9,-0.03713,1511,-0.8363],[90,203.3,-0.0613,1530,-0.8751],[100,289.4,-0.1018,1554,-0.9692],[110,404.3,-0.1699,1582,-1.141],[120,555.4,-0.2836,1615,-1.409],[130,751.9,-0.4682,1655,-1.782],[140,1005,-0.7568,1700,-2.256],[150,1326,-1.189,1751,-2.811],[160,1731,-1.811,1807,-3.421],[170,2239,-2.673,1867,-4.057],[180,2868,-3.834,1931,-4.693],[190,3645,-5.364,1998,-5.315],[200,4598,-7.344,2067,-5.915],[210,5763,-9.868,2140,-6.489],[220,7182,-13.03,2217,-7.032],[230,8903,-16.91,2296,-7.531],[240,10990,-21.59,2379,-7.973],[250,13500,-27.12,2465,-8.348],[260,16530,-33.6,2554,-8.666],[270,20190,-41.3,2647,-8.968],[280,24620,-50.71,2746,-9.33],[290,29990,-62.5,2854,-9.827],[300,36540,-77.2,2972,-10.48],[310,44550,-94.76,3099,-11.23],[320,54440,-114.9,3234,-11.99],[330,66830,-139.1,3378,-12.8],[340,82790,-171,3543,-13.87],[350,103800,-199.6,3723,-14.59],[355,116800,-193,3799,-13.85],[360,131800,-122,3833,-10.81],[365,149100,37.41,3771,-4.121]];
 const vtc=T=>{const c=T-273.15;let i=0;while(i<VT.length-2&&c>VT[i+1][0])i++;
   const a=VT[i],b=VT[i+1],w=clamp((c-a[0])/(b[0]-a[0]),0,1);return [a[1]+w*(b[1]-a[1]),a[2]+w*(b[2]-a[2]),a[3]+w*(b[3]-a[3]),a[4]+w*(b[4]-a[4])]};
-// T from ln ρ″(T) (inverse table; Tuf, T from u_f, is in common.js)
+// T from ln ρ″(T) (inverse table; Tuf, T from u_f, is in common.ts)
 const Trg=inv(T=>Math.log(sat(T).rg));
 const mixU=(T,v)=>{const q=sat(T),x=(v-1/q.rf)/(1/q.rg-1/q.rf);return q.uf+x*(q.ug-q.uf)};
 // steam of density rho, specific internal energy u → {P, T, x}: superheated from VT; below u″ at that
@@ -65,7 +66,7 @@ const rcsP=(Mr,Tr)=>{const q=sat(Tr),rho=Mr/VR;return q.p+(1-q.rf/rho)/kap(Tr-27
 // layer first (Ms, rs), then water at hl); interface transfers o.x, with the interface temperature
 // taken at P (linearised about the start of the step), which keeps a small gas space stable.
 // Residual r falls as P rises: P_gas − P with a gas space, else −(room left)·1e10.
-const neAt=(o,P)=>{
+const neAt=(o,P):Rec=>{
   let Ml=o.Ml,Ul=o.Ul,Mv=o.Mv,Ug=o.Ug,Vs=o.Vs,dm=0;const Mn=o.Mn;
   dm=o.Mr-VR*liqRho(o.Tr,P);
   if(dm>=0){if(o.solid){Ml+=dm;Ul+=dm*o.hr}else Vs+=dm/o.rr}
@@ -82,7 +83,7 @@ const neAt=(o,P)=>{
   let Vl=o.Vl0,Tl=0;
   for(let k=0;k<2;k++){Tl=Tuf((Ul-P*(Vl-o.Vl0))/Ml);Vl=Ml/liqRho(Tl,P)}
   Ul-=P*(Vl-o.Vl0);
-  const Vg=VP-Vs-Vl,e={P,dm,Vs,Ml,Ul,Mv,Vl,Vg};
+  const Vg=VP-Vs-Vl,e:Rec={P,dm,Vs,Ml,Ul,Mv,Vl,Vg};
   if(!(Mv>0)&&!(Mn>0)){e.r=-Vg*1e10;e.Ug=0;e.Tg=Tl;e.xv=1;return e}
   if(!(Vg>0))return {r:Infinity};
   e.Ug=Ug-P*(Vg-o.Vg0);const g=gas(Mv,Mn,e.Ug,Vg,o.Tg0);
@@ -121,7 +122,7 @@ const tot=s=>{s.M=s.Ml+s.Mv;s.U=s.Ul+s.Ug};
 // o: {solid, Tpz, Tr, P} water-solid; {Tr, P, L} steam bubble at saturation; {n2:true, Tpz, Tr, P, L}
 // nitrogen cushion over water at Tpz with saturated steam; tau overrides the time constants
 const init=o=>{
-  const s={t:0,Tr:o.Tr+273.15,sv:false,rel:0,extra:null,Ms:0,hs:0,rs:1000,Mn:0,Mv:0,Ug:0,Vg:0,tau:{...TAUNE,...o.tau}};
+  const s:Rec={t:0,Tr:o.Tr+273.15,sv:false,rel:0,extra:null,Ms:0,hs:0,rs:1000,Mn:0,Mv:0,Ug:0,Vg:0,tau:{...TAUNE,...o.tau}};
   const T=o.solid||o.n2?o.Tpz+273.15:Tsat(o.P),q=sat(T),ps=q.p,uf=q.uf,ug=q.ug,rg=q.rg,rl=liqRho(T,o.P);
   if(o.solid){s.Vl=VP;s.Ml=rl*VP;s.Ul=s.Ml*uf}
   else{s.Vl=o.L*VP;s.Vg=VP-s.Vl;s.Ml=rl*s.Vl;s.Ul=s.Ml*uf;s.Mv=rg*s.Vg;s.Ug=s.Mv*ug;
@@ -213,7 +214,7 @@ const fault=s=>{
   if(Tsat(s.Pr)-s.Tr<0)return 'boiling';
   return '';
 };
-// API: bump when the plant state or s.d fields the page reads change; index.html checks it, so a
-// cached older sim.js beside a newer page (raw.githack caches files separately) is reported, not shown as NaN
+// API: bump when the plant state or s.d fields the page reads change; pwr.html checks it, so a
+// cached older sim.ts beside a newer page (a browser or server may cache files separately) is reported, not shown as NaN
 const API=3;
 export {API,kap,liqRho,rcsP,hLiq,cpL,vap,vapT,gas,relW,subF,gasF,n2W,init,step,fault,VP,VR,CM,TAU,TAUNE,RN,CVN,N2P,N2MIN,UA,TAMB,PB};

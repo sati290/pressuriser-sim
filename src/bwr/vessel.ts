@@ -1,5 +1,5 @@
 // BWR reactor pressure vessel: geometry and the water–steam solve. Pure functions, no DOM.
-// An ES module; imports common.js. sim.js composes it with the other systems. See docs/bwr.md.
+// An ES module; imports common.ts. sim.ts composes it with the other systems. See docs/bwr.md.
 //
 // The vessel is one fixed volume at one pressure holding water and saturated steam. The water is two
 // regions: the downcomer, which carries the feedwater's subcooling, and the core region, which may be
@@ -10,7 +10,7 @@
 // temperature (Dalton), so the solve is the same and only the pressure changes: P = p_sat(T) + Ma·R·T/V_steam.
 // Part of the steam is in transit as bubbles in the core and chimney (the voids): they occupy volume
 // inside the two-phase mixture and so raise the level (swell) without changing the pressure.
-import {sat,Tsat,liqRho,Tuf,T0,THI} from '../common.js';
+import {sat,Tsat,liqRho,Tuf,T0,THI} from '../common.ts';
 // geometry: free fluid volume V (m³) over height H (m), taken as a uniform free cross-section A.
 // Elevations above the inside bottom of the vessel (m): bottom and top of active fuel, top of the core
 // shroud (separator standpipes start there), feedwater sparger, normal water level, main steam nozzle.
@@ -20,7 +20,7 @@ const V=600,H=21,A=V/H,Z={BAF:5.6,TAF:9.3,SHR:11.5,FW:13.0,NWL:14.3,MSL:16.5};
 const TAU=Object.freeze({c:10,b:0.7,h:60});
 // Downcomer: the water outside the shroud, from the separators down to the jet pump suction, plus the
 // lower plenum, VDC = 100 m³ of liquid (illustrative). Its own specific internal energy udc carries the
-// feedwater's subcooling (sim.js mixes it each step); the rest of the water, the core region
+// feedwater's subcooling (sim.ts mixes it each step); the rest of the water, the core region
 // (core, chimney, separator return), may not be above saturation. Mass Mdc per step from its density.
 const VDC=100;
 // State at trial steam (saturation) temperature T, from the totals M, U, the steam mass Mv carried in,

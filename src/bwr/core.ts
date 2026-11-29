@@ -1,13 +1,13 @@
 // BWR core: 1-D axial kinetics (one-group diffusion with delayed neutrons by node) with local reactivity feedback, control rod
 // groups that enter from the bottom, one lumped fuel node, decay heat, and the axial void distribution from the core thermal-hydraulics. Pure functions, no DOM. An ES module; imports
-// common.js and vessel.js. sim.js composes it with the other systems. See docs/bwr.md.
+// common.ts and vessel.ts. sim.ts composes it with the other systems. See docs/bwr.md.
 //
 // Generic BWR/4-class numbers. β, Λ and the delayed-neutron groups are textbook values (U-235 group
 // shape, Keepin; β lowered to 0.0056 for a mid-cycle core with plutonium); the feedback coefficients
 // are round generic beginning-of-cycle values, illustrative, not from one plant's data.
-import {sat,Tsat,clamp} from '../common.js';
-import {Z} from './vessel.js';
-import {QRP} from './steam.js';
+import {sat,Tsat,clamp} from '../common.ts';
+import {Z} from './vessel.ts';
+import {QRP} from './steam.ts';
 // rated thermal power, dome pressure and core flow (BWR/4 class: 3293 MW, 7.0 MPa, 12,900 kg/s ≈ 102 Mlb/h)
 const QC=3293e6,PRC=7.0e6,WCR=12900;
 // six delayed-neutron groups: decay constants (1/s) and fractions of β

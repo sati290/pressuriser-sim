@@ -1,8 +1,9 @@
 // BWR turbine island: HP turbine, moisture separator reheater (pass-through), LP turbine, and the
-// generator on one shaft with its grid breaker. Pure functions, no DOM. An ES module; imports common.js
-// and steam.js. See docs/bwr.md, "Turbine and generator".
-import {sat,satS,Tsat,clamp} from '../common.js';
-import {PR,PL0} from './steam.js';
+// generator on one shaft with its grid breaker. Pure functions, no DOM. An ES module; imports common.ts
+// and steam.ts. See docs/bwr.md, "Turbine and generator".
+import {sat,satS,Tsat,clamp} from '../common.ts';
+import type {Rec} from '../common.ts';
+import {PR,PL0} from './steam.ts';
 // ---- expansion lines ----
 // entropy of steam at (p, h): wet from the saturation tables, a little superheat as dh/T
 const sPH=(p,h)=>{const T=Tsat(p),q=sat(T),hf=q.hf,hg=q.hg,[sf,sg]=satS(T);
@@ -24,7 +25,7 @@ const expansion=(p0,h0,eta=ETAH)=>{const s0=sPH(p0,h0);
 // DMSR·(w/w_R)² (4 % of the HP exhaust at rated).
 // Rated points (illustrative, typical of a BWR/4 turbine, not from one plant): first stage P1R 88 % of the
 // rated throttle; HP exhaust PXR 1.38 MPa (about 200 psia); the extraction pressures are those the heaters
-// were designed on (feed.js), passed to calib().
+// were designed on (feed.ts), passed to calib().
 const P1R=0.88*PL0,PXR=1.38e6,DMSR=0.055e6,PLIR=PXR-DMSR;
 // Isentropic efficiencies of the two turbines (illustrative, chosen with the pass-through MSR so the
 // gross output at rated is about 1120 MWe; a real HP turbine works in wet steam and loses more, a real
@@ -66,7 +67,7 @@ const NR=1800,HIN=5,ETAG=0.985,PW0F=0.005,TRH=5,IVRATE=0.1;
 // Power–load unbalance (PLU, part of the turbine's electro-hydraulic control): when the turbine power (from
 // the LP inlet pressure, as the crossover pressure signal) exceeds the generator load by PLU (40 % of
 // rated), the control valves and the intercept valves fast-close (about 0.15 s, inside one step); they are
-// held shut while the unbalance stays above it. Overspeed trip at 110 % (protection, rps.js). Sync check:
+// held shut while the unbalance stays above it. Overspeed trip at 110 % (protection, rps.ts). Sync check:
 // the breaker closes only within SYNC (0.5 %) of grid speed. Reverse power: shaft power below the windage
 // (the generator motoring the turbine) for TRP 10 s trips the breaker. A turbine trip (stop valve below 10 %
 // open) trips the generator breaker at once. Every trip of the breaker locks it open until the operator
@@ -74,7 +75,7 @@ const NR=1800,HIN=5,ETAG=0.985,PW0F=0.005,TRH=5,IVRATE=0.1;
 const PLU=0.4,SYNC=0.005,TRP=10;
 // shaft state: w speed (fraction of rated), brk breaker closed, lock tripped open, iv intercept valve
 // position, PL lagged LP power (W), plu fast closure in, trp reverse power timer (s)
-const tgInit=(o={})=>({w:o.w??(o.brk?1:0),brk:!!o.brk,lock:false,iv:1,PL:o.PL||0,plu:false,trp:0});
+const tgInit=(o:Rec={})=>({w:o.w??(o.brk?1:0),brk:!!o.brk,lock:false,iv:1,PL:o.PL||0,plu:false,trp:0});
 // one step of the shaft: hp, lp the steam's turbine work (W), PGR rated gross output (W), dt. Updates tg;
 // returns {Pe electrical W (step average), Pm shaft W (average), Pw windage W (average)}
 const tgStep=(tg,hp,lp,PGR,dt)=>{
@@ -88,7 +89,7 @@ const tgStep=(tg,hp,lp,PGR,dt)=>{
 };
 // the operator's breaker switch: close (sync check against grid speed) or open. Returns '' or why it did
 // not close. log(text) records it.
-const breaker=(tg,close,log=()=>{})=>{
+const breaker=(tg,close,log:(text:string)=>void=()=>{})=>{
   if(!close){if(tg.brk)log('Generator breaker opened');tg.brk=false;tg.lock=false;return ''}
   if(tg.brk)return '';
   if(tg.lock){log('Generator breaker: tripped, open it before closing');return 'lock'}
@@ -96,7 +97,7 @@ const breaker=(tg,close,log=()=>{})=>{
   tg.brk=true;tg.trp=0;log('Generator breaker closed');return ''};
 // protective trips of the breaker, once per step before the valves move: sv stop valve position, Pm the
 // last shaft power, Pw the last windage
-const brkTrips=(tg,sv,Pm,Pw,dt,log=()=>{})=>{
+const brkTrips=(tg,sv,Pm,Pw,dt,log:(text:string)=>void=()=>{})=>{
   if(!tg.brk)return;
   if(sv<0.1){tg.brk=false;tg.lock=true;log('Generator trip (turbine tripped)');return}
   tg.trp=Pm<Pw?tg.trp+dt:0;

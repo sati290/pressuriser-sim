@@ -1,8 +1,8 @@
-// Reactor protection (src/bwr/rps.js): trips, latching, bypasses, reset, and the plant acting on them.
+// Reactor protection (src/bwr/rps.ts): trips, latching, bypasses, reset, and the plant acting on them.
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import * as R from '../../src/bwr/rps.js';
-import * as BS from '../../src/bwr/sim.js';
+import * as R from '../../src/bwr/rps.ts';
+import * as BS from '../../src/bwr/sim.ts';
 import { K, near, MPa, P0, W0, FV0, CV0, RATED_C, rodsC, ALLIN } from './helpers.mjs';
 
 describe('bwr: rps', () => {

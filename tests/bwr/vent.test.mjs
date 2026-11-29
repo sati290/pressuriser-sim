@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { B, K, near, MPa, runPlant, RATED_C } from './helpers.mjs';
-import * as BS from '../../src/bwr/sim.js';
+import * as BS from '../../src/bwr/sim.ts';
 
 describe('bwr: vent', () => {
   const COLD = { air: true, Tl: 40, L: 14.0, q: 0, rods: [0, 0, 0, 0], mg: 0.2, ms: 0, sv: 0, vac: false };

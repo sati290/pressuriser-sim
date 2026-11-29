@@ -1,11 +1,13 @@
 // BWR condensate and feedwater train: hotwell, condensate pump, polisher, LP heater, feed pump with its
-// minimum-flow line, HP heater, feed valve. Pure functions, no DOM. An ES module; imports common.js,
-// steam.js, condenser.js, turbine.js. See docs/bwr.md, "Condensate and feed train".
-import {sat,Tsat,clamp,hLiq,inv,liqRho} from '../common.js';
-import {PR,WR,TFR,PL0} from './steam.js';
-import {condSteady,WSJ,PATM} from './condenser.js';
-import {turbineLine,calib,stagePs,work,P1R,PXR,PLIR,ETAG,PW0F} from './turbine.js';
-import {pump,shaft,rise,fptDrop} from './pumps.js';
+// minimum-flow line, HP heater, feed valve. Pure functions, no DOM. An ES module; imports common.ts,
+// steam.ts, condenser.ts, turbine.ts. See docs/bwr.md, "Condensate and feed train".
+import {sat,Tsat,clamp,hLiq,inv,liqRho} from '../common.ts';
+import type {Rec} from '../common.ts';
+import {PR,WR,TFR,PL0} from './steam.ts';
+import {condSteady,WSJ,PATM} from './condenser.ts';
+import {turbineLine,calib,stagePs,work,P1R,PXR,PLIR,ETAG,PW0F} from './turbine.ts';
+import {pump,shaft,rise,fptDrop} from './pumps.ts';
+import type {Pump} from './pumps.ts';
 // pump efficiencies at rated: condensate, feed, heater drain (illustrative)
 const ECP=0.80,EFP=0.80,EDP=0.75;
 // Condenser hotwell → condensate pump → polisher → LP heater → feed pump → HP heater → feed valve →
@@ -124,7 +126,7 @@ const fwValve=(w,n,P,pc=PCD)=>{if(!(w>0))return 0;const wl=Math.max(0,w-WDD);
 // ---- feedwater heaters ----
 // Two stages, LP (before the feed pump) and HP (after it), each a shell where steam extracted from the
 // turbine condenses on the feed tubes. The extraction pressures are the turbine's stage pressures
-// (turbine.js, Stodola's cone law), which fall with the turbine flow and rise with the condenser
+// (turbine.ts, Stodola's cone law), which fall with the turbine flow and rise with the condenser
 // pressure; WTR = WR − WSJ − WFD is the rated turbine flow (the air ejector's motive steam and the feed pump
 // turbine's drive steam are tapped off the
 // header ahead of the turbine). Rated: HP PE 2.40 MPa, from the HP turbine; LP PEL 0.28 MPa, a typical
@@ -154,11 +156,11 @@ const mixT=(wl,Tl,wd,hd)=>{const w=wl+wd;return w>1e-9&&wd>0?ThP((wl*hLiq(Tl,PR)
 // design: hotwell temperature (the condenser at rated, receiving only the turbine exhaust: the drains are
 // pumped forward), both extraction flows, the drains, the mixed HP heater inlet THPI, the valve and pump
 // constants. They depend on one another, so iterate.
-// Pump heat (pumps.js): the condensate pump warms the condensate before the LP heater, the drain pump
+// Pump heat (pumps.ts): the condensate pump warms the condensate before the LP heater, the drain pump
 // the drains it forwards, the feed pump the feed before the HP heater (THPI is the HP heater inlet after
 // the pump). The feed pump turbine's rated drive steam WFD comes off the header with the turbine's
 // steam: the rated turbine flow WTR is the rated steam less the air ejector's and the drive turbine's.
-const design=()=>{let Th=311,KXT=0,KXL=0,Pc=6.6e3,Tm=TLPD,THPI=TLPD,ws=0,wsl=0,KFP=0,KDPP=0,wd=0,wl=WR,WFD=0,WTR=WR-WSJ,CPP=null,FPP=null,DPP=null,dTc=0;
+const design=()=>{let Th=311,KXT=0,KXL=0,Pc=6.6e3,Tm=TLPD,THPI=TLPD,ws=0,wsl=0,KFP=0,KDPP=0,wd=0,wl=WR,WFD=0,WTR=WR-WSJ,CPP:Pump|null=null,FPP:Pump|null=null,DPP:Pump|null=null,dTc=0;
   const hdH=sat(TFR+TTD).hf,hdL=sat(TLPD+TTD).hf,Kcs=KCP+KPOL+KLP;
   for(let i=0;i<16;i++){
     ws=WR*(hLiq(TFR,PR)-hLiq(THPI,PR))/(HX0-hdH);
@@ -182,7 +184,7 @@ const design=()=>{let Th=311,KXT=0,KXL=0,Pc=6.6e3,Tm=TLPD,THPI=TLPD,ws=0,wsl=0,K
   // drain pump valve half open at the rated design point
   const Ps=Pin+HC0-Kcs*wl*wl,dpv=PSL+RHW*G*ZDT+HDP0-KDPP*wd*wd-Ps,KDVL=wd/(XD0*Math.sqrt(dpv));
   const KDVH=ws/(XD0*Math.sqrt(PSR-PSL)),KDDH=1.4*ws/Math.sqrt(PSR-Pc),KDDL=1.4*wd/Math.sqrt(PSL-Pc);
-  return {THW:Th,KXT,KXL,PCD:Pc,THPI,TMD:Tm,KFP,KDPP,KDVL,KDVH,KDDH,KDDL,WSD:ws,WSLD:wsl,WDD:wd,WFD,WTR,CPP,FPP,DPP}};
+  return {THW:Th,KXT,KXL,PCD:Pc,THPI,TMD:Tm,KFP,KDPP,KDVL,KDVH,KDDH,KDDL,WSD:ws,WSLD:wsl,WDD:wd,WFD,WTR,CPP:CPP as Pump,FPP:FPP as Pump,DPP:DPP as Pump}};
 const {THW,KXT,KXL,PCD,THPI,TMD,KFP,KDPP,KDVL,KDVH,KDDH,KDDL,WSD,WSLD,WDD,WFD,WTR,CPP,FPP,DPP}=design();
 // pump temperature rises in the train at speed n (feed pump; the others run at full speed or not at all):
 // condensate pump passing w from the hotwell at T with developed pressure dp (suction Pin), drain pump,
@@ -210,7 +212,7 @@ const HP=Object.freeze({k:'peH',KX:KXT}),LP=Object.freeze({k:'peL',KX:KXL});
 // steam the shell sits at most at the extraction pressure (non-return valve); if the cascaded drains then
 // flash more steam than the feed condenses (little feed flow), the excess leaves through the shell's vent
 // to the condenser (wv, saturated steam). Without extraction the drains alone set the shell temperature.
-const stage=(H,wst,e,fw,Tin,line,ins=[],a=1)=>{
+const stage=(H,wst,e,fw,Tin,line?,ins:[number,number][]=[],a=1)=>{
   if(!line||!line.ps)line=lineAt(wst);
   const pe=line.ps[H.k],e1=clamp(e,0,1),Tlo=Tin+TTD,ext=e1>0&&pe>sat(Tlo).p;
   let Thi=Tlo;if(ext)Thi=Tsat(pe);else for(const[w,h]of ins)if(w>1e-9)Thi=Math.max(Thi,Thf(h));
@@ -225,14 +227,14 @@ const stage=(H,wst,e,fw,Tin,line,ins=[],a=1)=>{
 };
 // HP heater (default inlet: its rated design inlet, LP outlet mixed with the drains) and LP heater
 // (default inlet: the hotwell)
-const heater=(wst,e,fw,Tin=THPI,line,ins,a)=>stage(HP,wst,e,fw,Tin,line,ins,a);
-const heaterL=(wst,e,fw,Tin=THW,line,ins,a)=>stage(LP,wst,e,fw,Tin,line,ins,a);
+const heater=(wst,e,fw,Tin=THPI,line?,ins?,a?)=>stage(HP,wst,e,fw,Tin,line,ins,a);
+const heaterL=(wst,e,fw,Tin=THW,line?,ins?,a?)=>stage(LP,wst,e,fw,Tin,line,ins,a);
 // both stages in steady state for feed flow fw: HP drains cascaded to the LP shell, all drains pumped
 // forward after the LP heater, so the LP heater carries fw − drains: {T HP outlet, lp, hp, Tm HP inlet, wd}
 // The pumps' heat is added on their rated curves at full speed: the condensate pump before the LP heater,
 // the drain pump on the drains, the feed pump before the HP heater (Tm is its suction, Tp the HP inlet),
 // the feed pump passing at least WMIN (the minimum-flow line in A takes the rest).
-const train=(wst,eL,eH,fw,Tin=THW,line=lineAt(wst))=>{let hp={ws:0,hd:0},lp=null,wd=0,Tm=Tin,Tp=Tin;
+const train=(wst,eL,eH,fw,Tin=THW,line=lineAt(wst))=>{let hp:Rec={ws:0,hd:0},lp:Rec={},wd=0,Tm=Tin,Tp=Tin;
   const Kcs=KCP+KPOL+KLP;
   for(let i=0;i<8;i++){const wl=Math.max(0,fw-wd),Tc=Tin+cpRise(wl,HC0-KCP*wl*wl,Tin,PCD);
     lp=heaterL(wst,eL,wl,Tc,line,hp.ws>0?[[hp.ws,hp.hd]]:[]);

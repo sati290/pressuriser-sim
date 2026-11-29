@@ -1,5 +1,5 @@
 // BWR pump shaft power, the heat it leaves in the pumped water, and the feed pump's drive turbine. Pure
-// functions, no DOM. An ES module; imports common.js and steam.js. See docs/bwr.md, "Pump heat".
+// functions, no DOM. An ES module; imports common.ts and steam.ts. See docs/bwr.md, "Pump heat".
 //
 // A pump's shaft work all ends up in the water it pumps: the part that raises the pressure (hydraulic
 // work) and the losses in the pump (friction, recirculation inside the impeller), which heat the water
@@ -10,11 +10,12 @@
 //   P = n³·PR·(C0 + (1 − C0)·w/(n·WR)),  PR = WR·ΔPR/(ρR·ηR)
 // and never below the hydraulic power w·ΔP/ρ over EMAX (no pump does better). n speed 0–1, w flow,
 // ΔP developed pressure. Rated flows, pressures and efficiencies are illustrative (BWR/4 class).
-import {sat,Tsat,clamp,liqRho,cpL,satS} from '../common.js';
-import {PL0,subF} from './steam.js';
+import {sat,Tsat,clamp,liqRho,cpL,satS} from '../common.ts';
+import {PL0,subF} from './steam.ts';
 const C0=0.5,EMAX=0.88,DTMAX=50;
 // a pump: rated flow W kg/s, developed pressure dp Pa, density rho, efficiency eta; P its rated shaft power
 const pump=(W,dp,rho,eta)=>Object.freeze({W,dp,rho,eta,P:W*dp/(rho*eta)});
+type Pump=ReturnType<typeof pump>;
 // shaft power (W) at speed n 0–1, flow w kg/s, developed pressure dp Pa, density rho
 const shaft=(p,n,w,dp,rho=p.rho)=>{if(!(n>0))return 0;const x=Math.max(0,w)/(n*p.W);
   return Math.max(n**3*p.P*(C0+(1-C0)*x),Math.max(0,w*dp)/(rho*EMAX))};
@@ -49,3 +50,4 @@ const fptDrop=(Pl,pc)=>{if(!(Pl>pc))return 0;const T1=Tsat(Pl),h1=sat(T1).hg,s1=
 // governor valve capacity (kg/s) at header pressure Pl against condenser pc, for rated drive flow wfd
 const fptCap=(Pl,pc,wfd)=>KFX*wfd*Pl/PL0*subF(Pl,pc);
 export {C0,EMAX,DTMAX,ETAT,KFX,pump,shaft,beta,rise,fptDrop,fptCap};
+export type {Pump};

@@ -1,5 +1,5 @@
-// Shared by pwr/sim.js (plant) and pwr/control.js (automatic control), and by the BWR side (bwr/sim.js,
-// bwr/control.js): steam tables, liquid properties, actuator limits, clamp.
+// Shared by pwr/sim.ts (plant) and pwr/control.ts (automatic control), and by the BWR side (bwr/sim.ts,
+// bwr/control.ts): steam tables, liquid properties, actuator limits, clamp.
 // An ES module with no imports. Neither plant nor controller depends on the other, only on this file.
 // IAPWS 1992 supplementary release (Wagner & Pruss) saturation equations
 const Tc=647.096,pc=22.064e6,rc=322;
@@ -51,4 +51,7 @@ const QE=1.8e6/78,QP=18*QE,QB=20*QE,NB=3;
 // on; relief and nitrogen valve opening fractions. The plant clamps every command to these; the
 // controller's anti-windup needs the same limits.
 const LIM=Object.freeze({ch:20,ld:20,hp:1,hb:NB,sp:40,rel:1,n2:1});
+// A plant state, command or readings object, built up field by field. Its fields get their own types
+// module by module; until then they are any.
+export type Rec = Record<string, any>;
 export {satX,satS,sat,Tsat,clamp,kap,liqRho,hLiq,cpL,inv,Tuf,LIM,QE,QP,QB,NB,T0,THI,Tc,pc,rc};

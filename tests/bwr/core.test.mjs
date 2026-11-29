@@ -2,8 +2,8 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { B, K, near, runPlant, run, rated, RATED_U, RATED_C, Q0, P0, QL0, ISO, rodsC, ALLIN } from './helpers.mjs';
-import * as CORE from '../../src/bwr/core.js';
-import { Tsat as common_Tsat } from '../../src/common.js';
+import * as CORE from '../../src/bwr/core.ts';
+import { Tsat as common_Tsat } from '../../src/common.ts';
 
 describe('bwr: core', () => {
   const WCR0 = B.WCR;

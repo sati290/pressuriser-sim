@@ -20,23 +20,23 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 
 | # | Step | Where |
 |---|---|---|
-| 1 | Condenser shell over the hotwell, condensing on the tube bundle | `src/bwr/condenser.js` |
-| 2 | Circulating water as an in/out pipe: pump, valve, operator-set inlet temperature | `src/bwr/condenser.js` |
-| 3 | Condenser air removal: air in-leakage, SJAE on header steam, mechanical vacuum pump, vacuum breaker | `src/bwr/condenser.js` |
-| 4 | Main steam valves: two MSIVs, stop, control and bypass (25 % of rated steam) valves | `src/bwr/steam.js` |
-| 5 | Condensate and feed train: condensate pump, polisher, LP heater, turbine-driven feed pump, HP heater, min-flow line | `src/bwr/feed.js` |
-| 6 | Heater drains: HP cascading to LP, LP pumped forward from a drain tank | `src/bwr/feed.js` |
-| 7 | Condensate storage tank with makeup and reject valves | `src/bwr/feed.js` |
-| 8 | Core kinetics with void, Doppler and moderator feedback (now one-group 1-D axial) | `src/bwr/core.js` |
-| 9 | Recirculation loop: one pump on an MG set, one jet pump, natural circulation | `src/bwr/recirc.js` |
-| 10 | Downcomer region and core inlet subcooling | `src/bwr/vessel.js` |
-| 11 | Reactor protection: trips, latches, mode switch, event log, isolation | `src/bwr/rps.js` |
-| 12 | Vessel steel, level instruments in inches with BWR/4 setpoints, suppression pool heat-up | `src/bwr/vessel.js`, `src/bwr/containment.js` |
-| 13 | Control rods: four bottom-entry groups of 8 rods moved one notch at a time, scram insertion, CRD pump | `src/bwr/core.js` |
-| 15 | Turbine and generator, basic: HP and LP turbines with Stodola stages, pass-through MSR, shaft, breaker, EHC speed/load channel | `src/bwr/turbine.js` |
+| 1 | Condenser shell over the hotwell, condensing on the tube bundle | `src/bwr/condenser.ts` |
+| 2 | Circulating water as an in/out pipe: pump, valve, operator-set inlet temperature | `src/bwr/condenser.ts` |
+| 3 | Condenser air removal: air in-leakage, SJAE on header steam, mechanical vacuum pump, vacuum breaker | `src/bwr/condenser.ts` |
+| 4 | Main steam valves: two MSIVs, stop, control and bypass (25 % of rated steam) valves | `src/bwr/steam.ts` |
+| 5 | Condensate and feed train: condensate pump, polisher, LP heater, turbine-driven feed pump, HP heater, min-flow line | `src/bwr/feed.ts` |
+| 6 | Heater drains: HP cascading to LP, LP pumped forward from a drain tank | `src/bwr/feed.ts` |
+| 7 | Condensate storage tank with makeup and reject valves | `src/bwr/feed.ts` |
+| 8 | Core kinetics with void, Doppler and moderator feedback (now one-group 1-D axial) | `src/bwr/core.ts` |
+| 9 | Recirculation loop: one pump on an MG set, one jet pump, natural circulation | `src/bwr/recirc.ts` |
+| 10 | Downcomer region and core inlet subcooling | `src/bwr/vessel.ts` |
+| 11 | Reactor protection: trips, latches, mode switch, event log, isolation | `src/bwr/rps.ts` |
+| 12 | Vessel steel, level instruments in inches with BWR/4 setpoints, suppression pool heat-up | `src/bwr/vessel.ts`, `src/bwr/containment.ts` |
+| 13 | Control rods: four bottom-entry groups of 8 rods moved one notch at a time, scram insertion, CRD pump | `src/bwr/core.ts` |
+| 15 | Turbine and generator, basic: HP and LP turbines with Stodola stages, pass-through MSR, shaft, breaker, EHC speed/load channel | `src/bwr/turbine.ts` |
 
 Outside the numbered steps: startup feed valve with its own single-element level controller, pump heat
-and the feed pump turbine's drive steam (`src/bwr/pumps.js`), cold shutdown with dome air and the head vent,
+and the feed pump turbine's drive steam (`src/bwr/pumps.ts`), cold shutdown with dome air and the head vent,
 clickable switches on the mimic.
 
 ## Still to do

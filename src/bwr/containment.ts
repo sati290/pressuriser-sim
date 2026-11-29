@@ -1,6 +1,6 @@
 // BWR primary containment: the suppression pool (roadmap step 12). Pure functions, no DOM.
-// An ES module; imports common.js. See docs/bwr.md, "Suppression pool".
-import {sat,inv} from '../common.js';
+// An ES module; imports common.ts. See docs/bwr.md, "Suppression pool".
+import {sat,inv} from '../common.ts';
 // Mark I-type pool (generic BWR/4): about 3800 m³ of water (MPOOL kg) over a free surface APOOL m²,
 // normally at 32 °C (90 °F). The SRV tailpipes discharge under water through quenchers: the steam
 // condenses completely, so the pool gains the steam's mass and enthalpy. Pool cooling (an RHR loop in

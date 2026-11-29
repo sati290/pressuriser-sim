@@ -1,18 +1,18 @@
 // BWR end to end, with protection on: cold shutdown (40 °C, vented) → startup → rated power → steady
 // operation → scram. A scripted operator works the page's controls from the cold shutdown scenario's
-// line-up (bwr.html, scCold) the way the page's "Things to try" describes, with checks at each stage.
+// line-up (index.html, scCold) the way the page's "Things to try" describes, with checks at each stage.
 // LOG=1 node --test tests/bwr/startup.test.mjs prints the operator's log and the protection event log; DT=0.5
 // (or 1) runs it at a smaller time step than the default 2 s (the page's step at 1000×).
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clamp } from '../../src/common.js';
-import * as B from '../../src/bwr/sim.js';
-import * as K from '../../src/bwr/control.js';
+import { clamp } from '../../src/common.ts';
+import * as B from '../../src/bwr/sim.ts';
+import * as K from '../../src/bwr/control.ts';
 
 describe('bwr: startup', () => {
   const DT = +(process.env.DT || 2), C = T => T - 273.15, MW = 1e6, QR = 3293e6, H = 3600;
   const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: got ${a}, expected ${b} ± ${tol}`);
-  // level instrument setpoints in m above the vessel bottom (src/bwr/vessel.js: inches above instrument zero)
+  // level instrument setpoints in m above the vessel bottom (src/bwr/vessel.ts: inches above instrument zero)
   const lvl = B.fromIn, L3 = lvl(B.LV.L3), L2 = lvl(B.LV.L2), L8 = lvl(B.LV.L8);
 
   // the cold shutdown scenario: every pump stopped, every actuator in M and shut, in the controller's units

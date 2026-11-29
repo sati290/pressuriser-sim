@@ -1,6 +1,6 @@
 // Automatic control for the BWR page: no DOM, no plant equations.
 // It reads the plant state (s.d, s.f) and the operator's settings, and produces the final command
-// that sim.js step() takes. An ES module; imports only common.js (not sim.js). See docs/bwr.md.
+// that sim.ts step() takes. An ES module; imports only common.ts (not sim.ts). See docs/bwr.md.
 //
 // Settings c are in panel units: rods array of the control rod group positions, 0 (00, fully in) … 48 (fully
 // out) (manual only: BWRs have no automatic rod control; an undefined entry leaves that group where it is);
@@ -30,9 +30,10 @@
 // mk (positive: makeup, negative: reject), for callers older than step 7.
 // Turbine and generator (step 15): mw MWe load set, nset rpm speed set (both optional: without mw the
 // load channel does not limit, without nset the speed set is the rated 1800 rpm). The generator breaker
-// is an operator action on the plant (sim.js breaker()), not a command.
-import {clamp} from '../common.js';
-// must match sim.js (the controller does not load the plant): flow demand limit, makeup limit
+// is an operator action on the plant (sim.ts breaker()), not a command.
+import {clamp} from '../common.ts';
+import type {Rec} from '../common.ts';
+// must match sim.ts (the controller does not load the plant): flow demand limit, makeup limit
 const FWMAX=2500,MKMAX=100;
 // pressure regulator (GE EHC scheme, simplified): PI on dome pressure P − pset gives a steam flow demand D
 // as a fraction of rated steam flow; 0.1 MPa over asks for 34 % of rated more, integral time 30 s. (A
@@ -42,7 +43,7 @@ const FWMAX=2500,MKMAX=100;
 // demand to the bypass, up to its capacity). (Measured turbine flow in its place lags a step and, with
 // the page's 2 s step, makes the two valves chase each other.) Each flow is turned into a valve position with the valve's
 // characteristic at the rated throttle pressure (no pressure compensation). These must match
-// steam.js (the tests check): rated steam WR, rated throttle pressure PL0, turbine valve constant KT,
+// steam.ts (the tests check): rated steam WR, rated throttle pressure PL0, turbine valve constant KT,
 // bypass capacity BPF of rated.
 const KP=3.4e-6,TIP=30;
 const WR=1793.872192553584,PL0=6.7e6,KT=2.8245772576885545e-4,BPF=0.25;
@@ -57,7 +58,7 @@ const fcvInv=f=>1-(1-clamp(f,0,1))**(2/3),fcv=x=>1-(1-clamp(x,0,1))**1.5;
 // (0.5 %/s, 9 rpm/s) and follows the actual speed while the stop valve is shut. The shaft is fast (inertia
 // constant HIN 5 s in the plant) against the controller's step, so the governor's gain is cut to HIN/dt at
 // large steps (2.5 at the page's 2 s step: 40 % droop), which keeps the loop stable. Must match
-// sim.js: NR, HIN, MWR (the tests check). Illustrative settings.
+// sim.ts: NR, HIN, MWR (the tests check). Illustrative settings.
 const NR=1800,HIN=5,MWR=1117e6,LRATE=5e6,TIMW=20,DROOP=0.05,ACC=0.005;
 // flow fraction of rated that the control valve passes at lift x at the rated throttle pressure
 const cvFlow=x=>KT*PL0*fcv(x)/WR,cvLift=D=>fcvInv(D*WR/(KT*PL0));
@@ -85,7 +86,7 @@ const KX=1e-4,TIX=4,KXS=KX*2*Math.sqrt(WR);
 // Startup level controller on the startup (low-flow) feed valve, single-element: PI on the level error
 // gives a flow demand for the startup line, KLS 200 kg/s per m, integral time TILS 120 s, 0 … WSMAX; a flow
 // controller on the startup valve, characterised on √flow like the main one, with the gain scaled to the
-// smaller valve (RSU, must match feed.js). A quarter of the main controller's gain: at low power the
+// smaller valve (RSU, must match feed.ts). A quarter of the main controller's gain: at low power the
 // cold feed's subcooling moves the core voids against the level (more feed, less void, the level drops
 // before it rises), and the main loop's 800 kg/s per m, tuned for rated, swings the feed between nothing and
 // several hundred kg/s and the level ±0.15 m at 1 MPa. Gains illustrative, tuned on that case.
@@ -103,13 +104,13 @@ const KN=1.5e-8,TIN=10;
 // valve closes as the level rises and the reject takes the swell of a heat-up.
 const RDB=0.1,RBAND=0.3;
 // core flow (recirculation MG set speed): PI on the core flow against the setpoint wset (% of the rated
-// WCR, which must match core.js): 10 % of rated flow low raises the speed demand 3 %, integral time
+// WCR, which must match core.ts): 10 % of rated flow low raises the speed demand 3 %, integral time
 // 5 s; anti-windup at 0 and 1. The MG set's speed limiter (2 %/s, minimum 20 %) is in the plant, so a
 // big setpoint change ramps.
 const WCR=12900,KW=2.3e-5,TIW=5;
 // feed pump minimum flow: the recirculation valve opens as the forward feed flow falls below WMIN (25 %
 // of rated pump flow), fully at zero forward flow; proportional only, as the valve's own job is to keep
-// the pump above its minimum flow. Must match feed.js WMIN.
+// the pump above its minimum flow. Must match feed.ts WMIN.
 const WMIN=447;
 // heater shell levels (fraction full): PI on each drain valve, direct acting (high level opens it), 0.25
 // of level error strokes the valve fully (gain 4), integral time 30 s, setpoint half full (LSH)
@@ -224,7 +225,7 @@ const demands=(k,s,c,dt)=>{
 // final command: the demand for actuators in A, the operator's value for those in M, in SI
 const command=(k,c)=>{
   const A=c.auto||{},D=k.dem;
-  const u={heat:c.heat!=null?c.heat*1e6:undefined,rods:c.rods?c.rods.map(p=>p==null?undefined:p/48):undefined,crd:!!c.crd,rp:c.rp,mg:c.mg!=null?(A.mg?D.mg:c.mg/100):undefined,n:A.n?D.n:c.n/100,fv:A.fv?D.fv:c.fv/100,sfv:A.sfv?D.sfv:(c.sfv||0)/100,ext:c.ext/100,
+  const u:Rec={heat:c.heat!=null?c.heat*1e6:undefined,rods:c.rods?c.rods.map(p=>p==null?undefined:p/48):undefined,crd:!!c.crd,rp:c.rp,mg:c.mg!=null?(A.mg?D.mg:c.mg/100):undefined,n:A.n?D.n:c.n/100,fv:A.fv?D.fv:c.fv/100,sfv:A.sfv?D.sfv:(c.sfv||0)/100,ext:c.ext/100,
     ms1:!!c.ms1,ms2:!!c.ms2,sv:!!c.sv,cv:A.cv?D.cv:c.cv/100,bp:A.bp?D.bp:c.bp/100,rw:A.rw?D.rw:(c.rw||0)/100,srv:c.srv||[],
     exl:(c.exl??c.ext)/100,cp:c.cp!==false,fp:c.fp!==false,rv:A.rv?D.rv:(c.rv||0)/100,
     hdv:autoD(A,'hdv')?D.hdv:(c.hdv??50)/100,ldv:autoD(A,'ldv')?D.ldv:(c.ldv??50)/100,hdp:c.hdp!==false,
@@ -237,7 +238,7 @@ const command=(k,c)=>{
   if(c.cwv!=null)u.cwv=c.cwv/100;if(c.tcw!=null)u.tcw=c.tcw+273.15;
   return u;
 };
-// one control step: update the demands from the plant state, return the command for sim.js step().
+// one control step: update the demands from the plant state, return the command for sim.ts step().
 // Call it before every plant step, with the same dt.
 const update=(k,s,c,dt)=>{demands(k,s,c,dt);return command(k,c)};
 export {KLS,TILS,WSMAX,RSU,KXSU,NR,HIN,MWR,LRATE,TIMW,DROOP,ACC,init,demands,command,update,WCR,KW,TIW,KP,TIP,WR,PL0,KT,BPF,cvFlow,cvLift,KL,TIL,KX,TIX,HSET,KH,TIH,KN,TIN,KXS,RDB,RBAND,SDL,SDT,SDR,setdown,WMIN,KD,TID,LSH};

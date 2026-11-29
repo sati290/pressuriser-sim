@@ -2,7 +2,7 @@
 // Pack each page into one self-contained HTML file in dist/: the page's module script and everything it
 // imports bundled into one inline script (esbuild), the Geist font inlined as base64 woff2 in place of
 // the Google Fonts links. The result needs no server and no network: it opens from file:// too.
-// esbuild also compiles TypeScript, so this script stays the same if the sources move to .ts.
+// The sources are TypeScript; esbuild strips the types (it does not check them: npm run typecheck does).
 //
 // Usage:  node tools/build.mjs [--out dist] [--no-minify]
 // Needs:  npm ci (dev dependencies esbuild and @fontsource-variable/geist).
@@ -18,7 +18,7 @@ const { values: a } = parseArgs({ options: {
   out: { type: 'string', default: join(ROOT, 'dist') },
   'no-minify': { type: 'boolean', default: false },
 } });
-const PAGES = ['index.html', 'bwr.html'];
+const PAGES = ['index.html', 'pwr.html'];
 
 // Commit for the footer: the first of these that looks like a commit hash (a CI variable can hold a
 // branch name instead), else git, else nothing
@@ -67,7 +67,7 @@ for (const page of PAGES) {
 
   // Nothing may be fetched from anywhere: no src/href pointing at a file or another host, except links
   // to the other pages, which sit beside this one in dist/
-  const ext = html.match(/\s(?:src|href)="(?!#|data:|(?:index|bwr)\.html")[^"]*"/g);
+  const ext = html.match(/\s(?:src|href)="(?!#|data:|(?:index|pwr)\.html")[^"]*"/g);
   if (ext) fail(page, `still references ${ext.join(', ')}`);
 
   writeFileSync(join(a.out, page), html);

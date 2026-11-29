@@ -37,7 +37,7 @@ clickable, and "Symbol sheet", the legend). This file is the short spec; the can
 
 ## Code
 
-`MIM` in bwr.html lists every item (`n` name, `state` hint text, `cmd`/`go`/`set` for the switch, `held` the
+`MIM` in index.html lists every item (`n` name, `state` hint text, `cmd`/`go`/`set` for the switch, `held` the
 tag, `spd` the slider key of its position or speed). The position sliders stay the value (their panel rows are
 hidden); the faceplate's − / + use the same steps (`bump`). `drawVessel` draws each symbol (`valve`, `pumpG`
 with `hdOf(key)` for the head) and places its button with `hot()`.

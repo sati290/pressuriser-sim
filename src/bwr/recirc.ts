@@ -1,6 +1,6 @@
 // BWR recirculation: one loop standing for the two loops and 20 jet pumps of a BWR/4, its pump driven
 // by a variable-speed motor-generator (MG) set, and the core flow loop with natural circulation. Pure
-// functions, no DOM. An ES module; imports common.js and core.js. See docs/bwr.md.
+// functions, no DOM. An ES module; imports common.ts and core.ts. See docs/bwr.md.
 //
 // Flow paths: the pump draws drive flow Wd from the downcomer and pushes it through the jet pump
 // nozzles; the jets entrain suction flow Ws = Wc − Wd from the downcomer, and the mixed flow Wc goes
@@ -19,9 +19,9 @@
 // The numbers are illustrative, chosen for a BWR/4: rated drive flow 4300 kg/s at 1.6 MPa pump head,
 // M ratio Ws/Wd = 2, core flow 12,900 kg/s; the loss coefficients KLP, KC1 and KC2 are set so that the
 // rated point is exactly that. Nothing here is fitted to plant data.
-import {sat,Tsat,clamp,liqRho,cpL} from '../common.js';
-import {WCR,LC,RATED,TREF,PRC} from './core.js';
-import {pump,shaft} from './pumps.js';
+import {sat,Tsat,clamp,liqRho,cpL} from '../common.ts';
+import {WCR,LC,RATED,TREF,PRC} from './core.ts';
+import {pump,shaft} from './pumps.ts';
 const g=9.81,WDR=4300,HPR=1.6e6,AN=0.09,AT=0.566,KN=0.05,KS=0.1,KDF=0.73,KFT=0.1,HCH=5.3,ID=150,IC=15;
 // pump: ΔP = n²·HS − KPP·W|W|, shutoff 1.25 × the rated head; the MG set speed follows its demand
 // through the speed limiter at MGRATE (2 %/s), never below NMIN (20 %) while the pump breaker is closed;
@@ -48,7 +48,7 @@ const mgStep=(r,h)=>{
   if(r.on){const t=clamp(r.dm,NMIN,1);r.ng+=clamp(t-r.ng,-MGRATE*h,MGRATE*h)}
   else r.ng*=Math.exp(-h/TCD);
 };
-// Pump heat (pumps.js): the MG set's shaft power all goes into the vessel water, the pump's losses at
+// Pump heat (pumps.ts): the MG set's shaft power all goes into the vessel water, the pump's losses at
 // once and its hydraulic work through the loop friction; ERP 0.85 efficiency at rated (illustrative), so
 // about 10.7 MW at rated. Nothing while the breaker is open (the coasting pump's stored energy is small).
 const ERP=0.85,RCP=pump(WDR,HPR,DES.r,ERP);

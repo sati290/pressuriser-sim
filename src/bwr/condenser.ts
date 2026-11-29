@@ -1,8 +1,8 @@
 // BWR main condenser, circulating water and condenser air removal. Pure functions, no DOM.
-// An ES module; imports common.js and steam.js. See docs/bwr.md, "Condenser",
-// "Circulating water" and "Condenser air". (The turbine is in turbine.js.)
-import {sat,T0,clamp} from '../common.js';
-import {PR,WR,QR as QRA,subF} from './steam.js';
+// An ES module; imports common.ts and steam.ts. See docs/bwr.md, "Condenser",
+// "Circulating water" and "Condenser air". (The turbine is in turbine.ts.)
+import {sat,T0,clamp} from '../common.ts';
+import {PR,WR,QR as QRA,subF} from './steam.ts';
 // ---- condenser ----
 // One lumped shell of volume VC (m³) over the hotwell, holding steam and air at one temperature Tc
 // (Dalton): the steam is saturated at Tc, so its partial pressure is p_sat(Tc); the air (mass Ma, ideal
