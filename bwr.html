@@ -812,7 +812,7 @@ const fpOpen=k=>{
   x.onclick=()=>fpClose(k);h.append(mkE('b','',m.n),p.tag,pin,x);e.append(h);
   if(m.cmd){const lb=m.lb||(m.pump?['Start','Stop']:['Open','Close']),r=mkE('div','fp-s');p.on=mkB('',lb[0]);p.off=mkB('',lb[1]);
     for(const [b,v] of [[p.on,true],[p.off,false]])b.onclick=()=>{if(!s)return;if(m.set)m.set(v);else if(!!m.cmd()!==v)m.go();syncAuto()};
-    r.append(p.on,p.off);e.append(r)}
+    r.append(p.off,p.on);e.append(r)}
   if(q){const v=mkE('div','fp-v'),sp=mkE('span');p.pos=mkE('b');p.dem=mkE('i');sp.append(p.pos,p.dem);v.append(sp);
     if(q in AK){const a=mkB('am','',m.n+(q!==k?' speed':'')+' automatic');a.setAttribute('role','switch');a.innerHTML='<span>M</span><span>A</span>';
       a.onclick=()=>{auto[AK[q]]=!auto[AK[q]];readCtl();if(s)syncAuto()};p.am=a;v.append(a)}

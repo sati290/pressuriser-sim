@@ -15,8 +15,8 @@ clickable, and "Symbol sheet", the legend). This file is the short spec; the can
 - Modulating faceplate (244 px): title row (name, pin, ×); big position, grey demand "A 11 %", M/A switch;
   − bar + on one row, with the demand notch above and below the bar; footer "Auto: <controller>, <signal>".
   Hand valves (manual only: extraction valves, circulating water valve) have no M/A and no footer.
-- On/off faceplate (230 px): title row, then a two-button switch (Open/Close, Start/Stop, Close/Open for the
-  generator breaker). No state text: the lit button is the switch position.
+- On/off faceplate (230 px): title row, then a two-button switch, off on the left and on on the right as on the
+  bars (Close/Open, Stop/Start, Open/Close for the generator breaker). No state text: the lit button is the switch position.
 - Pumps with speed control (recirculation pump with its MG set, feed pump): the switch row above the speed
   controls.
 - When the protection holds an item against its switch (MSIVs isolated, stop valve or feed pump tripped,
