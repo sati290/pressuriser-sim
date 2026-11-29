@@ -763,6 +763,8 @@ const MIM={
     act:()=>s.tg.brk?'open it (at power, a load rejection)':s.tg.lock?'reset the trip (it stays open; click again to close)':'close it onto the grid (only within 0.5 % of 1800 rpm)',
     go:()=>{if(!halted)BWRSim.breaker(s,!(s.tg.brk||s.tg.lock))},i:'A turbine trip, or 10 s of the generator motoring the turbine, trips it open.'},
   sj:{n:'Air ejector motive steam valve',...togSw('sj','open','shut','shut it','open it'),i:'It needs main steam above 0.7 MPa (full capacity from 1.2 MPa) and suction below 25 kPa; above 35 kPa it breaks.'},
+  // the SJAE itself switches the same motive steam valve (it runs on that steam alone)
+  sja:{n:'Steam jet air ejector',...togSw('sj','steam valve open','steam valve shut','shut its motive steam','open its motive steam'),i:'It needs main steam above 0.7 MPa (full capacity from 1.2 MPa) and suction below 25 kPa; above 35 kPa it breaks.'},
   vp:{n:'Mechanical vacuum pump',...togSw('vp','running','stopped','stop it','start it'),i:'For pulling vacuum at startup: useful from atmospheric down to about 15 kPa, nothing below 7 kPa.'},
   vb:{n:'Vacuum breaker',...togSw('vb','open','shut','shut it','open it'),i:'Lets atmospheric air into the condenser shell (strokes in 20 s). Breaks vacuum in about 5 minutes.'},
   cwp:{n:'Circulating water pump',...togSw('cwp','running','stopped','stop it','start it'),i:'The flow runs up or coasts down over about 12 s. Its valve and the inlet temperature are on the condenser panel.'},
@@ -1038,7 +1040,7 @@ const drawVessel=dtReal=>{
     pipe([hwX1,yA,xS0,yA],5);pipe([hwX1,yV,xS0,yV],5);pipe([W*0.955,yA+10,W*0.955,yA+42,W,yA+42],5);
     for(const[y,on]of [[yA,f.sjc>0.01],[yV,f.vpc>0.01]])if(on){cx.strokeStyle=col.ink;cx.lineWidth=2;cx.beginPath();cx.moveTo(hwX1,y);cx.lineTo(xS0,y);cx.stroke()}
     const unit=(y,on,t)=>{solid(()=>cx.roundRect(xS0,y-10,xS1-xS0,20,3),true);if(on){cx.fillStyle=col.ink;cx.beginPath();cx.roundRect(xS0,y-10,xS1-xS0,20,3);cx.fill()}cx.textAlign='center';lbl(t,xSc,y+5,on?col.panel:col.ink)};
-    unit(yA,f.sjc>0.01,'SJAE');unit(yV,f.vpc>0.01,'Vac. pump');hot('vp',xSc,yV,xS1-xS0+6,26);
+    unit(yA,f.sjc>0.01,'SJAE');unit(yV,f.vpc>0.01,'Vac. pump');hot('vp',xSc,yV,xS1-xS0+6,26);hot('sja',xSc,yA,xS1-xS0+6,26);
     // motive steam valve on the line over the turbine hall
     {const xv=W*0.79;valve(xv,yt-2,false,f.sj?1:0,f.wsj>0.01);hot('sj',xv,yt-2,32,26)}
     // circulating water pump on the inlet line: filled while running, orange while it moves water
@@ -1190,7 +1192,7 @@ const drawVessel=dtReal=>{
    lbl(f.hv?'Head vent open':'Head vent shut',hx+46,hy+5,f.hv?col.ink:col.mute);hot('hv',hx+20,hy,30,26)}
   // a light wash of the panel colour over everything but the switches, so what can be clicked stands out
   {cx.save();cx.beginPath();cx.rect(0,0,W,Hc);for(const k in HS){const [x,y,w,h]=HS[k];cx.roundRect(x+1,y+1,w-2,h-2,6)}
-   cx.globalAlpha=0.28;cx.fillStyle=col.panel;cx.fill('evenodd');cx.restore()}
+   cx.globalAlpha=0.36;cx.fillStyle=col.panel;cx.fill('evenodd');cx.restore()}
   placeHot();
 };
 
