@@ -94,7 +94,8 @@ All numbers generic BWR/4 class; illustrative unless stated.
 | `NG`, `NPOS`, `NOTCH` | 4, 48, 2 | Rod groups; positions 00 (in) … 48 (out) span the active fuel; a notch is 2 positions (6 in) |
 | `GW` | 0.045, 0.045, 0.016, 0.058 | k∞ lost where group g covers a node (its share of the rods × a rodded lattice's loss). Groups in withdrawal order: 1, 2 deep (shutdown margin), 3 startup (critical on it), 4 power. Illustrative |
 | `XRATED` | all out | Rated rod pattern (the calibration point of GZ) |
-| `RODRATE` | a notch per 4 s | Drive speed (x per second: 1/96) |
+| `NROD` | 8 | Rods per group, moved one at a time; a rod notch moves the group NOTCH/NROD = 0.25 positions |
+| `RODRATE` | a notch per 4 s | Drive speed of one rod (x per second: 1/96); a group moves at RODRATE/NROD |
 | `TSD`, `VSC`, `TSCRAM` | 0.2 s, 1/2.7 per s, 2.9 s | Scram: pilot valve delay, then the accumulators drive every rod in at VSC; all in from fully out by TSCRAM (BWR/4 technical specifications: 90 % in within about 3 s) |
 | `WCRD` | 3.8 kg/s | CRD pump flow (60 gpm) from the storage tank into the vessel while the pump runs (`u.crd` true) |
 
@@ -127,8 +128,13 @@ the critical rods along the withdrawal sequence together (init); `seq(t)` the se
 after the other), `rodsFor(f, s, ρ)` the sequence point for reactivity ρ with the shape held, `shapeAt(f, x,
 s)` the converged shape and its ρ.
 
-Control rods: four groups that move as gangs (a BWR/4 pulls one rod at a time through a sequence of many
-groups; a group stands for a step of it), bottom entry. Hot zero power: critical with groups 1 and 2 out,
+Control rods: four groups of `NROD` = 8 rods (a BWR/4 pulls one of its 137–185 rods at a time through a
+sequence of many groups; a group stands for a step of it), bottom entry. The rods move one at a time over the
+whole core, a notch per 4 s: a group target is taken to the nearest rod notch (`rodStep`, a quarter position
+of the group; a group init left between notches keeps its offset until it is fully in or out), and the group's
+position is the mean of its rods'. Its rods are taken as spread evenly over the core (no radial shape), so its
+worth goes with that mean and one rod's notch is an eighth of the group's: about 0.03 $ of group 3 near
+critical, a period of a few minutes. A group's full travel takes 24 × 8 × 4 s ≈ 13 min. Hot zero power: critical with groups 1 and 2 out,
 group 3 near 19, group 4 in; a notch of group 3 there is about 0.2 $ (a period near 30 s). At 100 °C critical
 near 11 (about 0.35 $ a notch). All in −0.12 hot (k ≈ 0.89), all out +0.062 (the rated feedback). Rated:
 all out. With rods in from below and no voids the shape is top-peaked (about 2.4 at 73 % height at hot zero
@@ -583,11 +589,11 @@ air: `d.P` is the total, `d.ps`, `d.pa`, `d.Ma`; `u.hv` head vent. `API` 15.
 - End to end (tests/bwr-startup.test.mjs): from the cold shutdown scenario a scripted operator lines up the pumps,
   goes critical on group 3 near 08 at 40 °C, heats up, shuts the vent at 95 °C, opens the MSIVs, brings in the air
   ejector, rolls and syncs the turbine near 5 %, transfers the feed to the main valve, pulls the rods and raises
-  the flow to rated, holds an hour (99.7 %, 1104 MWe, feed 216 °C), and scrams (144 MW at 10 s, the level through
-  L3 to 13.5 m, the generator off on reverse power). It moves the rods a whole notch at a time, as a real operator
-  would, and fails on the heat-up: a notch of a ganged group is worth about 0.3 $ near critical, so the period
-  drops to about 11 s, the power spikes to about 150 MW and the swell at 0.2 MPa reaches L8, tripping the feed
-  pump. (With quarter-notch moves every check passes: at most 43 °C/h over an hour, under 45 MW, periods over 69 s.)
+  the flow to rated, holds an hour (99.7 %, about 1095 MWe, feed 216 °C), and scrams (144 MW at 10 s, the level through
+  L3 to 13.5 m, the generator off on reverse power). It moves one rod a notch at a time, as a real operator does:
+  the heat-up stays at most 44 °C/h over any hour, under 45 MW, with periods over 110 s and the level between L3
+  and L8. When the groups moved as gangs (a whole group a notch, about 0.3 $ near critical) the same operator
+  got periods near 11 s, power spikes to about 150 MW and a swell at 0.2 MPa up to L8 that tripped the feed pump.
 
 ## Plant layout (draft)
 
@@ -629,7 +635,7 @@ and hydraulic control units (modelled minimally, not drawn), main steam drains t
 ## Not modelled
 
 Radial and 3-D neutronics (one-group 1-D axial kinetics only: no
-radial shape, xenon, burnup or pin peaking; generic feedback coefficients), individual rods (four ganged groups with
+radial shape, xenon, burnup or pin peaking; generic feedback coefficients), individual rod positions (four groups of 8 rods moved one at a time, their worth taken from the group's mean position, with
 illustrative worths; no rod worth minimiser, rod sequence control or rod blocks; shallow rods give back their
 worth through the voids, see "Control rods"), CRD hydraulics beyond the pump flow (accumulators always charged,
 no drive water pressure or flow control, no scram discharge volume), subcooled

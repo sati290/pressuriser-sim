@@ -134,13 +134,13 @@ test('loss of feedwater heating (HP drain valve fails shut) with protection on: 
 test('startup: subcritical with the rods in; withdrawing group 3 multiplies the source, critical where steady() says, positive period', () => {
   for (const dt of [0.25, 2]) {
     const s = B.init({ P: P0, L: 14.3, q: 0 });
-    // groups 1 and 2 out (192 s each at a notch per 4 s), group 3 two notches short of critical; then one
-    // notch past it
+    // groups 1 and 2 out (768 s each: 8 rods, a rod notch per 4 s), group 3 two notches short of critical;
+    // then one notch (of the whole group) past it
     assert.deepEqual(s.core.x, ALLIN(), 'rods in by default with no heat');
     assert.ok(s.f.nf > 0 && s.f.nf < 100, `source level ${s.f.nf} W`);
     assert.ok(s.f.rho < -0.1, `shut down ${s.f.rho}`);
     const u = { ...STILL, rods: [1, 1, (XC[2] - 4) / B.NPOS, 0] };
-    runPlant(s, u, 600, dt);
+    runPlant(s, u, 2400, dt);
     assert.deepEqual(s.core.x.slice(0, 2), [1, 1], 'deep groups out');
     assert.ok(s.f.rho < 0 && s.f.nf < 1e4, `still subcritical: ${s.f.rho}, ${s.f.nf} W`);
     u.rods = [1, 1, (XC[2] + B.NOTCH) / B.NPOS, 0]; let per = Infinity;
@@ -151,12 +151,16 @@ test('startup: subcritical with the rods in; withdrawing group 3 multiplies the 
   }
 });
 
-test('rods move a notch per 4 s with the CRD pump running, not at all with it stopped; the scram works either way', () => {
+test('rods move one at a time, a rod notch per 4 s, with the CRD pump running, not at all with it stopped; the scram works either way', () => {
   const s = B.init({ P: P0, L: 14.3, q: 0, rods: [1, 1, 0, 0] });
   runPlant(s, { ...STILL, rods: [1, 1, 0.5, 0], crd: false }, 40, 0.5);
   assert.equal(s.core.x[2], 0, 'no drive water: no motion');
   runPlant(s, { ...STILL, rods: [1, 1, 0.5, 0] }, 40, 0.5);
-  near(s.core.x[2] * B.NPOS, 20, 1e-9, '10 notches in 40 s');
+  near(s.core.x[2] * B.NPOS, 10 * B.NOTCH / B.NROD, 1e-9, 'ten rod notches in 40 s');
+  // a target between rod notches goes to the nearest one; one group at a time
+  const x = B.init({ P: P0, L: 14.3, q: 0, rods: [1, 1, 0, 0] });
+  runPlant(x, { ...STILL, rods: [1, 1, 0.3 / B.NPOS, 1] }, 40, 0.5);
+  near(x.core.x[2] * B.NPOS, 0.25, 1e-9, 'nearest rod notch'); near(x.core.x[3] * B.NPOS, 9 * 0.25, 1e-9, 'group 4 got the rest of the 40 s');
   B.scram(s); runPlant(s, { ...STILL, rods: [1, 1, 0.5, 0], crd: false }, 4, 0.25);
   assert.deepEqual(s.core.x, ALLIN(), 'scram on the accumulators');
 });

@@ -129,16 +129,25 @@ const localFb=(a,hs,Tf,Tc,s)=>{const cp=sat(Tc+0.5).hf-sat(Tc-0.5).hf;
 // rods in about −12 % (k ≈ 0.89). Illustrative worths, not one plant's.
 const NG=4,NPOS=48,NOTCH=2,GW=Object.freeze([0.045,0.045,0.016,0.058]);
 const XRATED=Object.freeze(Array(NG).fill(1));
-// drive speed: a notch per 4 s (RODRATE in x per second; a BWR/4 drive moves a notch in about 2 s, but one rod
-// at a time). Scram: after TSD (the scram pilot valves venting) the accumulators drive every rod in at VSC
+// Each group is NROD rods, and the operator moves one rod at a time, a notch at a time, as on a BWR/4's
+// rod select panel: a group target is taken in steps of one rod's notch (NOTCH/NROD positions of the group),
+// and the drives move one rod at a time over the whole core, at a notch per 4 s (RODRATE in x per second; a
+// BWR/4 drive moves a notch in about 2 s). The group's position is the mean of its rods', and its rods are
+// taken as spread evenly over the core, so a rod's notch is worth 1/NROD of the group's (about 0.04 $ of
+// group 3 near critical, a period of several minutes). Scram: after TSD (the scram pilot valves venting) the accumulators drive every rod in at VSC
 // per second, all in by about 2.9 s from fully out (BWR/4 technical specifications: 90 % inserted within
 // about 3 s at full pressure).
-const RODRATE=NOTCH/NPOS/4,TSD=0.2,VSC=1/2.7,TSCRAM=TSD+1/VSC;
+const NROD=8,RODRATE=NOTCH/NPOS/4,TSD=0.2,VSC=1/2.7,TSCRAM=TSD+1/VSC;
 // CRD hydraulics, minimal: the CRD pump (from the storage tank) supplies the drive water the rods need to
 // move, charges the scram accumulators (taken as always charged) and cools the drives; that water, WCRD
 // (60 gpm, a typical BWR/4 figure), ends up in the vessel. Stopped, the rods can't be moved; the scram
 // still works.
 const WCRD=3.8;
+// where a group goes for target t (withdrawn fraction): the rod notch nearest the target, on the grid of rod
+// notches offset by o (init can leave a group between notches, critical where the solve put it; the offset
+// is that, and goes to 0 once the group is fully in or out); fully in and fully out are always reachable
+const RQ=NOTCH/NPOS/NROD,rodStep=(t,o=0)=>t<=RQ/2?0:t>=1-RQ/2?1:clamp(o+Math.round((t-o)/RQ)*RQ,0,1);
+const rodOff=x=>x.map(v=>v-Math.round(v/RQ)*RQ);
 // fraction of node i covered by rods at x
 const cov=(x,i)=>clamp((1-clamp(x,0,1))*NZ-i,0,1);
 // rod absorption by node: k∞ multiplier is 1 − R
@@ -184,12 +193,12 @@ const coreInit=(q,Tc,Tin,v,x)=>{
     // eigenvalue shape at SRC/β)
     let ph=r<0?tri(F,1,Array(NZ).fill(SRC)):null;if(!ph||!ph.every(v=>v>0&&isFinite(v)))ph=s.map(v=>v*SRC/BETA);
     const n=ph.reduce((p,v)=>p+v,0)/NZ;for(let j=0;j<NZ;j++)s[j]=ph[j]/n;
-    return {...base,n,c:BI.map(b=>b*n),cz:BI.map(b=>ph.map((v,j)=>b*F[j]*v)),D:DF.map(()=>0),Tf:Tc,x:xs,ac:0,ae:0,xe:0,xd:0,zb:1,s,a,hs,f,...peak(s),
+    return {...base,n,c:BI.map(b=>b*n),cz:BI.map(b=>ph.map((v,j)=>b*F[j]*v)),D:DF.map(()=>0),Tf:Tc,x:xs,xo:rodOff(xs),ac:0,ae:0,xe:0,xd:0,zb:1,s,a,hs,f,...peak(s),
       rho:-SRC/n,q:n}}
   const n=q/(1+DSUM),c=BI.map(b=>b*n),D=DF.map(f=>f*n),Tf=fuelT(q,Tc),f=localFb(a,hs,Tf,Tc,s);
   let xs;if(x){xs=[...x];shapeAt(f,xs,s)}else xs=rodsFor(f,s,-SRC/n);
   const F=kinf(f,rodR(xs)),cz=BI.map(b=>s.map((si,j)=>b*F[j]*si*n));
-  return {...base,n,c,cz,D,Tf,x:xs,ac:v.ac,ae:v.ae,xe:v.xe,xd:v.xd,zb:v.zb,s,a,hs,f,...peak(s),rho:1-lam(F,s),q};
+  return {...base,n,c,cz,D,Tf,x:xs,xo:rodOff(xs),ac:v.ac,ae:v.ae,xe:v.xe,xd:v.xd,zb:v.zb,s,a,hs,f,...peak(s),rho:1-lam(F,s),q};
 };
 // Advance the core by dt in substeps of at most HSUB. inp: {P dome pressure, L level (m; for the head over the core, see voids), Tc coolant (saturation)
 // temperature, dh core inlet subcooling J/kg, Tin inlet temperature, rods array of NG 0–1 group position
@@ -214,7 +223,8 @@ const coreStep=(k,inp,dt,flow)=>{
     // rods: the scram drives them in after the pilot valve delay; otherwise they follow the demand at the
     // drive speed while the CRD pump supplies drive water
     if(inp.scram){const t0=k.st??0;k.st=t0+h;const e=Math.max(0,k.st-Math.max(t0,TSD));if(e>0)for(let g=0;g<NG;g++)k.x[g]=Math.max(0,k.x[g]-VSC*e)}
-    else{k.st=null;if(inp.rods&&inp.crd)for(let g=0;g<NG;g++)if(inp.rods[g]!=null)k.x[g]+=clamp(clamp(inp.rods[g],0,1)-k.x[g],-RODRATE*h,RODRATE*h)}
+    else{k.st=null;if(inp.rods&&inp.crd){let b=RODRATE*h/NROD;
+      for(let g=0;g<NG&&b>0;g++)if(inp.rods[g]!=null){const d=rodStep(inp.rods[g],k.xo?.[g]??0)-k.x[g],m=clamp(d,-b,b);k.x[g]+=m;b-=Math.abs(m);if(k.xo&&(k.x[g]<=0||k.x[g]>=1))k.xo[g]=0}}}
     const R=rodR(k.x);
     let q;
     if(fix){q=inp.heat;k.q=q;k.Tf=fuelT(Math.max(0,q),inp.Tc);k.rho=1-lam(kinf(k.f,R),k.s)}
@@ -247,5 +257,5 @@ const coreStep=(k,inp,dt,flow)=>{
   return qs/N;
 };
 export {GRAV,NZ,M2,DEXT,BSK,STGT,GZ,steady,localFb,peak,VCH,voidVol,QC,PRC,WCR,LAM,BF,BETA,LAMBDA,BI,SRC,AV,AD,AM,TREF,MCF,RF,DL,DF,DSUM,AF,LC,C0,VGJ,TAUV,WMIN,
-  NG,NPOS,NOTCH,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,HSUB,RATED,cov,rodR,kinf,seq,rodsFor,shapeAt,lam,iterate,
+  NG,NPOS,NOTCH,NROD,RQ,rodStep,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,HSUB,RATED,cov,rodR,kinf,seq,rodsFor,shapeAt,lam,iterate,
   voids,fuelT,coreInit,coreStep};
