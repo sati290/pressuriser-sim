@@ -35,7 +35,7 @@ Pages stay at the repo root (so the raw.githack URLs don't change); scripts are 
 | `tools/screenshot.mjs` | Playwright (Node): renders both pages at 3 widths × light/dark (`--page` for one), fails on JS errors or horizontal overflow. Serves the repo itself over http. `--dist` renders the built pages instead and also opens each from `file://` offline, checking that the script finished and the inlined font loaded. |
 | `tools/serve.mjs` | Dependency-free static server for `npm run serve` (port 8000, or `node tools/serve.mjs <port>`); also exports `serve(port)`. |
 | `tools/vapour-table.mjs` | Regenerates the superheated-steam table `VT` in `src/pwr/sim.js` from IAPWS-IF97 region 2. |
-| `.github/workflows/test.yml` | GitHub Actions on every pull request and on pushes to `main` (Node 24): job `test` runs `npm test` (the "Tests" check); job `build` runs `npm ci && npm run build` and uploads `dist/` as the run's `pages` artifact. |
+| `.github/workflows/test.yml` | GitHub Actions: runs `npm test` (Node 24) on every pull request and on pushes to `main`; shows as the "Tests" check on PRs. The build is not run here: the host (Cloudflare Pages) builds and checks it. |
 
 ## Commands
 
@@ -214,8 +214,7 @@ pushing a branch is publishing it.
 
 The old claude.ai artifact is no longer the live version; don't republish there.
 
-**Built pages:** `npm run build` writes the single-file pages to `dist/`; every PR's `build` check keeps them as a
-downloadable artifact. A host that builds from the repo (planned: Cloudflare Pages, build command
+**Built pages:** `npm run build` writes the single-file pages to `dist/`. A host that builds from the repo (planned: Cloudflare Pages, build command
 `npm run build`, output `dist`) gives each branch a preview of the built files and deploys `main`. Once the
 sources move to TypeScript, raw.githack can no longer run them and the built previews replace it.
 
