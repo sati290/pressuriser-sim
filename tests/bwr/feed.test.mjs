@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { common, B, K, near, runPlant, run, rated, RATED_U, RATED_C, Q0, W0, P0 } from './helpers.mjs';
 
 describe('bwr: feed', () => {
+  test('stopped pumps with the min-flow valve open pass nothing round the hotwell loop', () => {
+    const pc = B.PATM, o = { cp: false, n: 0, x: 0, xs: 0, xr: 1, P: B.PATM, pc, Mh: B.HWM / 2, Thw: 313.15 };
+    assert.ok(B.network(o).wr < 0.01, `min-flow ${B.network(o).wr} kg/s`);
+  });
   test('rated split: condensate pump, polisher, LP heater, drains pumped forward, feed pump; same discharge as the lumped pump; two extractions', () => {
     for (const dt of [0.25, 2]) {
       const s = runPlant(rated(), RATED_U, 600, dt), f = s.f;
