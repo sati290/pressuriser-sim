@@ -1,7 +1,7 @@
 // BWR core tests: 1-D kinetics, feedback, fuel, decay heat, control rod groups. Run: npm run test:bwr
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { B, K, near, runPlant, run, rated, RATED_U, RATED_C, Q0, P0, QL0, ISO, rodsC, ALLIN } from './helpers.mjs';
+import { B, K, common, near, runPlant, run, rated, RATED_U, RATED_C, Q0, P0, QL0, ISO, rodsC, ALLIN } from './helpers.mjs';
 import * as CORE from '../../src/bwr/core.ts';
 import { Tsat as common_Tsat } from '../../src/common.ts';
 
@@ -205,6 +205,27 @@ describe('bwr: core', () => {
       assert.ok(lo > 0.75 && hi < 1.3, `swing bounded: ${lo}–${hi} dt=${dt}`);
       near(s.d.P / 1e6, 7.0, 0.01, `pressure dt=${dt}`);
     }
+  });
+
+  test('hot standby as the page starts it (bypass, startup feed valve, CRD running): settled first, it holds within 1 % for 30 min', () => {
+    // the page's line-up (index.html, atPower with the bypass and the startup feed valve)
+    const { sat, Tsat } = common, Q = 0.015 * Q0, mg = 30, qp = B.rpHeatAt(mg / 100);
+    const W = (Q + qp) / (sat(Tsat(P0)).hg - sat(B.THW).hf), wf = W - B.WCRD, x = B.fwValve(wf, 1, P0), wfd = B.fpSteam(wf);
+    const sfv = x / Math.sqrt(B.RSU), bp = Math.max(0, W - B.WSJ - wfd) / (B.KB * P0);
+    const s = B.init({ P: P0, L: 14.3, gen: W, crd: true, cv: 0, bp, sv: 0, fv: 0, sfv, n: 1, tfw: B.THW - 273.15, mg: mg / 100, mode: 'startup' });
+    const c = { rods: rodsC(s), crd: true, rp: true, mg, n: 100, fv: 0, sfv: sfv * 100, fwe: 1, ext: 0, exl: 0, rv: 0, hdv: 50, ldv: 50, mu: 0, rj: 0, rw: 0,
+      cv: 0, bp: bp * 100, ms1: true, ms2: true, sv: false, srv: [], pset: P0, lset: 14.3, dpset: 2.2e6, ll: 105, mw: 1200, nset: 1800,
+      cp: true, fp: true, hdp: true, cwp: true, cwv: 100, tcw: 20, sj: true, vp: false, vb: false, hv: false,
+      auto: { mg: false, n: true, fv: false, sfv: true, rv: true, hdv: true, ldv: true, mu: true, rj: true, rw: true, cv: true, bp: true } };
+    c.wset = Math.round(s.f.Wc / K.WCR * 100);
+    const k = K.init(c, s), q0 = s.f.Pth, Tfw0 = s.f.Tfw;
+    B.settle(s, (p, dt) => K.update(k, p, c, dt), 1800);
+    assert.equal(s.t, 0, 'clock from 0'); near(s.f.Pth, q0, 1e-6 * q0, 'heat held'); assert.ok(Math.abs(s.f.rho) < 1e-6, `critical: ${s.f.rho}`);
+    assert.ok(s.f.Tfw < Tfw0 - 8, `feed colder than the rated hotwell figure: ${s.f.Tfw - 273.15} °C`);
+    c.rods = rodsC(s);
+    let lo = Infinity, hi = 0;
+    run(s, k, c, 1800, 2, z => { lo = Math.min(lo, z.f.Pth); hi = Math.max(hi, z.f.Pth); });
+    assert.ok(lo > 0.99 * q0 && hi < 1.01 * q0, `power within 1 %: ${lo / q0}–${hi / q0}`);
   });
 
   test('heat-up loses reactivity with the rods held: the head over the core keeps it subcooled at heat-up power', () => {

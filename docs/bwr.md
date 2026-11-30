@@ -522,6 +522,12 @@ air: `d.P` is the total, `d.ps`, `d.pa`, `d.Ma`; `u.hv` head vent. `API` 15.
   past critical gives a stable period of about 28 s. Critical near position 19 hot, 11 at 100 °C.
 - Hot standby 1.5 %: groups 1, 2 out, group 3 a few notches above its hot zero power position, group 4 in;
   holds within 5 % for 20 min with the pressure regulator.
+- Hot standby as the page starts it (bypass, startup feed valve, CRD running): init's heat balance puts the feed at
+  the rated hotwell temperature (38 °C) with the min-flow valve shut, but at 1.5 % the condenser settles near 20 °C,
+  the feed near 25 °C and the min-flow valve nearly wide open, so the power wandered +10 % in the first minutes.
+  The page now runs the plant for 30 min with the core's heat held (`settle`), then makes the core critical there
+  (`recritical`: `coreInit` at the settled flow and inlet subcooling, rods along the sequence) and starts the clock
+  at 0; the power then holds within 1 % for 30 min (0.3 % seen). About 1 s at the scenario button.
 - Rods at rated: group 4 to 24 → power −6 %, peak from 44 % to about 60 % height; to 40 → +1.6 % (see above).
 - CRD pump: 3.8 kg/s, vessel + tank mass conserved; rods don't move with it stopped, the scram still works.
 - Startup heat-up with the CRD pump running (fixed heat held to a heat-up rate, page startup line-up): the 3.8 kg/s

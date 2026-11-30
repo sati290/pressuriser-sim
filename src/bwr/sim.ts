@@ -429,9 +429,23 @@ const fault=(s:State)=>{
   if(s.pool.T>TPMAX)return 'pool';
   return '';
 };
+// Critical again where the plant is: the core re-initialised steady at its present heat, core flow and inlet
+// subcooling, with the rods along the withdrawal sequence that make it critical there (precursors, decay heat and
+// fuel at equilibrium). For a scenario start: run the plant first with the heat held (u.heat, the core standing
+// still) so the feed train, condenser and controllers settle, then call this so the core starts steady with them.
+const recritical=(s:State)=>{const k=s.core,d=s.d as VDerived,T=d.T,P=d.P,Q=k.q,W=k.W,dh=k.dh;
+  const v=voids(Q,W,dh,P,undefined,d.level),c=coreInit(Q,T,T-dh/cpL(T),v,null);c.W=W;c.dh=dh;s.core=c;
+  s.f={...s.f,...coreR(c,s.rc)}};
+// Settle a scenario start: run the plant for sec seconds (steps of dt) under the command cmd(s, dt) gives (the
+// controllers) with the core's heat held where it is, then make the core critical there (recritical) and start the
+// clock at 0. The feed train, condenser, hotwell and level start where they would settle, not where init's
+// heat balance put them (at low power the condenser and hotwell run colder than its rated figures).
+const settle=(s:State,cmd:(s:State,dt:number)=>Command,sec:number,dt=2)=>{const Q=s.f.Pth;
+  for(let i=0;i<Math.round(sec/dt);i++){step(s,{...cmd(s,dt),heat:Q},dt);if(fault(s))return}
+  recritical(s);s.t=0};
 // the condensate pump suction pressure the page reads for the shutoff-head message
 const PC=PCD;
-const API=16;
+const API=17;
 export type {State,Readings,InitOpts,Command};
 export {CST,UAS,UAL,TDW,INCH,IZ,LV,toIn,fromIn,TAUF,MPOOL,APOOL,TP0,UAP,TSW,TPMAX,PLIM,poolLevel};
 export {UA0,RA,PATM,WLK,WRAD,VSJ,WSJ,VVP,WVB,PA0,PSB0,PSB1,PSJ0,PSJ1,PVP0,PVP1,pAir,yAir,blanket,sjSteam,sjCap,vpCap,cwTarget,TAUCW,motiveP};
@@ -443,6 +457,6 @@ export {QRP,WFD,TMD,CPP,FPP,DPP,ECP,EFP,EDP,fpSteam,ERP,RCP,rpHeat,rpHeatAt,PC0,
   API,V,H,A,Z,QR,PR,TFR,SRV,NV,PB,BD,TAU,H0,KPU,KLN,KV,RSU,FRATE,NRATE,HWM,MKMAX,TMK,THW,PC,PCD,TTD,WR,PE,KXT,
   ETAG,VC,WCW,TCW,CPW,UA,PCMAX,expansion,condense,condSteady,breaker,
   turbineLine,stagePs,work,P1R,PXR,PLIR,ETAH,ETAL,NR,HIN,PW0F,TRH,IVRATE,PLU,SYNC,TRP,TK,PGR,lineAt,
-  WTR,fwFlow,fwValve,heater,heaterT,heatBalance,subF,wSRV,decayFrac,init,step,scram,reset,fault,rpsSignals,setMode,manualScram,SP,MODES,TRIPS,GROUP,inHgVac,rpsActive,RWMAX,
+  WTR,fwFlow,fwValve,heater,heaterT,heatBalance,subF,wSRV,decayFrac,init,step,scram,reset,fault,rpsSignals,setMode,manualScram,recritical,settle,SP,MODES,TRIPS,GROUP,inHgVac,rpsActive,RWMAX,
   DPL,PL0,VWO,KT,BPF,KB,fcv,fcvInv,MSRATE,SVCLOSE,SVOPEN,CVRATE,BPRATE,steamLine,cvPos,
   NZ,STGT,GZ,RATED,steady,localFb,peak,fuelT,TREF,QC,WCR,BETA,LAMBDA,SRC,AV,AD,AM,MCF,RF,NG,NPOS,NOTCH,NROD,rodStep,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,DSUM,DL,DF,VCH,AF,LC,VDC,voids,voidVol,cov,rodR,seq,rodsFor,WDR,HPR,HS,KPP,MGRATE,NMIN,TCD};
