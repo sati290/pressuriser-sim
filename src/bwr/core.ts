@@ -190,16 +190,16 @@ const peak=(s:number[])=>{let m=0,j=0;for(let i=0;i<NZ;i++)if(s[i]>m){m=s[i];j=i
 // core state: n fission power (W), c, cz delayed-neutron precursors (total, per node), D decay heat groups,
 // Tf fuel temperature, x rod group positions (xo the part off a notch), s axial shape, a node voids,
 // hs node subcooling enthalpy, f local feedback, ac, ae, xe, xd, zb void readings, pk, zpk peaking,
-// rho reactivity, q heat (W), per period (s), pc prompt critical, st time since the scram started driving
+// rho reactivity, q heat (W), per period (s) and lr its filtered rate (1/s; see TPER), pc prompt critical, st time since the scram started driving
 // the rods (null: no scram); W core flow, dh inlet subcooling, pcx core pressure (set by sim.ts and coreStep)
-type Core={per:number,pc:boolean,st:number|null,n:number,c:number[],cz:number[][],D:number[],Tf:number,x:number[],xo:number[],
+type Core={per:number,lr:number,pc:boolean,st:number|null,n:number,c:number[],cz:number[][],D:number[],Tf:number,x:number[],xo:number[],
   ac:number,ae:number,xe:number,xd:number,zb:number,s:number[],a:number[],hs:number[],f:number[],pk:number,zpk:number,rho:number,q:number,
   W:number,dh:number,pcx?:number};
 // coreStep inputs: dome pressure P, level L, core temperature Tc, inlet subcooling dh, inlet temperature Tin,
 // rod group demands (an undefined entry holds the group), CRD pump running, scram, fixed heat (test hook)
 type CoreIn={P:number,L:number,Tc:number,dh:number,Tin:number,rods?:(number|null|undefined)[],crd:boolean,scram:boolean,heat?:number};
 const coreInit=(q:number,Tc:number,Tin:number,v:Voids,x?:number[]|null):Core=>{
-  const s=[...(v.s||STGT)],a=[...v.a],hs=[...v.hs],base={per:Infinity,pc:false,st:null,W:0,dh:0};
+  const s=[...(v.s||STGT)],a=[...v.a],hs=[...v.hs],base={per:Infinity,lr:0,pc:false,st:null,W:0,dh:0};
   if(!(q>0)){const xs=x?[...x]:Array<number>(NG).fill(0),f=localFb(a,hs,Tc,Tc,s),r=shapeAt(f,xs,s),F=kinf(f,rodR(xs));
     // the source-driven steady state, (A − F)·φ = SRC with the precursors at β_i·F·φ (subcritical; else the
     // eigenvalue shape at SRC/β)
@@ -229,8 +229,13 @@ const coreInit=(q:number,Tc:number,Tin:number,v:Voids,x?:number[]|null):Core=>{
 // Prompt critical (the shape-weighted 1 − 1/k at β or above, or a solve that loses positivity; the prompt-jump
 // approximation fails there) latches k.pc, which the plant reports as a fault.
 const HSUB=0.05;
+// Period meter: the rate of change of ln n (fission power), through a first-order lag TPER (s), as a period meter
+// on the neutron flux shows it; the period is its inverse. Taken over each substep, so it reads the same at every
+// time step (it was the change over the whole step: a notch's prompt jump read as a period of tens of seconds at
+// one speed and not at another). TPER illustrative.
+const TPER=3;
 const coreStep=(k:Core,inp:CoreIn,dt:number,flow:(h:number,k:Core)=>number)=>{
-  const N=Math.max(1,Math.ceil(dt/HSUB-1e-9)),h=dt/N,fix=typeof inp.heat==='number',n0=k.n;let qs=0;
+  const N=Math.max(1,Math.ceil(dt/HSUB-1e-9)),h=dt/N,fix=typeof inp.heat==='number';let qs=0;
   for(let j=0;j<N;j++){
     // rods: the scram drives them in after the pilot valve delay; otherwise they follow the demand at the
     // drive speed while the CRD pump supplies drive water
@@ -246,7 +251,7 @@ const coreStep=(k:Core,inp:CoreIn,dt:number,flow:(h:number,k:Core)=>number)=>{
       const b=new Array<number>(NZ);for(let j=0;j<NZ;j++){let v=SRC;for(let i=0;i<6;i++)v+=a[i]*k.cz[i][j];b[j]=v}
       const ph=tri(F,1-BETA+B,b);
       if(1-lam(F,k.s)>=BETA||!ph.every(v=>v>0&&isFinite(v)))k.pc=true;
-      else{let m=0;for(let j=0;j<NZ;j++)m+=ph[j];m/=NZ;k.n=m;for(let j=0;j<NZ;j++)k.s[j]=ph[j]/m;
+      else{let m=0;for(let j=0;j<NZ;j++)m+=ph[j];m/=NZ;k.lr+=(Math.log(m/k.n)/h-k.lr)*(1-Math.exp(-h/TPER));k.n=m;for(let j=0;j<NZ;j++)k.s[j]=ph[j]/m;
         for(let i=0;i<6;i++){const cz=k.cz[i];for(let j=0;j<NZ;j++)cz[j]=a[i]*(cz[j]+h*LAM[i]*BI[i]*F[j]*ph[j])}
         // reactivity meter: inverse point kinetics on n
         let S=SRC;for(let i=0;i<6;i++){k.c[i]=a[i]*(k.c[i]+h*LAM[i]*BI[i]*m);S+=k.c[i]}k.rho=BETA-S/m}
@@ -264,11 +269,11 @@ const coreStep=(k:Core,inp:CoreIn,dt:number,flow:(h:number,k:Core)=>number)=>{
     k.f=localFb(k.a,k.hs,k.Tf,inp.Tc,k.s);if(fix)iterate(kinf(k.f,R),k.s,2);
   }
   Object.assign(k,peak(k.s));
-  // reactor period from the change of the fission power over the step
-  if(!fix){const r=k.n/n0;k.per=r>0&&Math.abs(Math.log(r))>1e-9?dt/Math.log(r):Infinity}
+  // reactor period from the period meter's rate
+  if(!fix)k.per=Math.abs(k.lr)>1e-9?1/k.lr:Infinity;
   return qs/N;
 };
 export type {Voids,Core,CoreIn};
 export {GRAV,NZ,M2,DEXT,BSK,STGT,GZ,steady,localFb,peak,VCH,voidVol,QC,PRC,WCR,LAM,BF,BETA,LAMBDA,BI,SRC,AV,AD,AM,TREF,MCF,RF,DL,DF,DSUM,AF,LC,C0,VGJ,TAUV,WMIN,
-  NG,NPOS,NOTCH,NROD,RQ,rodStep,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,HSUB,RATED,cov,rodR,kinf,seq,rodsFor,shapeAt,lam,iterate,
+  NG,NPOS,NOTCH,NROD,RQ,rodStep,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,HSUB,TPER,RATED,cov,rodR,kinf,seq,rodsFor,shapeAt,lam,iterate,
   voids,fuelT,coreInit,coreStep};
