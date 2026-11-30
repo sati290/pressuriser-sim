@@ -12,7 +12,7 @@ re-exports what the page and tests use (so they import `src/bwr/sim.ts` only):
 | Module | System | State it owns |
 |---|---|---|
 | `src/bwr/vessel.ts` | Vessel geometry, water–steam solve with the downcomer region (`at`, `solve`, `derive`, `dcMass`, `vesselInit`) | `M`, `U`, `Mv`, `Mb`, `Mfl`, `udc`, `d` |
-| `src/bwr/core.ts` | 1-D (axial) kinetics, static axial shape (`steady`, `localFb`, `peak`, `GZ`, `STGT`), fuel node, decay heat groups, control rod groups (`rodR`, `cov`, `seq`, `rodsFor`, `shapeAt`), CRD pump flow (`WCRD`), core voids (`voids`, `voidVol`), `coreInit`, `coreStep` (substeps) | `core {n, c[6], cz[6][24], D[7], Tf, x, s[24], a[24], hs[24], fb, pk, zpk, ac, ae, xe, zb, W, dh, rho, per, q, pc}` |
+| `src/bwr/core.ts` | 1-D (axial) kinetics, static axial shape (`steady`, `localFb`, `peak`, `GZ`, `STGT`), fuel node, decay heat groups, control rod groups (`rodR`, `cov`, `seq`, `rodsFor`, `shapeAt`), CRD pump flow (`WCRD`), core voids (`voids`, `voidVol`), `coreInit`, `coreStep` (substeps) | `core {n, c[6], cz[6][24], D[7], Tf, x, s[24], a[24], hs[24], fb, pk, zpk, ac, ae, xe, zb, W, dh, rho, per, lr, q, pc}` |
 | `src/bwr/recirc.ts` | Recirculation pump and MG set (`mgStep`), jet pump (`jet`), natural circulation head, loop momentum (`resid`, `loopStep`), `recircInit` | `rc {on, ng, dm, Wd, Wc}` |
 | `src/bwr/steam.ts` | Rated conditions (`QR`, `PR`, `WR`), main steam line (`steamLine`, `cvPos`, `valveStep`: MSIVs, stop, control and bypass valves), SRVs (`srvStep`), nozzle factor | `ms[2]`, `sv`, `cv`, `bp`, `Pl`, `spr[]` |
 | `src/bwr/turbine.ts` | Turbine: expansion lines (`expansion`, `turbineLine`), Stodola stage pressures (`calib`, `stagePs`), turbine work (`work`); shaft and generator (`tgStep`), breaker (`breaker`, `brkTrips`), power–load unbalance and intercept valves (`pluStep`) | `tg {w, brk, lock, iv, PL, plu, trp}` |
@@ -108,7 +108,12 @@ transient is not the eigenvalue shape of the core as it is now: when the rods co
 there falls with the delayed neutrons rather than moving up at once (see "Control rods" for the scram).
 Reported reactivity `core.rho` is a reactivity meter's reading: inverse point kinetics on n,
 ρ = β − (Σc_i + SRC)/n with dc_i/dt = λ_i(β_i n − c_i) (`core.c`); steady, it equals 1 − 1/k of the static solve
-(subcritical with the source, it reads −SRC/n). Prompt critical (1 − 1/k of the current shape at β or above, or
+(subcritical with the source, it reads −SRC/n). The period `core.per` is a period meter's: d(ln n)/dt per substep
+through a 3 s lag (TPER), inverted, so it reads the same at every time step. The page calls the core critical within
+±0.01 $ (there the stable period is over 1000 s, shown as steady), subcritical or supercritical outside it, and gives
+the power trend from the period separately: subcritical with the power rising is the source multiplying after a rod
+pull, and right after a fast reactivity change (a rod notch, the voids catching up) the power can briefly move against
+the reactivity's sign, as a real reactivity meter shows it (the prompt jump). Prompt critical (1 − 1/k of the current shape at β or above, or
 a solve that loses positivity) latches `core.pc` → fault `'prompt'`. Decay groups dD_j/dt = λ_j(f_j n − D_j).
 Fuel: MCF·dTf/dt = n + ΣD − (Tf − T_sat)/RF, exact per substep; the heat to the coolant is the fuel
 energy balance over the substep.
@@ -160,6 +165,9 @@ CRD hydraulics (minimal): the CRD pump (`u.crd`, absent: stopped, so the other s
 it; the page starts it running) takes `WCRD` from the storage tank into the downcomer at the tank's
 temperature, mixing with the feed. Rods move only while it runs; the scram uses the accumulators (always
 charged) and works either way. The scram moves every rod in after `TSD` at `VSC`, from wherever it is.
+`init({crd: true})` starts with it running: its water is part of the steam `gen` (the feed is `gen − WCRD`) and of
+the downcomer's subcooling, so the page's scenarios start steady with it (without that, at hot standby its 3.8 kg/s
+of 30 °C water, a fifth of the feed there, added about 0.007 $ to the start transient).
 Why: in a point model a colder feed removed voids at the bottom of the boiling length, where α is steepest
 in x, while the extra power went in along the whole height, mostly into the high-quality upper core, so it
 restored few voids: 54 K colder feed gave +33 % (a real BWR/4: some 15–20 %, no scram). A cosine or

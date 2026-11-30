@@ -153,6 +153,17 @@ describe('bwr: core', () => {
     }
   });
 
+  test('period meter: a rod notch pulled at 1 MW reads the same period at every time step', () => {
+    const at = {};
+    for (const dt of [0.25, 2]) {
+      const s = B.init({ P: P0, L: 14.3, q: 1e6 }), x = s.core.x.slice(), g = x.findIndex(v => v < 1);
+      x[g] += B.NOTCH / B.NROD / B.NPOS; at[dt] = [];
+      runPlant(s, { ...STILL, rods: x }, 60, dt, z => { if (Math.abs(z.t % 2) < 1e-9) at[dt].push(z.f.per); });
+    }
+    at[0.25].forEach((p, i) => near(at[2][i], p, 0.02 * p, `period at ${2 * (i + 1)} s, dt 2 against dt 0.25`));
+    assert.ok(at[2].every(p => p > 60 && p < 600), `a positive period of minutes: ${at[2].map(p => p.toFixed(0))}`);
+  });
+
   test('rods move one at a time, a rod notch per 4 s, with the CRD pump running, not at all with it stopped; the scram works either way', () => {
     const s = B.init({ P: P0, L: 14.3, q: 0, rods: [1, 1, 0, 0] });
     runPlant(s, { ...STILL, rods: [1, 1, 0.5, 0], crd: false }, 40, 0.5);

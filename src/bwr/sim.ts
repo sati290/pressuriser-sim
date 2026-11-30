@@ -70,7 +70,7 @@ type Readings={Q:number,fw:number,Tfw:number,hfw:number,hg:number,wst:number,wsr
 type InitOpts={P:number,L:number,Tl?:number,gen?:number,q?:number,tfw?:number,cv?:number,bp?:number,ms?:number,sv?:number,
   fv?:number,sfv?:number,n?:number,hw?:number,ext?:number,exl?:number,xr?:number,xdh?:number,xdl?:number,hs?:number,ls?:number,
   cst?:number,xmu?:number,xrj?:number,vac?:boolean,ts?:number,tpool?:number,mode?:string,rps?:boolean,tau?:Partial<State['tau']>,
-  air?:boolean,rp?:boolean,mg?:number,rods?:number[]|null,brk?:boolean,spd?:number};
+  air?:boolean,rp?:boolean,mg?:number,rods?:number[]|null,brk?:boolean,spd?:number,crd?:boolean};
 // the final command (see step); every field optional
 type Command={rods?:(number|null|undefined)[],crd?:boolean,heat?:number,n?:number,fv?:number,sfv?:number,ext?:number,exl?:number,
   cp?:boolean,fp?:boolean,rv?:number,hdv?:number,ldv?:number,hdp?:boolean,mu?:number,rj?:number,ms1?:boolean,ms2?:boolean,sv?:boolean,
@@ -101,7 +101,8 @@ const motiveP=(s:{Pl?:number,d:Derived})=>s.Pl??s.d.P;
 // reject valves, vac false for a condenser open to atmosphere (full of air at 0.1 MPa; default: under vacuum,
 // air at its steady value with the SJAE in service), ts °C vessel steel (default steady between water and
 // drywell), tpool °C suppression pool (default 32), mode switch 'shutdown' | 'startup' | 'run' (default run at
-// 6 MPa and above, else startup), rps false to run without protection (tests of the bare physics), tau overrides,
+// 6 MPa and above, else startup), rps false to run without protection (tests of the bare physics), tau overrides, crd true with the CRD pump
+// running (its drive water is part of the steam o.gen; default stopped),
 // air true for a vessel vented to atmosphere (cold shutdown): the water at Tl, saturated steam at Tl and air
 // filling the dome to atmospheric pressure (P is then ignored)}
 const init=(o:InitOpts)=>{
@@ -118,13 +119,17 @@ const init=(o:InitOpts)=>{
   // The downcomer starts steady too: feed mixed with the separator return, subcooled by (fw·(u′ − u_fw) − Qrp)/W
   // (the recirculation pump's heat Qrp warms it).
   let dh0=0;
-  {const P=o.P,T=Tsat(P),q=sat(T),uf=q.uf,hg=q.hg,rf=q.rf,rg=q.rg,Tfw=o.tfw!=null?o.tfw+273.15:T,hfw=hLiq(Tfw,P),ufw=hfw-P/liqRho(Tfw,P),fw=o.gen||0,Q0=fw>0?fw*(hg-hfw)+UAL*UAS/(UAS+UAL)*(T-TDW):0,cp=cpL(T);
+  // With o.crd the CRD pump runs: its drive water (storage tank water at TMK, warmed by the pump) joins the feed
+  // in the downcomer, and the feed is the steam o.gen less it.
+  {const P=o.P,T=Tsat(P),q=sat(T),uf=q.uf,hg=q.hg,rf=q.rf,rg=q.rg,Tfw=o.tfw!=null?o.tfw+273.15:T,hfw=hLiq(Tfw,P),ufw=hfw-P/liqRho(Tfw,P),cp=cpL(T);
+   const wcd=o.crd?WCRD:0,dcd=P+1e6-PATM,Tcd=TMK+rise(wcd>0?shaft(CRDP,1,wcd,dcd):0,wcd,dcd,TMK,PATM),hcd=hLiq(Tcd,P),ucd=hcd-P/liqRho(Tcd,P);
+   const gen=o.gen||0,fw=Math.max(0,gen-wcd),Q0=gen>0?fw*(hg-hfw)+wcd*(hg-hcd)+UAL*UAS/(UAS+UAL)*(T-TDW):0;
    let W=WCR,v!:Voids,dh!:number,rc!:Loop;const rp=o.rp??true,mg=o.mg??1;
    // the recirculation pump's heat makes part of the steam: the core gives the rest
    let Qp=rp?rpHeatAt(Math.max(mg,NMIN)):0,Q=o.q??Math.max(0,Q0-Qp);
    // vented (air in the dome): the core water boils at the saturation temperature of atmospheric pressure
    const Pv=o.air?PATM:P,dha=o.air?sat(Tsat(PATM)).uf-uf:0;
-   for(let i=0;i<8;i++){dh=Math.max(0,fw*(uf-ufw)-Qp)/Math.max(W,WMIN,fw);v=voids(Q,W,dh+dha,Pv,undefined,o.L);
+   for(let i=0;i<8;i++){dh=Math.max(0,fw*(uf-ufw)+wcd*(uf-ucd)-Qp)/Math.max(W,WMIN,fw+wcd);v=voids(Q,W,dh+dha,Pv,undefined,o.L);
      rc=recircInit(rp,mg,{rd:liqRho(T-dh/cp,P),rc:rf,rg,ac:v.ac,ae:v.ae,xe:v.xe});W=rc.Wc;
      Qp=rpHeat(rc,liqRho(T-dh/cp,P));if(o.q==null)Q=Math.max(0,Q0-Qp)}
    s.rc=rc;s.core=coreInit(Q,T,T-dh/cp,v,o.rods);s.core.W=W;s.core.dh=dh+dha;s.Mb=rg*voidVol(s.core);s.Mfl=0;dh0=dh}
@@ -174,7 +179,7 @@ const init=(o:InitOpts)=>{
     Ts:s.Ts,Qs:0,Ql:0,Tp:s.pool.T,Mp:s.pool.M,Lp:0,Qpc:0,pc:false,lin:toIn(dI.level),wrw:0,trip:groups(s.rps),
     exl:0,pel:0,psl:0,Tlp:Tc,Ps:Pc,Pcd:Pc,wp:0,wr:0,wcp:0,xr:s.xr,cp:false,fp:false,fpt:false,npsh:0,phi:1,cav:false,
     Tm:s.Tsu,wdh:0,wd:0,wduh:0,wdul:0,LH:s.Mhs/MHS,LL:s.Mls/MLS,aH:1,aL:1,xdh:s.xdh,xdl:s.xdl,hdp:false,hdvf:false,
-    wmu:0,wrj:0,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd:false,wcd:0,hv:!!o.air,whva:0,whvs:0,wam:0,
+    wmu:0,wrj:0,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd:!!o.crd,wcd:o.crd?WCRD:0,hv:!!o.air,whva:0,whvs:0,wam:0,
     Qrp:rpHeat(s.rc),Pfp:s.Pfp,Pcp:0,Pdp:0,Pcrd:0,dTfp:0,dTcp:0,dTdp:0,dTcd:0,Thi:s.Tsu,wfd:sl.wfd,hfd:0,fsl:false,...coreR(s.core,s.rc)};
   return s;
 };
