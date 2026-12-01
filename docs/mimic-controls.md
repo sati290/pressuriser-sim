@@ -18,8 +18,9 @@ The split into displays has its own approved canvas: https://claude.ai/artifact/
   display; the tag turns orange on hover.
 - Overview: four rectangular system boxes in a 2 × 2 grid (Reactor with both MSIVs and the feed valve,
   Turbine and condenser, ECCS and containment, Condensate and feed), the primary containment a dotted
-  rectangle over the vessel and pool. A click in a box opens its display (ring on hover); the valves and pumps
-  on it still open their faceplates. No line crosses another.
+  rectangle over the vessel and pool. A click anywhere in a box opens its display (ring on hover). The Overview
+  only navigates: its valves and pumps have no click zones (their faceplates are on their own display), so
+  no click zone lies inside another. No line crosses another.
 - Reactor and Turbine are the whole-plant drawing cut to their part. Condensate and feed has its own layout:
   one straight run with the feed pump on it. ECCS and containment: SRVs, pool and RCIC solid (inboard and
   outboard steam isolation valves, steam supply valve, turbine, pump with its speed, injection valve to the
