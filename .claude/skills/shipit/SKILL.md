@@ -1,6 +1,6 @@
 ---
 name: shipit
-description: Merge this branch into main: opens a pull request, checks it and merges it. Typing /shipit is your approval.
+description: "Merge this branch into main: opens a pull request, checks it and merges it. Typing /shipit is your approval."
 disable-model-invocation: true
 ---
 
