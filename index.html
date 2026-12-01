@@ -287,6 +287,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
       <div class="row"><label for="rj">Reject valve <output id="rjo"></output></label><input id="rj" title="From the condensate pump discharge back to the storage tank" type="range" min="0" max="100" step="1" value="0"></div>
       <div class="row"><label for="cv">Turbine control valve <output id="cvo"></output></label><input id="cv" type="range" min="0" max="100" step="0.01" value="0"></div>
       <div class="row"><label for="bp">Bypass valve <output id="bpo"></output></label><input id="bp" type="range" min="0" max="100" step="0.1" value="0"></div>
+      <div class="row"><label for="ric">RCIC turbine speed <output id="rico"></output></label><input id="ric" type="range" min="0" max="100" step="1" value="0"></div>
+      <div class="row"><label for="rmf">RCIC min-flow valve <output id="rmfo"></output></label><input id="rmf" type="range" min="0" max="100" step="1" value="0"></div>
     </div>
     <div class="grp">
       <h2 class="srvh">Condenser <output id="cdsum"></output></h2>
@@ -345,6 +347,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
           <div class="ruh"><h3>Hotwell level <span class="info" tabindex="0" aria-label="Details">i<span class="tipbox" role="tooltip">One controller holds the hotwell half full, split range over two valves: its output, a net makeup in kg/s, opens the makeup valve (storage tank to condenser) when positive and the reject valve (condensate pump discharge back to the tank) when negative, 1 % of stroke per kg/s, so the two are never both asked open. The output is what the condensate pump sends on (feed plus minimum-flow recirculation, less the drains pumped forward) minus the condensate return, plus a proportional-integral term on the hotwell level (10 % off asks for the full stroke, integral 300 s). Each valve has its own M/A switch; with one in M the other still follows the controller.</span></span></h3><span class="ruo"></span></div>
           <dl class="rd"></dl>
         </section>
+        <section class="ru" id="ru-ic" data-outs="ric rmf">
+          <div class="ruh"><h3>RCIC flow control <span class="info" tabindex="0" aria-label="Details">i<span class="tipbox" role="tooltip">Proportional-integral on the injection flow sets the RCIC turbine speed demand; the governor holds the speed. While the steam supply valve is shut the demand tracks the speed. The min-flow valve opens as the injection falls below 9 kg/s, fully below 5 kg/s, while the turbine turns.</span></span></h3><span class="ruo"></span></div>
+          <dl class="rd"></dl>
+          <div class="row"><label for="icset">RCIC flow setpoint <output id="icseto"></output></label><input id="icset" type="range" min="0" max="45" step="0.5" value="38"></div>
+        </section>
       </div>
       <p class="astat" id="astat" role="status"></p>
     </div>
@@ -365,7 +372,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         <li><b>Rated power.</b> Every control starts in A, balanced: all rods out, core flow 100 %, feed pump at full speed, feed valve 75 % open, feed at 216 °C. Change the power the BWR way, with the core flow setpoint: at 75 % flow the voids grow, the void feedback takes the power down to about 87 % and the steam, feed and extraction flows follow; back at 100 % it returns. Insert group 4 to 24 (the lower half of the core) and the power falls about 6 % while the peak moves up the core. A few notches in (shallow rods) hardly change the power: see the limitations. Trip the recirculation pump: the pump coasts down, natural circulation keeps about a third of the flow and the power settles near 58 %.</li>
         <li><b>Turbine trip</b> at rated power, everything in A. The stop valve shuts in 0.2 s and its position switch scrams the reactor; the bypass valve opens fully but passes only 25 % of rated steam, and the pressure peaks near 7.52 MPa about 6 s after the trip, over the 7.31 MPa high-pressure scram setting and just below the lowest safety/relief valves (7.62 MPa; 7.60 at 1000×, 2 s steps). The fission power is gone in about 3 s; what pushes the pressure up for the next few seconds is the heat stored in the fuel, more than the bypass can pass. The voids collapse and the level drops through L3 (a second scram signal) and recovers; the feedwater controller sets its level setpoint down 0.45 m after a scram, so the refill does not overshoot to L8. The bypass then carries the decay heat to the condenser at 7 MPa. Set the <b>load limit</b> below 100 % at rated power instead, and the bypass takes the steam the turbine may not.</li>
         <li><b>Load rejection</b> at rated power, everything in A. The generator breaker opens; the turbine's power–load unbalance fast-closes the control and intercept valves at once, which scrams the reactor (first-stage pressure above 30 %). The speed peaks near 105 % (1890 rpm), below the 110 % overspeed trip, and the speed governor brings it back to 1800 rpm with a trickle of steam; the bypass takes what it can and the pressure peaks near 7.55 MPa, as on a turbine trip (at 1000× four safety/relief valves lift briefly). To get back on the grid: reset the trips, restart the reactor, match the speed, click the breaker above the generator, then raise the load set. Or try a smaller load change: lower the <b>load set</b> to 800 MWe at rated and the control valve closes to it, the bypass opens for the rest, and the HP extraction pressure falls from 2.4 to 1.8 MPa, so the feed gets colder; bring the core flow down to close the bypass.</li>
-        <li><b>Close MSIVs</b> at rated power. Both valves stroke shut over 4 s; below 90 % open their position switches scram the reactor, and the low header pressure that follows isolates them in the protection logic too. Pressure climbs past the high-pressure setting and the four safety/relief valves set lowest (7.62 MPa) lift on their springs and cycle as in a real isolation, each lift blowing steam to the suppression pool, which warms. Nothing reaches the turbine or the condenser. The feed pump's turbine takes its steam from the header behind the MSIVs, so it coasts down within seconds and the feed stops: a BWR/4 has RCIC and HPCI for this, and the model has neither. The level boils down at about 0.1 m a minute, through L2 after about 8 minutes, and would reach the top of the fuel in about 45. To recover, open the safety/relief valves by hand: all eleven take the vessel below the condensate pump's 2.6 MPa shutoff in about 2 minutes, and the condensate pump then feeds through the idle feed pump with the feed valve in A. Close the valves once below about 1 MPa, and watch the level: the cold feed can flood the vessel.</li>
+        <li><b>Close MSIVs</b> at rated power. Both valves stroke shut over 4 s; below 90 % open their position switches scram the reactor, and the low header pressure that follows isolates them in the protection logic too. Pressure climbs past the high-pressure setting and the four safety/relief valves set lowest (7.62 MPa) lift on their springs and cycle as in a real isolation, each lift blowing steam to the suppression pool, which warms. Nothing reaches the turbine or the condenser. The feed pump's turbine takes its steam from the header behind the MSIVs, so it coasts down within seconds and the feed stops. The level boils down at about 0.1 m a minute to L2 after about 10 minutes, where RCIC starts on its own: about 38 kg/s from the storage tank, enough to carry the decay heat's boil-off, up to L8, where it trips; it starts again at L2. The SRVs keep cycling. With RCIC isolated or switched off the level would reach the top of the fuel in about 45 minutes. To recover without RCIC, open the safety/relief valves by hand: all eleven take the vessel below the condensate pump's 2.6 MPa shutoff in about 2 minutes, and the condensate pump then feeds through the idle feed pump with the feed valve in A. Close the valves once below about 1 MPa, and watch the level: the cold feed can flood the vessel.</li>
         <li><b>Isolation at 6 %</b> (200 MW, critical with group 4 a few notches out). The MSIVs start closing; the pressure reaches the high-pressure scram setting in about 30 s and the reactor scrams before the safety/relief valves lift. The feed pump coasts down as its turbine loses its steam, but at this power the decay heat is small and the CRD pump's 3.8 kg/s keeps the level. Open one or two valves by hand to depressurise steadily, as for a cooldown; below about 2.4 MPa the condensate pump can feed.</li>
         <li><b>Hot standby.</b> Critical at 1.5 % of rated power with the stop valve shut and the bypass in A passing about 20 kg/s. The startup feed valve in A holds the level, single-element, with the main feed valve shut in M. The scenario starts as the plant settles there: the condenser near 20 °C with little steam to condense, the feed near 25 °C, the min-flow valve nearly wide open, the power steady within 1 %. To go up in power, follow the transfer in the startup level control's ⓘ: the startup valve passes about 290 kg/s, enough for about 20 % power.</li>
         <li><b>Lose feedwater heating</b> at rated power with everything in A. Both extraction valves throttle to 20 %, the heater shell pressures drop and the feed reaches the vessel colder within a minute. The colder water at the core inlet collapses voids low in the core, the power shape moves down (watch the axial peaking) and the power rises: about +11 % after a minute and +17 % once the feed is some 51 K colder, just under the 120 % APRM trip. (Less extraction steam leaves more flow through the turbine, which raises its stage pressures and so the shell pressures: the heaters lose less than the valve openings suggest.) Throttle only the HP valve (about 27 K colder) and the power settles near +9 %; fail the HP heater drain valve shut (about 47 K colder) and it settles near +16 %, as real plants do on the loss of a heater string.</li>
@@ -373,7 +380,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         <li><b>Stop the drain pump</b> at rated power. The LP heater drains and the cascaded HP drains collect in the drain tank, which fills, floods the LP heater's tubes and dumps to the condenser. The condensate pump takes the whole feed flow, the condenser takes the drains' heat, the feed arrives about 13 K colder and the power rises about 4 %, while the output falls from about 1090 to 1035 MWe. The HP heater now has to do the LP heater's work too: its extraction takes about 610 kg/s instead of 410, which draws its stage pressure down from 2.4 to 2.1 MPa.</li>
         <li><b>Stop the condensate pump</b> at rated power. The feed pump loses its suction pressure: within a second it is below the 0.7 MPa trip setting, the pump cavitates and delivers almost nothing, and after 5 s it trips. The level falls through L3 (scram) about 15 s after the pump stops and L2 (MSIV isolation) about 15 s after that. Start the condensate pump again: the feed pump stays tripped until you switch it to stop and back to run, and its speed then comes back at 10 % per second.</li>
         <li><b>Lose the condenser</b> at rated power. Stop the <i>CW pump</i>: the circulating water coasts down over about 12 s, the steam stops condensing and the vacuum goes. Within about 20 s the vacuum falls past 23 inHg, the low-vacuum scram, and 22.5 inHg, where the turbine trips; at 7 inHg the MSIVs isolate and the bypass valves are blocked, so the steam goes to the safety/relief valves. Gentler: raise the circulating water inlet to 30 °C, throttle its valve, or shut the air ejector steam: air builds up, blankets the tubes, and the back pressure climbs over an hour or so.</li>
-        <li><b>Protection.</b> Each trip that fires lights its tile and is logged with the time. <i>Reset trips</i> clears those whose signal has cleared; the rest stay in. After any scram the rod group sliders are at 00, so a reset does not pull the rods again. A tripped feed pump (L8) stays off until its trip is reset: there is no RCIC or HPCI, so after an isolation (the feed pump's turbine loses its steam) or with the feed pump tripped the level boils down until you depressurise far enough for the condensate pump to feed, or reset the trip. The mode switch in Shutdown scrams the reactor at once.</li>
+        <li><b>Protection.</b> Each trip that fires lights its tile and is logged with the time. <i>Reset trips</i> clears those whose signal has cleared; the rest stay in. After any scram the rod group sliders are at 00, so a reset does not pull the rods again. A tripped feed pump (L8) stays off until its trip is reset. After an isolation (the feed pump's turbine loses its steam) RCIC holds the level between L2 and L8; there is no HPCI. RCIC's L8 trip clears by itself at L2. Started below 0.52 MPa, RCIC is isolated (low steam pressure): once above it, reset the trip and open both isolation valves. The mode switch in Shutdown scrams the reactor at once.</li>
         <li><b>Storage tank.</b> During an isolation the makeup valve in A replaces from the tank the steam the safety/relief valves send to the pool, and the tank level falls. Put the reject valve in M and open it at rated: the makeup valve in A opens to match, and the two circulate condensate through the tank, warming it.</li>
         <li><b>Depressurise.</b> At hot standby switch the bypass valve to M and open it wide: it passes about 450 kg/s. The water flashes as the pressure falls, the voids grow and the level rises at first, before the lost inventory brings it down. In Run the main steam line low-pressure isolation would close the MSIVs at 850 psig; in Startup it is bypassed.</li>
       </ol></div>
@@ -394,7 +401,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       <ul>
         <li>Core: one-group 1-D kinetics along the height (diffusion with the delayed neutrons by node, 24 nodes, a fixed fuel zoning profile chosen to give a generic beginning-of-cycle shape at rated with all rods out) and generic BWR/4 feedback coefficients, not fitted to a plant: no radial shape, xenon, burnup or local (pin) peaking. Four rod groups of 8 rods each stand for the rod pattern (a BWR/4 has 137 to 185 rods pulled one at a time through a sequence of many groups); the rods of a group move one at a time but are taken as spread evenly over the core (no radial shape), so a group's worth goes with the mean of its rods' positions; illustrative worths; no rod worth minimiser or rod blocks. The axial model is loosely coupled: with rods in from below and no voids the power peaks near 2.4 high in the core, and a few notches of shallow rods at rated move the power up enough that the voids shrink and give back nearly all their worth (a real core loses a little power). A scram from rated is worth about −0.9 $ 1 s after the signal and −3.6 $ at 1.5 s, building up slowly at first as in a real BWR; not compared with a plant's scram curve. CRD hydraulics: one pump that gives drive water and 3.8 kg/s into the vessel; accumulators always charged. The model stops if the reactor reaches prompt criticality.</li>
         <li>Recirculation: one loop stands for two, one pump on one MG set, one jet pump stands for twenty. The pump's heat (the MG set's shaft power, 10.7 MW at rated, 85 % efficient) goes into the downcomer water. No flow-control valve, no end-of-cycle pump trip. The downcomer is one mixed region; no stratification or steam carry-under.</li>
-        <li>Protection: one logic channel, no voting, no instrument delays or errors (the signals are the model's own values). No high drywell pressure trip (no drywell), and nothing starts on L2 or L1: no RCIC, HPCI, core spray or automatic depressurisation. After a scram the feedwater controller sets its level setpoint down 0.45 m for 10 minutes and ramps it back over 20 (illustrative).</li>
+        <li>Protection: one logic channel, no voting, no instrument delays or errors (the signals are the model's own values). No high drywell pressure trip (no drywell), and only RCIC starts on L2: no HPCI, core spray or automatic depressurisation. RCIC trips: L8, low pump suction pressure, and the low steam pressure isolation (0.52 MPa); no turbine overspeed or high steam flow trip. After a scram the feedwater controller sets its level setpoint down 0.45 m for 10 minutes and ramps it back over 20 (illustrative).</li>
         <li>The steam is always saturated, so there is no superheat in the dome. In cold shutdown the dome holds air at the steam's temperature (Dalton); the head vent is a 2-in line to the drywell (its size illustrative), and the steam line and safety/relief valves carry dome air away in proportion with their steam, though their flows are worked out as if they passed steam alone. No air dissolves in the water, and there is no nitrogen.</li>
         <li>Level is the volume of water and voids over a uniform cross-section of 28.6 m², from the inside bottom of the vessel: top of active fuel 9.3 m, normal level 14.3 m, main steam nozzle 16.5 m. Real vessels measure level in the downcomer, against a reference leg. The model stops if the level falls to the top of the fuel or reaches the steam nozzle.</li>
         <li>Main steam line: one line with an inboard and an outboard isolation valve (MSIV), then a header that feeds the turbine through the stop valve and the control valve, and the condenser through the bypass valve. The pipes hold no steam: the header pressure is where what the line and the MSIVs pass (0.3 MPa below the dome at rated flow) equals what the valves beyond pass (choked, in proportion to header pressure). Turbine valves wide open pass 105 % of rated steam; the control valve is about 84 % open at rated, with an illustrative characteristic that flattens near full open. The bypass passes 25 % of rated, straight to the condenser, where it arrives superheated. MSIVs stroke in 4 s, the stop valve trips shut in 0.2 s and opens in 5 s, the control valve strokes in 5 s and the bypass in 0.5 s; MSIV flow area is in proportion to its position, so most of the flow is cut in the last part of the stroke. Line drop, valve sizes and stroke times other than the MSIV closure are illustrative, not from one plant. The protection trips the turbine and closes the MSIVs whatever their switches say.</li>
@@ -402,10 +409,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
         <li>Generator and grid: an infinite grid at 60 Hz (no frequency or voltage), gross output only, 98.5 % generator efficiency, windage 0.5 % of rated at full speed (its heat goes to the exhaust steam). Inertia constant 5 s, the LP lag 5 s, the intercept valves, the power–load unbalance (40 %), the 110 % overspeed trip, the 0.5 % sync check and the 10 s reverse-power trip are typical settings, not from one plant. The governor's gain is cut at the faster sim speeds (the 2 s step), where the turbine idles a little below 1800 rpm. The extraction steam keeps flowing when the intercept valves shut; it is a small error.</li>
         <li>Condenser: one steam space of 4000 m³ over the hotwell, saturated at its own temperature. The exhaust and the heater drains flash or condense into it, and the tube bundle condenses steam at a rate set by the circulating water: 38 m³/s at 20 °C with the pump on and its valve open, through a bundle sized (not sourced) for about 7 kPa at rated. The condensate falls into the hotwell at the shell temperature, so the hotwell and the condensate pump suction follow the load: 38 °C at rated, colder at low load. Above 0.135 MPa the LP turbine exhaust diaphragms would blow, and the model stops.</li>
         <li>Safety/relief valves: eleven, each with a spring set pressure and a rated capacity from a GE BWR/4 training lesson plan: four at 1090 psig (7.62 MPa abs) rated 800,000 lb/h (101 kg/s), four at 1100 psig (7.69 MPa) 808,000 lb/h, three at 1110 psig (7.75 MPa) 815,000 lb/h. Hover a valve's button for its opening pressure and capacity. A spring opens its valve fully above the set pressure and recloses it 0.25 MPa lower; that blowdown is an illustrative figure, not from the source. Flow scales in proportion to pressure from the rated capacity, into the suppression pool at 0.1 MPa. Opening by hand stands for the valve's relief (pneumatic) mode; there is no automatic relief logic, no low-low set and no automatic depressurisation system.</li>
-        <li>Feedwater: the hotwell is the water under the condenser; it changes with the condensate, makeup, feed, and steam lost through the safety/relief valves. It holds 600 t. Condensate storage tank: 1900 t (about 500,000 US gal), 12 m tall, open to the air, starts 70 % full at 30 °C; one mass and temperature, no heat loss to the air, overflow stops the model. The makeup valve passes about 100 kg/s fully open from a 70 % full tank into the condenser vacuum (the tank's head plus the vacuum drive it; less with the vacuum lost or the tank low, none below 2 %); the reject valve passes about 100 kg/s fully open from the condensate pump discharge. Valve sizes and elevations are illustrative; no demineralised-water fill of the tank, no other CST users (core spray, HPCI and RCIC suction are not modelled). One condensate pump (standing for the condensate and booster pumps; 2.6 MPa shutoff, constant speed) and one turbine-driven feed pump (variable speed, 7.4 MPa more at full speed, turbine-driven), with illustrative curves; real plants have three of each. The condensate pump loses head as its NPSH runs out (required 2 m at rated flow, rising with the square of the flow; available from the hotwell level, a 1 m pit and the hotwell's subcooling), and below 2 % hotwell its suction uncovers. The feed pump trips on suction pressure below 0.7 MPa for 5 s (illustrative setting), and cavitates if its suction would fall below the vapour pressure. The polisher is a pressure drop only. Minimum-flow valve sized for 25 % of rated flow. Startup feed valve beside the feed valve, about 290 kg/s (16 % of rated) wide open, with its own single-element level controller at a quarter of the main controller's gain; the main controller's single/three-element selector is yours to set (real systems transfer at about 20 to 25 % steam flow and drop to single-element on a failed flow signal). Valve size and gains illustrative. Two heater stages (LP and HP) stand for the train, each with one throttling valve on its extraction line; real plants have five or six stages whose extraction lines carry only isolation and non-return valves. Pump heat: each pump's shaft power follows an illustrative centrifugal power curve (half its rated power at shutoff, rated power at rated flow, affinity laws with speed; rated efficiencies 80 % for the condensate and feed pumps, 75 % drain pump, 85 % recirculation, 50 % CRD) and all of it goes into the water it pumps; the temperature rise is that work less what compression alone adds to the water's enthalpy. Near shutoff the rise is computed on at least 2 % of rated flow and capped at 50 K (no pump casing is modelled). The feed pump turbine runs on header steam (real BWR/4 feed pump turbines use reheated crossaround steam at power and switch to header steam at low load), saturated, 78 % isentropic efficiency to the condenser, no mechanical losses; its governor valve passes at most three times the rated drive flow, in proportion to header pressure, so at low header pressure the pump slows, and it stops with the MSIVs shut. The drive steam follows the pump's power a step late. No turbine-driven pump minimum speed, no separate drive turbine controls. The outlet follows with a 60 s lag. Heater drains: shell volumes, the 60 % tube-flooding level (heating falls in proportion to the flooded tubes, a crude stand-in for lost condensing area), the 80 % dump, the drain valve sizes and the drain pump curve (3.5 MPa shutoff; no NPSH model, it loses head only as the drain tank empties) are illustrative. Each shell is saturated at its pressure, which follows the steam flow at once (no shell steam volume or heat capacity); the LP shell vents to the condenser any flash steam its tubes can't condense. No drain coolers, no separate drain tank level, no MSR drains. Reactor water cleanup is a placeholder: a reject of up to 10 kg/s of vessel water to the condenser (in A it opens as the level rises 0.1 to 0.4 m above the setpoint), so the swell of a heat-up has somewhere to go. No cleanup heat exchangers, pumps or filters.</li>
+        <li>Feedwater: the hotwell is the water under the condenser; it changes with the condensate, makeup, feed, and steam lost through the safety/relief valves. It holds 600 t. Condensate storage tank: 1900 t (about 500,000 US gal), 12 m tall, open to the air, starts 70 % full at 30 °C; one mass and temperature, no heat loss to the air, overflow stops the model. The makeup valve passes about 100 kg/s fully open from a 70 % full tank into the condenser vacuum (the tank's head plus the vacuum drive it; less with the vacuum lost or the tank low, none below 2 %); the reject valve passes about 100 kg/s fully open from the condensate pump discharge. Valve sizes and elevations are illustrative; no demineralised-water fill of the tank, RCIC also draws from it; no other CST users (core spray and HPCI are not modelled). One condensate pump (standing for the condensate and booster pumps; 2.6 MPa shutoff, constant speed) and one turbine-driven feed pump (variable speed, 7.4 MPa more at full speed, turbine-driven), with illustrative curves; real plants have three of each. The condensate pump loses head as its NPSH runs out (required 2 m at rated flow, rising with the square of the flow; available from the hotwell level, a 1 m pit and the hotwell's subcooling), and below 2 % hotwell its suction uncovers. The feed pump trips on suction pressure below 0.7 MPa for 5 s (illustrative setting), and cavitates if its suction would fall below the vapour pressure. The polisher is a pressure drop only. Minimum-flow valve sized for 25 % of rated flow. Startup feed valve beside the feed valve, about 290 kg/s (16 % of rated) wide open, with its own single-element level controller at a quarter of the main controller's gain; the main controller's single/three-element selector is yours to set (real systems transfer at about 20 to 25 % steam flow and drop to single-element on a failed flow signal). Valve size and gains illustrative. Two heater stages (LP and HP) stand for the train, each with one throttling valve on its extraction line; real plants have five or six stages whose extraction lines carry only isolation and non-return valves. Pump heat: each pump's shaft power follows an illustrative centrifugal power curve (half its rated power at shutoff, rated power at rated flow, affinity laws with speed; rated efficiencies 80 % for the condensate and feed pumps, 75 % drain pump, 85 % recirculation, 50 % CRD) and all of it goes into the water it pumps; the temperature rise is that work less what compression alone adds to the water's enthalpy. Near shutoff the rise is computed on at least 2 % of rated flow and capped at 50 K (no pump casing is modelled). The feed pump turbine runs on header steam (real BWR/4 feed pump turbines use reheated crossaround steam at power and switch to header steam at low load), saturated, 78 % isentropic efficiency to the condenser, no mechanical losses; its governor valve passes at most three times the rated drive flow, in proportion to header pressure, so at low header pressure the pump slows, and it stops with the MSIVs shut. The drive steam follows the pump's power a step late. No turbine-driven pump minimum speed, no separate drive turbine controls. The outlet follows with a 60 s lag. Heater drains: shell volumes, the 60 % tube-flooding level (heating falls in proportion to the flooded tubes, a crude stand-in for lost condensing area), the 80 % dump, the drain valve sizes and the drain pump curve (3.5 MPa shutoff; no NPSH model, it loses head only as the drain tank empties) are illustrative. Each shell is saturated at its pressure, which follows the steam flow at once (no shell steam volume or heat capacity); the LP shell vents to the condenser any flash steam its tubes can't condense. No drain coolers, no separate drain tank level, no MSR drains. Reactor water cleanup is a placeholder: a reject of up to 10 kg/s of vessel water to the condenser (in A it opens as the level rises 0.1 to 0.4 m above the setpoint), so the swell of a heat-up has somewhere to go. No cleanup heat exchangers, pumps or filters.</li>
         <li>Circulating water: an in/out pipe. One pump (on or off) against a fixed head and system resistance, with a butterfly valve; the open valve passes 38 m³/s. The flow follows the pump and valve with a 12 s lag. No pump curve, no river or cooling tower: the inlet temperature is whatever you set. Illustrative numbers.</li>
         <li>Condenser air: the shell holds air as well as steam, at one temperature (Dalton): the pressure is the steam's saturation pressure plus the air's. Air leaks in at about 15 scfm (0.009 kg/s) while the shell is below atmospheric, and radiolytic hydrogen and oxygen from the core arrive with the main steam (0.02 kg/s at rated, counted as air, not taken out of the vessel water). Air near the tubes blankets them: the heat transfer falls as 1/(1 + (air fraction/0.1)²), and the clean bundle is sized so the rated point (about 260 Pa of air; 7.3 kPa with one heater stage, 6.8 kPa with two) matches the bundle without air. The air fraction is a shell average; a real condenser gathers the air in an air-cooling section. The steam jet air ejector removes an effective 10 m³/s of shell gas, needs main steam above 0.7 MPa (full capacity at 1.2 MPa) and breaks when its suction rises above 25 to 35 kPa; its 2.5 kg/s of motive steam is tapped off the steam header upstream of the stop and bypass valves, so it runs with both shut, but with the MSIVs shut it has none. The mechanical vacuum pump moves 2.2 m³/s, falling to nothing at 7 kPa. The vacuum breaker admits air from atmosphere. No off-gas train: the removed air leaves the model. All illustrative numbers.</li>
-        <li>Plant layout: the mimic draws the whole plant on five displays (tabs over it): an overview and one per system, joined by connector tags that open the display a line continues on. The ECCS and containment display is a layout draft apart from the safety/relief valves and the pool: RCIC, HPCI, RHR and core spray are not modelled. Solid parts are modelled; dashed grey parts (the containment outline, and the moisture separator reheater's drains and reheat steam) are drawn only; the MSR itself is a pressure drop. The HP heater's extraction is drawn from the HP turbine and the LP heater's from the LP turbine. The heater drain lines (HP drain valve down to the LP heater, drain tank, drain pump and its valve into the condensate line) were not on the original layout; they are drawn in water blue while they flow. The heaters' high-level dumps to the condenser are not drawn; their flows show beside each heater. The HP and LP turbines and the generator are drawn solid for the turbine model; the recirculation pump, its loop and the jet pump for the recirculation model.</li>
+        <li>Plant layout: the mimic draws the whole plant on five displays (tabs over it): an overview and one per system, joined by connector tags that open the display a line continues on. On the ECCS and containment display the safety/relief valves, the pool and RCIC are modelled; HPCI, RHR and core spray are a layout draft. RCIC: one turbine-driven pump, 38 kg/s (600 gpm) against the vessel at up to about 7.9 MPa, steam from the main steam line inside containment through two isolation valves and a steam supply valve, exhaust to the pool, suction from the storage tank or the pool, injection into the feed line, min-flow line to the pool. Turbine efficiency, valve sizes and 15 s stroke times are illustrative; the governor holds the speed demand as long as the steam can drive the pump (no shaft inertia beyond a 5 %/s ramp); no gland seal, lube oil or room-temperature isolations. Solid parts are modelled; dashed grey parts (the containment outline, and the moisture separator reheater's drains and reheat steam) are drawn only; the MSR itself is a pressure drop. The HP heater's extraction is drawn from the HP turbine and the LP heater's from the LP turbine. The heater drain lines (HP drain valve down to the LP heater, drain tank, drain pump and its valve into the condensate line) were not on the original layout; they are drawn in water blue while they flow. The heaters' high-level dumps to the condenser are not drawn; their flows show beside each heater. The HP and LP turbines and the generator are drawn solid for the turbine model; the recirculation pump, its loop and the jet pump for the recirculation model.</li>
         <li>Vessel and internals steel: one node of 6×10⁸ J/K (about 1200 t), exchanging 1 MW/K with the water and losing about 1 MW through the insulation to a drywell at a fixed 50 °C. It lags the water by about 10 K during a 55 °C/h heat-up and slows heat-up and cooldown. Illustrative numbers. Generic numbers for a large BWR (about 3300 MW thermal); not any specific plant. All pressures are absolute.</li>
         <li>Level instruments: the level is also shown in inches above instrument zero (528 in above the vessel bottom), as BWR operators read it, with the usual BWR/4 setpoints marked: L8 +54 in, L3 +12.5 in, L2 −38 in, L1 −129 in. Typical values; plants differ. The instrument reads the model's level directly (no reference-leg errors).</li>
         <li>Suppression pool: 3800 t of water at 32 °C; SRV steam condenses completely in it, so it warms about 1 K for every 6 t of steam. Pool cooling is a placeholder for an RHR loop (deferred): a fixed cooler, 1.5 MW per kelvin above 30 °C service water. Its limits are shown: 35 °C normal, 43.3 °C scram, 48.9 °C depressurise. No containment pressure: at 100 °C the model stops.</li>
@@ -431,25 +438,27 @@ import * as Ctl from './src/bwr/control.ts';
 import {VERSION} from './src/version.ts';
 const {init,step,fault,Z,H,NV,SRV,BD,THW,H0,PC,heatBalance,fwValve,shutoff,PLO,TLO,WMIN,LV,PLIM,cvPos,KB,BPF,WR,WSJ,QC,WCR,BETA,WDR}=BWRSim;
 // src/bwr/sim.ts and this page must be the same version; a browser or server may cache each file separately
-const SIM_API=17,simStale=BWRSim.API!==SIM_API;
+const SIM_API=18,simStale=BWRSim.API!==SIM_API;
 
 const $=id=>document.getElementById(id);
 const RG=['r1','r2','r3','r4'],ids=[...RG,'mg','n','fv','sfv','ext','exl','rv','hdv','ldv','mu','rj','rw','cv','bp','pset','ll','lset','dpset','wset','mw','nset'];
 ids.push('cwv','tcw'); // condenser: circulating water valve %, inlet °C (manual only)
+ids.push('ric','rmf','icset'); // RCIC: turbine speed %, min-flow valve %, flow setpoint kg/s
 // sliders with an M/A switch → key in ctl.auto
-const AK={mg:'mg',n:'n',fv:'fv',sfv:'sfv',rv:'rv',hdv:'hdv',ldv:'ldv',mu:'mu',rj:'rj',rw:'rw',cv:'cv',bp:'bp'},auto={mg:false,n:false,fv:false,sfv:false,rv:false,hdv:false,ldv:false,mu:false,rj:false,rw:false,cv:false,bp:false};
+const AK={mg:'mg',n:'n',fv:'fv',sfv:'sfv',rv:'rv',hdv:'hdv',ldv:'ldv',mu:'mu',rj:'rj',rw:'rw',cv:'cv',bp:'bp',ric:'ric',rmf:'rmf'},auto={mg:false,n:false,fv:false,sfv:false,rv:false,hdv:false,ldv:false,mu:false,rj:false,rw:false,cv:false,bp:false,ric:false,rmf:false};
 // second line of each M/A switch's tooltip: what drives the automatic demand
 const AKT={mg:'Auto: recirculation flow control, core flow.',n:'Auto: feed pump speed control, discharge pressure above the dome.',
   fv:'Auto: feedwater level control, vessel level and steam flow.',sfv:'Auto: feedwater level control, vessel level.',
   rv:'Auto: feed pump minimum flow, forward feed flow.',hdv:'Auto: heater drain levels, HP heater shell level.',ldv:'Auto: heater drain levels, LP heater shell level.',
   mu:'Auto: hotwell level control, hotwell level.',rj:'Auto: hotwell level control, hotwell level.',
-  rw:'Auto: cleanup reject, vessel level.',cv:'Auto: pressure regulator, dome pressure, load and speed.',bp:'Auto: pressure regulator, dome pressure.'};
+  rw:'Auto: cleanup reject, vessel level.',cv:'Auto: pressure regulator, dome pressure, load and speed.',bp:'Auto: pressure regulator, dome pressure.',
+  ric:'Auto: RCIC flow control, injection flow.',rmf:'Auto: RCIC flow control, injection flow.'};
 const pct=v=>+v?(+v).toFixed(v<10?2:1)+' %':'shut',pct0=v=>+v?Math.round(v)+' %':'shut';
 const posT=v=>String(Math.round(v*100)/100).padStart(2,'0');
 const fmt={r1:posT,r2:posT,r3:posT,r4:posT,mg:v=>(+v).toFixed(1)+' %',wset:v=>Math.round(v)+' %',n:v=>+v?(+v).toFixed(1)+' %':'stopped',fv:pct,sfv:pct,ext:pct0,exl:pct0,rv:pct0,hdv:pct0,ldv:pct0,mu:pct0,rj:pct0,
   rw:v=>+v?`${Math.round(v)} % · ${(v/100*BWRSim.RWMAX).toFixed(1)} kg/s`:'shut',cv:pct,bp:pct,ll:v=>Math.round(v)+' % of rated steam',
   pset:v=>(+v).toFixed(2)+' MPa',dpset:v=>(+v).toFixed(2)+' MPa',lset:v=>(+v).toFixed(2)+' m'};
-Object.assign(fmt,{cwv:v=>+v?Math.round(v)+' %':'shut',tcw:v=>(+v).toFixed(1)+' °C',mw:v=>Math.round(v)+' MWe',nset:v=>Math.round(v)+' rpm'});
+Object.assign(fmt,{ric:v=>+v?Math.round(v)+' %':'stopped',rmf:pct0,icset:v=>(+v).toFixed(1)+' kg/s',cwv:v=>+v?Math.round(v)+' %':'shut',tcw:v=>(+v).toFixed(1)+' °C',mw:v=>Math.round(v)+' MWe',nset:v=>Math.round(v)+' rpm'});
 // SRVs opened by hand (ctl.srv, passed through to the plant); the springs act in the plant
 // recirculation pump breaker (ctl.rp), condensate, feed and drain pump run switches (ctl.cp, fp, hdp): plain switches, no M/A
 const srvMan=Array(NV).fill(false),ctl={srv:srvMan,rp:true,cp:true,fp:true,hdp:true,crd:true,fwe:3};
@@ -462,7 +471,7 @@ const readCtl=()=>{for(const k of ids){ctl[k]=+$(k).value;$(k+'o').textContent=f
 for(const k of ids)$(k).addEventListener('input',readCtl);
 // − / + buttons beside each slider; each press snaps to the next multiple of the step, hold to repeat
 const bump={r1:0.25,r2:0.25,r3:0.25,r4:0.25,mg:1,wset:5,n:1,fv:0.5,sfv:0.5,ext:5,exl:5,rv:5,hdv:5,ldv:5,mu:5,rj:5,rw:5,cv:0.5,bp:1,pset:0.1,ll:5,lset:0.1,dpset:0.1};
-Object.assign(bump,{cwv:5,tcw:1,mw:10,nset:10});
+Object.assign(bump,{ric:5,rmf:5,icset:1,cwv:5,tcw:1,mw:10,nset:10});
 const nudge=(k,dir)=>{
   const el=$(k);if(el.disabled)return false;const st=bump[k],n=+el.value/st,lo=+el.min,hi=+el.max;
   const v=clamp((dir>0?Math.floor(n+1e-6)+1:Math.ceil(n-1e-6)-1)*st,lo,hi);
@@ -510,7 +519,7 @@ for(const k in TOG)setTog(k,TOG[k]);
 // scenarios set the plant state, put every control in A (at low power the MG set in M: it holds its speed) and close
 // every SRV. The rod group sliders are set to where init made the core critical; the core flow setpoint to the
 // initial flow.
-const MAN={fwe:3,sfv:0,auto:{mg:true,n:true,fv:true,sfv:false,rv:true,hdv:true,ldv:true,mu:true,rj:true,rw:true,cv:true,bp:true},rw:0,cp:true,fp:true,hdp:true,crd:true,ms1:true,ms2:true,sv:true,ll:105,mw:1200,nset:1800};
+const MAN={fwe:3,sfv:0,auto:{mg:true,n:true,fv:true,sfv:false,rv:true,hdv:true,ldv:true,mu:true,rj:true,rw:true,cv:true,bp:true,ric:true,rmf:true},rw:0,cp:true,fp:true,hdp:true,crd:true,ms1:true,ms2:true,sv:true,ll:105,mw:1200,nset:1800,icset:38,ric:0,rmf:0};
 let pcool=false;
 const start=(st,cfg)=>{srvMan.fill(false);ctl.rp=st.rp??true;pcool=false;
   setC({...MAN,...CDN,...cfg,auto:{...MAN.auto,...cfg.auto}});s=init(st);
@@ -597,7 +606,7 @@ const fix0=(v,d)=>{const r=+v.toFixed(d);return (r===0?0:r).toFixed(d)};
 const RCRIT=0.01*BETA;
 const fmtT=t=>t<120?`${t.toFixed(0)} s`:t<7200?`${(t/60).toFixed(0)} min`:`${(t/3600).toFixed(1)} h`;
 // automatic-control boxes: output chips (filled while in A) and the readouts each controller works on
-const OUTN={mg:'MG set',n:'Pump speed',fv:'Feed valve',sfv:'Startup valve',rv:'Min-flow valve',hdv:'HP drain',ldv:'LP drain',mu:'Makeup',rj:'Reject',rw:'Reject valve',cv:'Control valve',bp:'Bypass'};
+const OUTN={mg:'MG set',n:'Pump speed',fv:'Feed valve',sfv:'Startup valve',rv:'Min-flow valve',hdv:'HP drain',ldv:'LP drain',mu:'Makeup',rj:'Reject',rw:'Reject valve',cv:'Control valve',bp:'Bypass',ric:'RCIC pump',rmf:'Min-flow'};
 const sg=(v,n)=>(v<0?'−':'+')+Math.abs(v).toFixed(n),p1=v=>(v*100).toFixed(1)+' %',p0=v=>(v*100).toFixed(0)+' %',kgs=v=>v.toFixed(0)+' kg/s';
 const RU={
   pr:[['Dome pressure',d=>(d.P/1e6).toFixed(3)+' MPa'],['Error',d=>sg((d.P-ctl.pset)/1e3,0)+' kPa'],['Steam demand',(d,f,D)=>p0(D.D)+' rated'],
@@ -610,6 +619,7 @@ const RU={
   mf:[['Forward feed',(d,f)=>kgs(f.fw)],['Opens below',()=>kgs(WMIN)],['Valve demand',(d,f,D)=>p0(D.rv)],['Recirculation',(d,f)=>kgs(f.wr)]],
   rw:[['Level',d=>d.level.toFixed(2)+' m'],['Opens above',()=>(ctl.lset+Ctl.RDB).toFixed(2)+' m'],['Valve demand',(d,f,D)=>p0(D.rw||0)],['Reject flow',(d,f)=>(f.wrw||0).toFixed(1)+' kg/s']],
   hd:[['HP shell',(d,f)=>p0(f.LH)],['LP shell',(d,f)=>p0(f.LL)],['Setpoint',()=>p0(Ctl.LSH)],['HP valve demand',(d,f,D)=>p0(D.hdv)],['LP valve demand',(d,f,D)=>p0(D.ldv)]],
+  ic:[['Injection',(d,f)=>f.ic.wi.toFixed(1)+' kg/s'],['Discharge',(d,f)=>f.ic.wp>0.5?(f.ic.pd/1e6).toFixed(2)+' MPa':'–'],['Turbine',(d,f)=>f.ic.n>0.001?f.ic.rpm.toFixed(0)+' rpm':'stopped'],['Speed demand',(d,f,D)=>p0(D.ric)]],
   hw:[['Hotwell',(d,f)=>p1(f.hw)],['Setpoint',()=>p0(Ctl.HSET)],['Net makeup',(d,f,D)=>sg(D.mk,0)+' kg/s'],['Makeup · reject',(d,f,D)=>`${p0(D.mu)} · ${p0(D.rj)}`]]};
 const ruEl={};
 for(const id in RU){const box=$('ru-'+id),dl=box.querySelector('.rd'),ch=box.querySelector('.ruo');
@@ -621,7 +631,7 @@ const syncRU=()=>{const d=s.d,f=s.f,D=cs.dem;
 let DV={};
 const syncAuto=()=>{
   const d=s.d,A=ctl.auto,D=cs.dem;
-  const dv={mg:D.mg*100,n:D.n*100,fv:D.fv*100,sfv:D.sfv*100,rv:D.rv*100,hdv:D.hdv*100,ldv:D.ldv*100,mu:D.mu*100,rj:D.rj*100,rw:(D.rw||0)*100,cv:D.cv*100,bp:D.bp*100},dtx={mg:v=>v.toFixed(1),n:v=>v.toFixed(1),fv:v=>v.toFixed(1),sfv:v=>v.toFixed(1),rv:v=>v.toFixed(0),hdv:v=>v.toFixed(0),ldv:v=>v.toFixed(0),mu:v=>v.toFixed(0),rj:v=>v.toFixed(0),rw:v=>v.toFixed(0),cv:v=>v.toFixed(1),bp:v=>v.toFixed(1)};
+  const dv={ric:D.ric*100,rmf:D.rmf*100,mg:D.mg*100,n:D.n*100,fv:D.fv*100,sfv:D.sfv*100,rv:D.rv*100,hdv:D.hdv*100,ldv:D.ldv*100,mu:D.mu*100,rj:D.rj*100,rw:(D.rw||0)*100,cv:D.cv*100,bp:D.bp*100},dtx={ric:v=>v.toFixed(0),rmf:v=>v.toFixed(0),mg:v=>v.toFixed(1),n:v=>v.toFixed(1),fv:v=>v.toFixed(1),sfv:v=>v.toFixed(1),rv:v=>v.toFixed(0),hdv:v=>v.toFixed(0),ldv:v=>v.toFixed(0),mu:v=>v.toFixed(0),rj:v=>v.toFixed(0),rw:v=>v.toFixed(0),cv:v=>v.toFixed(1),bp:v=>v.toFixed(1)};
   DV=dv;
   for(const k in AK){
     const on=A[AK[k]],el=$(k),v=dv[k],m=$(k+'m');
@@ -770,6 +780,8 @@ const togSw=(k,on,off)=>({state:()=>TOG[k]?on:off,cmd:()=>TOG[k],go:()=>setTog(k
 const swv=(k,i)=>({state:()=>{const x=k==='sv'?s.sv:s.ms[i];return sw[k]?(x<0.999?`opening, ${vpos(x)}`:'open'):(x>0.001?`closing, ${vpos(x)}`:'shut')},
   cmd:()=>sw[k],go:()=>{sw[k]=!sw[k];readCtl()}});
 // why a started air ejector does nothing (as the mimic says beside it)
+const icv=k=>({state:()=>{const x=s.ic.x[k];return s.ic.sw[k]?(x<0.999?`opening, ${vpos(x)}`:'open'):(x>0.001?`closing, ${vpos(x)}`:'shut')},
+  cmd:()=>s.ic.sw[k],set:v=>{if(!halted)BWRSim.rcicSwitch(s,k,v)}});
 const sjWhy=()=>s.f.wsj<0.01?'no steam':s.f.Pc>BWRSim.PSB1?'broken':'low steam';
 const MIM={
   hv:{n:'Reactor head vent',...togSw('hv','open','shut')},
@@ -793,16 +805,24 @@ const MIM={
   fp:{n:'Feed pump',pump:true,spd:'n',state:()=>(s.fpt?'tripped on low suction pressure':!ctl.fp?'stopped':'')+(s.f.n>0.001&&(s.fpt||!ctl.fp)?', coasting down':'')||(ctl.fp?(s.f.n>0.001?'running':s.f.fsl?'started, not turning (no drive steam)':'started, not turning'):'stopped'),
     cmd:()=>ctl.fp,go:()=>{ctl.fp=!ctl.fp},held:()=>ctl.fp&&(s.fpt||s.f.trip?.fwp)?'Tripped':''},
   hdp:{n:'Heater drain pump',...runSw('hdp'),state:()=>ctl.hdp?(s.f.wd>0.5?'running':'started, no flow'):'stopped'},
+  // RCIC: the on/off valves are plant state (the protection moves them too); the pump's speed is the turbine governor's demand
+  ic1:{n:'RCIC inboard steam isolation valve',...icv('i1'),held:()=>s.f.trip?.rci?'Isolated':''},
+  ic2:{n:'RCIC outboard steam isolation valve',...icv('i2'),held:()=>s.f.trip?.rci?'Isolated':''},
+  icss:{n:'RCIC steam supply valve',...icv('ss'),held:()=>s.f.trip?.rct?'Tripped':''},
+  icin:{n:'RCIC injection valve',...icv('inj')},
+  iccs:{n:'RCIC CST suction valve',...icv('cst')},
+  icps:{n:'RCIC pool suction valve',...icv('pool')},
+  icp:{n:'RCIC pump',pump:true,spd:'ric',state:()=>s.f.ic.n>0.001?`${s.f.ic.rpm.toFixed(0)} rpm, ${s.f.ic.wp.toFixed(1)} kg/s`:'stopped'},
   pc:{n:'Suppression pool cooling',pump:true,state:()=>pcool?'on':'off',cmd:()=>pcool,go:()=>{pcool=!pcool}}};
 // one per safety/relief valve: opened by hand, or released (the spring may still hold it open)
 SRV.forEach((v,i)=>{MIM['srv'+i]={n:`Safety/relief valve ${i+1}`,state:()=>srvMan[i]?'open by hand':s.f.spr&&s.f.spr[i]?'open on its spring':'shut',
   cmd:()=>srvMan[i],go:()=>{srvMan[i]=!srvMan[i]}}});
 // valves set by position: the faceplate drives the slider of the same key, which stays the value (its panel row is hidden)
 const FPV={fv:'Feed valve',sfv:'Startup feed valve',bp:'Bypass valve',cv:'Turbine control valve',ext:'HP heater extraction valve',exl:'LP heater extraction valve',
-  rv:'Feed pump min-flow valve',hdv:'HP heater drain valve',ldv:'Drain pump discharge valve',mu:'Makeup valve',rj:'Reject valve',rw:'Cleanup reject valve',cwv:'Circulating water valve'};
+  rv:'Feed pump min-flow valve',hdv:'HP heater drain valve',ldv:'Drain pump discharge valve',mu:'Makeup valve',rj:'Reject valve',rw:'Cleanup reject valve',cwv:'Circulating water valve',rmf:'RCIC min-flow valve'};
 const fpFmt=k=>k==='rw'?pct0:fmt[k];
 for(const k in FPV)MIM[k]={n:FPV[k],spd:k,state:()=>fpFmt(k)($(k).value)};
-for(const k of [...Object.keys(FPV),'mg','n'])$(k).closest('.row').hidden=true;
+for(const k of [...Object.keys(FPV),'mg','n','ric'])$(k).closest('.row').hidden=true;
 const hotL=document.createElement('div');hotL.className='hot';$('mimic').after(hotL);
 // name and state for screen readers; for an actuator in A, which controller drives it
 const hintText=k=>{const m=MIM[k],q=m.spd,a=q in AK&&auto[AK[q]];
@@ -907,7 +927,7 @@ for(const id in DSP){const b=document.createElement('button'),i=document.createE
   b.onclick=()=>setDisp(id);$('dtabs').append(b);tabB[id]={b,i}}
 queueMicrotask(()=>syncTabs());
 // latched trips shown on each display; besides those: a tripped generator breaker (T), feed pump trip (F), an open SRV or a hot pool (E)
-const ALM={R:['P','L3','aprm','msc','L2','plow','wHigh','L8'],T:['tsv','tcv','vac','vacIso','vacT','ovsp'],F:['L8f']};
+const ALM={R:['P','L3','aprm','msc','L2','plow','wHigh','L8'],T:['tsv','tcv','vac','vacIso','vacT','ovsp'],F:['L8f'],E:['L2r','L8r','icS','icP']};
 const syncTabs=()=>{for(const id in tabB){const {b,i}=tabB[id],on=id===disp;b.setAttribute('aria-selected',String(on));
   const al=!!s&&((ALM[id]||[]).some(k=>s.rps.lat[k])||id==='T'&&!!s.tg.lock||id==='F'&&!!s.fpt||id==='E'&&(s.f.nsrv>0||s.f.Tp>308.15));
   i.hidden=!al;b.setAttribute('aria-label',DSP[id].n+(al?', alarm':''))}};
@@ -993,7 +1013,13 @@ DSP.O.draw=(P,col)=>{const {pipe,dpipe,valve,pumpG,lbl,solid,draft,hdOf,accA,f,d
   cx.fillStyle=col.water;cx.globalAlpha=.85;cx.beginPath();cx.roundRect(46,654,310,226,10);cx.fill();cx.globalAlpha=1;cx.lineWidth=2;cx.strokeStyle=col.ink;cx.beginPath();cx.roundRect(46,630,310,250,10);cx.stroke();
   L('Suppression pool',60,678,'rgba(255,255,255,.92)');L(`${(f.Tp-273.15).toFixed(1)} °C`,60,696,'#fff',true);
   solid(()=>cx.roundRect(405,630,125,250,6),true);L('ECCS',417,656,col.ink,true);
-  for(const [t,y] of [['RCIC',704],['HPCI',752],['RHR',800],['Core spray',848]]){draft(()=>cx.roundRect(417,y-14,101,30,4),true);L(t,427,y+5,col.mute)}
+  // RCIC: turbine (lit while steam drives it), pump, injection valve; its state below
+  {const ic=f.ic,sf=ic.ws>0.05,run=ic.n>0.001,wf=ic.wp>0.5,inj=ic.wi>0.5,tr=f.trip||{},y=708;L('RCIC',417,684,col.ink,true);
+   pipe([466,y,512,y],4);
+   cx.beginPath();cx.moveTo(419,y-6);cx.lineTo(445,y-12);cx.lineTo(445,y+12);cx.lineTo(419,y+6);cx.closePath();cx.fillStyle=sf?accA(.7):col.panel;cx.fill();cx.lineWidth=2;cx.strokeStyle=sf?col.acc:col.ink;cx.stroke();
+   solid(()=>{cx.moveTo(445,y);cx.lineTo(447,y)},false);pumpG(456,y,9,0,run?(wf?3:2):0);valve(496,y,false,ic.x.inj,inj,0.6);
+   L(tr.rci?'isolated':tr.rct?'tripped':inj?`${ic.wi.toFixed(0)} kg/s`:run?`${ic.rpm.toFixed(0)} rpm`:'standby',417,738,tr.rci||tr.rct?col.acc:inj?col.ink:col.mute,inj||run)}
+  for(const [t,y] of [['HPCI',776],['RHR',812],['Core spray',848]]){draft(()=>cx.roundRect(417,y-14,101,28,4),true);L(t,427,y+5,col.mute)}
  };
 // F: drawn by itself on the F display
 DSP.F.draw=(P,col)=>{const {pipe,valve,pumpG,lbl,solid,draft,hdOf,accA,f,s,ctl,hot,clamp,THW,BWRSim}=P;
@@ -1056,29 +1082,39 @@ DSP.F.draw=(P,col)=>{const {pipe,valve,pumpG,lbl,solid,draft,hdOf,accA,f,s,ctl,h
   tag('T',1110,580,'r','Condenser','out');
   tag('T',1320,470,'u','Hotwell','out');
   tag('R',1364,600,'r','CRD pump','out');
-  tag('E',1364,640,'r','RCIC','out');
+  tag('E',1364,640,'r','RCIC','out',f.ic.src==='cst'&&f.ic.wp>0.5?`${f.ic.wp.toFixed(0)} kg/s`:'');
  };
 // E: drawn by itself on the E display
-DSP.E.draw=(P,col)=>{const {pipe,valve,pumpG,lbl,solid,draft,dpipe,accA,f,d,s,hot,clamp}=P;
+DSP.E.draw=(P,col)=>{const {pipe,valve,pumpG,lbl,draft,dpipe,accA,f,d,s,hot,hdOf,clamp}=P;
   const L=(t,x,y,c,b,a)=>{cx.textAlign=a||'left';lbl(t,x,y,c,b)};
   const dv=(x,y,v)=>draft(()=>{const w=11,h=8;if(v){cx.moveTo(x-h,y-w);cx.lineTo(x+h,y-w);cx.lineTo(x-h,y+w);cx.lineTo(x+h,y+w)}else{cx.moveTo(x-w,y-h);cx.lineTo(x+w,y+h);cx.lineTo(x+w,y-h);cx.lineTo(x-w,y+h)}cx.closePath()},true);
   const dp=(x,y,r)=>{draft(()=>cx.arc(x,y,r,0,7),true);draft(()=>{cx.moveTo(x+r*0.66,y);cx.lineTo(x-r*0.4,y-r*0.53);cx.lineTo(x-r*0.4,y+r*0.53);cx.closePath()},false)};
   const dt=(x,y)=>draft(()=>{cx.moveTo(x,y-8);cx.lineTo(x+56,y-16);cx.lineTo(x+56,y+16);cx.lineTo(x,y+8);cx.closePath()},true);
   const ML=(t,x,y,a)=>L(t,x,y,col.mute,false,a);
+  const ov=(pts,c,w)=>{cx.save();cx.strokeStyle=c;cx.lineWidth=w||2.5;cx.beginPath();cx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)cx.lineTo(pts[i],pts[i+1]);cx.stroke();cx.restore()};
+  // RCIC readings and valve positions
+  const ic=f.ic,x=ic.x,run=ic.n>0.001,sf=ic.ws>0.05,wf=ic.wp>0.5,st=k=>x[k]>0.999?'open':x[k]<0.001?'shut':`${(x[k]*100).toFixed(0)} %`;
+  const tr=f.trip||{};
   // drywell
   cx.save();cx.setLineDash([2,5]);cx.lineWidth=2;cx.strokeStyle=col.mute;cx.beginPath();cx.roundRect(20,20,500,580,14);cx.stroke();cx.restore();ML('Drywell',32,40);
-  // pipes: SRV discharge (modelled); RCIC, HPCI, RHR, core spray (layout draft)
+  // SRV discharge
   pipe([206,120,100,120,100,690],7);
-  dpipe([334,130,1000,130,1000,190],6);dpipe([620,130,620,190],6);
-  dpipe([620,190,620,244],6);dpipe([1000,190,1000,244],6);
-  dpipe([650,282,650,670],5);dpipe([1030,282,1030,670],5);
-  dpipe([728,260,840,260],6);dpipe([1108,260,1220,260],6);
-  dpipe([710,276,710,670],5);dpipe([1090,276,1090,670],5);
-  dpipe([830,330,710,330],5);dpipe([1210,330,1090,330],5);
-  dpipe([1160,575,1160,670],5);dpipe([1176,560,1240,560],5);dpipe([1320,560,1380,560],5);dpipe([1280,580,1280,670],5);
-  dpipe([1230,455,1230,500,1140,500,1140,670],5);dpipe([1246,440,1380,440],5);
+  // RCIC: steam from the vessel through the isolation valves and the steam supply valve to the turbine, exhaust to the pool
+  pipe([334,130,620,130,620,260,644,260],6);if(sf)ov([334,130,620,130,620,260,644,260],accA(.7));
+  pipe([672,270,672,670],5);if(sf)ov([672,270,672,670],accA(.7));
+  // pump suction: CST, or the pool
+  pipe([730,275,730,670],5);pipe([730,380,820,380],5);
+  if(wf&&ic.src==='cst')ov([820,380,730,380,730,276],col.water,2);if(wf&&ic.src==='pool')ov([730,670,730,276],col.water,2);
+  // discharge: injection to the feed line, min-flow to the pool
+  pipe([745,260,990,260],6);pipe([910,260,910,670],5);
+  if(wf)ov([746,260,ic.wi>0.5?990:910,260],col.water,2);if(ic.wm>0.5)ov([910,260,910,670],col.water,2);
+  // HPCI, core spray, RHR (layout draft)
+  dpipe([331,90,1080,90,1080,260,1104,260],6);
+  dpipe([1132,270,1132,670],5);dpipe([1160,272,1160,670],5);dpipe([1172,260,1250,260],6);dpipe([1160,380,1250,380],5);
+  dpipe([1290,482,1290,670],5);dpipe([1302,470,1350,470],5);
+  dpipe([1342,580,1360,580],5);dpipe([1390,595,1390,670],5);dpipe([1330,592,1330,670],5);
   // pool (modelled), with pool cooling
-  cx.fillStyle=col.water;cx.globalAlpha=.85;cx.beginPath();cx.roundRect(30,676,1300,214,10);cx.fill();cx.globalAlpha=1;cx.lineWidth=2;cx.strokeStyle=col.ink;cx.beginPath();cx.roundRect(30,662,1300,228,10);cx.stroke();
+  cx.fillStyle=col.water;cx.globalAlpha=.85;cx.beginPath();cx.roundRect(30,676,1410,214,10);cx.fill();cx.globalAlpha=1;cx.lineWidth=2;cx.strokeStyle=col.ink;cx.beginPath();cx.roundRect(30,662,1410,228,10);cx.stroke();
   L('Suppression pool',44,702,'rgba(255,255,255,.92)');L(`${(f.Tp-273.15).toFixed(1)} °C`,44,720,'#fff',true);
   {const bx=44,bw=124,by=850;cx.beginPath();cx.roundRect(bx,by,bw,24,4);cx.fillStyle=f.pc?col.ink:col.panel;cx.fill();cx.lineWidth=2;cx.strokeStyle=col.ink;cx.stroke();
    cx.textAlign='center';cx.font='12px Geist,system-ui,sans-serif';cx.fillStyle=f.pc?col.panel:col.ink;cx.fillText(f.pc?'Pool cooling on':'Pool cooling off',bx+bw/2,by+16);hot('pc',bx+bw/2,by+12,bw+6,30)}
@@ -1088,21 +1124,29 @@ DSP.E.draw=(P,col)=>{const {pipe,valve,pumpG,lbl,solid,draft,dpipe,accA,f,d,s,ho
    cx.beginPath();cx.roundRect(x0,yt,x1-x0,yb-yt,44);cx.lineWidth=3;cx.strokeStyle=col.ink;cx.stroke();
    L('Reactor',x0+14,yt+40,col.mute);L(`${(d.P/1e6).toFixed(3)} MPa`,x0+14,yt+58,col.acc,true);L(`${d.level.toFixed(2)} m`,x0+14,ly+22,'#fff',true)}
   valve(140,120,false,f.nsrv>0?1:0,f.nsrv>0&&f.wsrv>0.5);ML('SRVs',140,96,'center');L(f.nsrv?`${f.nsrv} open`:'all shut',112,150,f.nsrv?col.ink:col.mute,f.nsrv>0);
-  // RCIC
-  dv(420,130,false);dv(560,130,false);dv(620,190,true);dt(664,260);dp(720,260,12);dv(780,260,false);dv(770,330,false);dv(710,500,true);
-  ML('RCIC',620,212,'right');ML('Isolation',420,160,'center');ML('Isolation',560,160,'center');ML('Turbine',692,300,'center');ML('Injection',780,240,'center');
-  // HPCI
-  dv(1000,190,true);dt(1044,260);dp(1100,260,12);dv(1160,260,false);dv(1150,330,false);dv(1090,500,true);
-  ML('HPCI',1000,212,'right');ML('Turbine',1072,300,'center');ML('Injection',1160,240,'center');
-  // core spray and RHR
-  dp(1230,440,12);ML('Core spray',1230,416,'center');
-  dp(1160,560,12);draft(()=>cx.roundRect(1240,540,80,40,4),true);ML('RHR HX',1280,565,'center');ML('RHR',1160,536,'center');
-  // turbines face the steam line: steam in at the narrow end
-  cx.save();cx.strokeStyle=col.mute;cx.setLineDash([3,3]);cx.lineWidth=1.5;cx.beginPath();cx.moveTo(620,244);cx.lineTo(664,252);cx.moveTo(1000,244);cx.lineTo(1044,252);cx.stroke();cx.restore();
+  // RCIC symbols
+  valve(420,130,false,x.i1,sf);hot('ic1',420,130,32,28);ML('Inboard',420,160,'center');L(tr.rci?'isolated':st('i1'),420,178,tr.rci?col.acc:col.ink,true,'center');
+  valve(580,130,false,x.i2,sf);hot('ic2',580,130,32,28);ML('Outboard',580,160,'center');L(tr.rci?'isolated':st('i2'),580,178,tr.rci?col.acc:col.ink,true,'center');
+  valve(620,200,true,x.ss,sf);hot('icss',620,200,28,32);ML('Steam supply',636,192);L(tr.rct?'tripped':st('ss'),636,210,tr.rct?col.acc:col.ink,true);
+  {cx.beginPath();cx.moveTo(644,252);cx.lineTo(700,244);cx.lineTo(700,276);cx.lineTo(644,268);cx.closePath();cx.fillStyle=col.panel;cx.fill();cx.lineWidth=2;cx.strokeStyle=sf?col.acc:col.ink;cx.stroke()}
+  ML('Turbine',660,306,'right');L(run?`${ic.rpm.toFixed(0)} rpm`:'stopped',660,324,col.ink,true,'right');if(sf)L(`${ic.ws.toFixed(1)} kg/s`,660,342,col.ink,true,'right');
+  pumpG(730,260,15,0,run?(wf?3:2):0,hdOf('ric'),'u');hot('icp',730,260,36,36);
+  ML('RCIC pump',762,222);L(run?`${(ic.n*100).toFixed(0)} % · ${(ic.pd/1e6).toFixed(2)} MPa`:'stopped',762,240,col.ink,true);
+  valve(950,260,false,x.inj,ic.wi>0.5);hot('icin',950,260,32,28);ML('Injection',950,294,'center');L(st('inj'),950,312,col.ink,true,'center');
+  valve(910,500,true,ic.xm,ic.wm>0.5,1,hdOf('rmf'),'r');hot('rmf',910,500,28,32);ML('Min-flow',930,496);L(ic.wm>0.5?`${(ic.xm*100).toFixed(0)} % · ${ic.wm.toFixed(1)} kg/s`:ic.xm>0.001?`${(ic.xm*100).toFixed(0)} %`:'shut',930,514,col.ink,true);
+  valve(790,380,false,x.cst,wf&&ic.src==='cst');hot('iccs',790,380,32,28);ML('CST suction',790,356,'center');L(st('cst'),790,412,col.ink,true,'center');
+  valve(730,560,true,x.pool,wf&&ic.src==='pool');hot('icps',730,560,28,32);ML('Pool suction',750,556);L(st('pool'),750,574,col.ink,true);
+  ML('Exhaust',660,600,'right');L(sf?`${ic.ws.toFixed(1)} kg/s`:'none',660,618,col.ink,true,'right');
+  // HPCI (draft)
+  dv(420,90,false);dv(580,90,false);dv(1080,190,true);dt(1104,260);dp(1160,260,12);dv(1210,260,false);dv(1210,380,false);
+  ML('HPCI',1064,190,'right');ML('Turbine',1118,306,'right');
+  // core spray and RHR (draft)
+  dp(1290,470,12);ML('Core spray',1290,446,'center');
+  dp(1330,580,12);draft(()=>cx.roundRect(1360,565,60,30,4),true);ML('HX',1390,585,'center');ML('RHR',1310,584,'right');
   // off-page connectors
-  tag('F',840,260,'r','Feed line','out');tag('F',830,330,'l','CST','in');
-  tag('F',1220,260,'r','Feed line','out');tag('F',1210,330,'l','CST','in');
-  tag('R',1380,440,'r','Reactor','out');tag('R',1380,560,'r','Reactor','out');
+  tag('R',990,260,'r','Feed line','out',ic.wi>0.5?`${ic.wi.toFixed(0)} kg/s`:'');tag('F',820,380,'l','CST','in');
+  tag('R',1250,260,'r','Feed line','out');tag('F',1250,380,'l','CST','in');
+  tag('R',1350,470,'r','Reactor','out');tag('R',1390,565,'u','Reactor','out');
  };
 DSP.R.clip=G=>[[0,0,G.xc+24,G.yf+70],[0,G.yf+70,550,G.Hc],[550,G.Hc-150,600,G.Hc-55],[G.xc+24,0,G.xfv+46,G.yf+70],[G.xfv+46,G.yf+10,G.xfv+58,G.yf+60]];
 DSP.R.post=(G,col,P)=>{const x=G.xfv+46;
@@ -1110,6 +1154,16 @@ DSP.R.post=(G,col,P)=>{const x=G.xfv+46;
   cx.save();cx.beginPath();cx.rect(G.xc-6,G.yf+60,14,G.Hc);cx.clip();cx.setLineDash([2,5]);cx.lineWidth=2;cx.strokeStyle=col.mute;cx.beginPath();cx.roundRect(6,G.yt-28,G.xc-6,G.Hc-G.yt+22,14);cx.stroke();cx.restore();
   tag('T',x,G.ys,'r','Turbine','out');
   tag('F',x,G.yf,'l','Condensate and feed','in');
+  // RCIC: steam off the main steam line inside containment, through its isolation valves either side of the wall; injection into the feed line
+  {const ic=P.f.ic,sf=ic.ws>0.05,xt=G.x1+16,yr=G.ys-70,xi=G.x1+48,xo=G.xc+28,xe=G.xc+60,yi=G.yf+70,xj=G.xc-12,tr=P.f.trip||{};
+   const ov=(pts,c)=>{cx.save();cx.strokeStyle=c;cx.lineWidth=2.5;cx.beginPath();cx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)cx.lineTo(pts[i],pts[i+1]);cx.stroke();cx.restore()};
+   const st=k=>tr.rci?'isolated':ic.x[k]>0.999?'open':ic.x[k]<0.001?'shut':`${(ic.x[k]*100).toFixed(0)} %`;
+   P.pipe([xt,G.ys-6,xt,yr,xe,yr],5);if(sf)ov([xt,G.ys-6,xt,yr,xe,yr],P.accA(.7));
+   P.valve(xi,yr,false,ic.x.i1,sf,0.8);hot('ic1',xi,yr,28,24);P.valve(xo,yr,false,ic.x.i2,sf,0.8);hot('ic2',xo,yr,28,24);
+   cx.textAlign='center';P.lbl('RCIC isolation',(xi+xo)/2,yr-34,col.mute);for(const [xx,k] of [[xi,'i1'],[xo,'i2']])P.lbl(st(k),xx,yr-16,tr.rci?col.acc:col.ink,true);
+   tag('E',xe,yr,'r','RCIC','out');
+   P.pipe([xj,G.yf+4,xj,yi,xe,yi],5);if(ic.wi>0.5)ov([xe,yi,xj,yi,xj,G.yf+4],col.water);
+   tag('E',xe,yi,'l','RCIC','in',ic.wi>0.5?`${ic.wi.toFixed(0)} kg/s`:'','below')}
   cx.textAlign='center';P.lbl('Main steam',(G.xm2+G.xb)/2,G.ys-34,col.mute);P.lbl(`${P.f.wst.toFixed(0)} kg/s`,(G.xm2+G.xb)/2,G.ys-16,col.ink,true);
   cx.textAlign='left';P.lbl('Dashed grey: layout draft, not modelled.',G.xc+20,18,col.mute)};
 DSP.T.clip=G=>[[1138,0,2600,G.ys+30],[1280,G.ys+30,2600,500],[1560,500,1836,640],[1858,500,2600,680]];

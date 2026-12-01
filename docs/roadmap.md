@@ -14,7 +14,8 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 - Manual control is primary; every new actuator with a controller gets M/A and a demand notch.
 - Controls realistic but simple: the operator moves valve positions, pump and breaker switches and speeds,
   not flows or heat rates; one lever where the plant has a system of them.
-- Emergency core cooling (RCIC, HPCI, core spray, RHR, ADS, isolation condenser) is deferred.
+- Emergency core cooling (HPCI, core spray, RHR, ADS, isolation condenser) is deferred; RCIC is done.
+- RCIC starts on its own at L2 and trips at L8 (Attila, 2026-12-01).
 
 ## Done
 
@@ -33,6 +34,7 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 | 11 | Reactor protection: trips, latches, mode switch, event log, isolation | `src/bwr/rps.ts` |
 | 12 | Vessel steel, level instruments in inches with BWR/4 setpoints, suppression pool heat-up | `src/bwr/vessel.ts`, `src/bwr/containment.ts` |
 | 13 | Control rods: four bottom-entry groups of 8 rods moved one notch at a time, scram insertion, CRD pump | `src/bwr/core.ts` |
+| 17 | RCIC: turbine-driven pump from the CST or pool into the feed line, isolation, L2 initiation, L8 trip, flow control | `src/bwr/rcic.ts` |
 | 15 | Turbine and generator, basic: HP and LP turbines with Stodola stages, pass-through MSR, shaft, breaker, EHC speed/load channel | `src/bwr/turbine.ts` |
 
 Outside the numbered steps: startup feed valve with its own single-element level controller, pump heat
@@ -60,7 +62,7 @@ Gland seal steam and its condenser, main steam drains to the condenser (warm-up)
 Each small, picked as scenarios need them.
 
 ### Deferred: emergency cooling
-RCIC and HPCI (turbine-driven, from CST or pool), core spray, RHR (LPCI, shutdown cooling, pool cooling),
+HPCI (turbine-driven, from CST or pool; RCIC done, step 17), core spray, RHR (LPCI, shutdown cooling, pool cooling),
 ADS, isolation condenser. Protection, the CST and the suppression pool exist for them to start on and pump from.
 
 ## Still open

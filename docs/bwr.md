@@ -21,10 +21,11 @@ re-exports what the page and tests use (so they import `src/bwr/sim.ts` only):
 | `src/bwr/pumps.ts` | Pump heat: shaft power curves (`pump`, `shaft`), temperature rise of the pumped water (`rise`, `beta`), feed pump turbine drive steam (`fptDrop`, `fptCap`); used by src/bwr/feed.ts, src/bwr/recirc.ts and src/bwr/sim.ts | none (`Pfp`, the feed pump's last shaft power, is on the plant state) |
 | `src/bwr/vessel.ts` (end) | Vessel steel (`steelStep`), level instruments (`IZ`, `LV`, `toIn`, `fromIn`), bulk-flash void clearance `TAUF` | `Ts`, `Mbf` |
 | `src/bwr/containment.ts` | Suppression pool (`poolStep`, `poolLevel`, limits `PLIM`) | `pool {M, T}` |
+| `src/bwr/rcic.ts` | Reactor core isolation cooling: turbine and governor (`drop`, `icStep`), pump (`flows`, `suction`), on/off valves (`rcicSwitch`, `protect`), injected water (`hInj`, `uInj`) | `ic {sw, x, xm, n, lo}` |
 | `src/bwr/rps.ts` | Reactor protection: trip list `TRIPS` with setpoints `SP`, mode switch (`rpsMode`), `rpsCheck` (latch and log), `rpsReset`, bypass valve interlock `bpBlock` | `rps {mode, lat, log, off}` |
 
 `step()` runs the systems in this order on the start-of-step state: generator breaker trips and the turbine's
-power–load unbalance (src/bwr/turbine.ts), reactor protection (src/bwr/rps.ts), valves
+power–load unbalance (src/bwr/turbine.ts), reactor protection (src/bwr/rps.ts), RCIC (its protection actions, valves, turbine and pump; src/bwr/rcic.ts), valves
 and SRVs, steam line (header pressure; turbine, bypass, air ejector and feed pump turbine flows), CST valves, pump switches and feed train
 valve travel, heater drain flows, the condensate/feed train solve (`network`) and the feed pump's
 low-suction trip, core and recirculation (substeps), downcomer mixing, circulating water and condenser air
@@ -55,7 +56,7 @@ and suppression pool, then the vessel mass and energy and the pressure solve.
 | Mechanical vacuum pump | `VVP` 2.2 m³/s × clamp((Pc − 7 kPa)/23 kPa, 0, 1) | `u.vp` on/off. From atmosphere (empty condenser, 20 °C water) to 39 kPa in 30 min, 19 kPa in 1 h, 12 kPa in 2 h, ~9 kPa in 5 h |
 | Vacuum breaker | `WVB` 20 kg/s × opening × nozzle factor from atmosphere, never filling past atmospheric within a step; strokes in 20 s (`VBRATE`) | `u.vb` open/shut, manual. From rated vacuum to atmospheric in about 5 min. No reverse flow when the shell is above atmospheric |
 | Hotwell | `HWM` 600 t capacity, normal half full, `HWD` 4 m deep at full (illustrative); its own mass `Mh` and temperature `Thw` | Mixes the condensate (at Tc), makeup at `TMK` 30 °C, and the condensate pump's draw. Design temperature `THW` 37.7 °C (the condenser at rated; the extraction constants are computed with it). Makeup from the condensate storage tank through the makeup valve, reject to it through the reject valve (`MKMAX` is kept as the controller's range) |
-| Condensate storage tank | `CSTM` 1900 t (about 500,000 US gal), `HCST` 12 m tall, level ∝ mass, open to the air (`PATM`); starts 70 % full (`init({cst})`) at `TMK` 30 °C; its own mass `Mcst` and temperature `Tcst` | Makeup valve (CST → condenser): `KMU`·x·√(PATM + ρg·(h − `ZMU`) − Pc), ZMU 3 m, about 100 kg/s fully open from a 70 % full tank under vacuum (`muFlow`), falling to 0 as the tank goes from 2 % to empty (outlet uncovering); enters the hotwell at h′(Tcst). Reject valve (condensate pump discharge → CST): `KRJ`·x·√(Pcd − PATM − ρgh), about 100 kg/s from 2.4 MPa (`rjBack` the back pressure); a branch of `network` at the condensate pump discharge, so the condensate pump carries it (`wcp` = LP line + reject). The CST mixes the reject at h′(Thw); no heat loss to the air. Both valves stroke ≤ 10 %/s (`CRATE`); `u.mu`, `u.rj` demands, `s.xmu`, `s.xrj` positions. Fault `'cst'` when it overfills. Sizes and elevations illustrative; no fill from demineralised water, no other users (RCIC, HPCI, CRD) yet |
+| Condensate storage tank | `CSTM` 1900 t (about 500,000 US gal), `HCST` 12 m tall, level ∝ mass, open to the air (`PATM`); starts 70 % full (`init({cst})`) at `TMK` 30 °C; its own mass `Mcst` and temperature `Tcst` | Makeup valve (CST → condenser): `KMU`·x·√(PATM + ρg·(h − `ZMU`) − Pc), ZMU 3 m, about 100 kg/s fully open from a 70 % full tank under vacuum (`muFlow`), falling to 0 as the tank goes from 2 % to empty (outlet uncovering); enters the hotwell at h′(Tcst). Reject valve (condensate pump discharge → CST): `KRJ`·x·√(Pcd − PATM − ρgh), about 100 kg/s from 2.4 MPa (`rjBack` the back pressure); a branch of `network` at the condensate pump discharge, so the condensate pump carries it (`wcp` = LP line + reject). The CST mixes the reject at h′(Thw); no heat loss to the air. Both valves stroke ≤ 10 %/s (`CRATE`); `u.mu`, `u.rj` demands, `s.xmu`, `s.xrj` positions. Fault `'cst'` when it overfills. Sizes and elevations illustrative; no fill from demineralised water, RCIC draws from it (src/bwr/rcic.ts); no other users (HPCI, CRD) yet |
 | Train | Hotwell → condensate pump → polisher → LP heater → feed pump → HP heater → feed valve → check valve; min-flow line from the feed pump discharge to the condenser | Pipes hold no water. `network(o)` solves each step for the condensate pump discharge Pcd, feed pump suction Ps and discharge Pd: bisection on Ps outside (supply from the condensate side falls, the feed pump's draw rises with Ps), on Pd and Pcd inside; each branch flow is monotonic in its node pressures. Every pump passes exactly what the lines downstream take (mass). Overall numbers kept from the original lumped pump: total shutoff `H0` 10 MPa over the hotwell, rated discharge PCD + H0 − `KPU`·W² (KPU 0.24), so the feed valve is still 74.5 % open at rated |
 | Condensate pump | ΔP = φ·`HC0` − `KCP`·w², HC0 2.6 MPa, KCP 0.08 Pa/(kg/s)² (0.26 MPa at rated); constant speed, run switch `u.cp` | Suction at the impeller Pin = Pc + ρg·(`ZS` + `HWD`·fraction full), ZS 1 m pit. NPSHa = (Pin − p_sat(Thw))/ρg (3 m at half full, saturated); NPSHr = `NPR`·(w/WR)², NPR 2 m. φ = 1 while NPSHa ≥ NPSHr, falling linearly to 0 at NPSHa = NPSHr/2 (closed form: a quadratic in w², `cpFlow`); times hw/0.02 below 2 % (suction uncovering, vortexing). Stopped: a resistance KCP·w² (check valve: no reverse flow). All illustrative |
 | Heater drains | HP shell `VHS` 30 m³, LP shell with drain tank `VLS` 60 m³ (fraction full `Mhs`/`MHS`, `Mls`/`MLS`), saturated at the shell pressure; HP drain valve `KDVH`·x·√(psH − psL) (linear); drain pump f·`HDP0` − `KDPP`·w², HDP0 3.5 MPa, 0.5 MPa lost at rated drains, suction psL + ρg·`ZDT` (5 m), f = level/0.1 below 10 %, discharge valve conductance `KDVL`·x, check valve; both valves half open (`XD0`) at rated; travel 10 %/s (`DRATE`) | HP drains cascade to the LP shell (they flash there: `stage(…, ins)` takes them as heat w·(h − h′(ps))); LP + cascaded drains are pumped into the condensate line after the LP heater (a branch into the feed pump suction node of `network`). Rated: drains 579 kg/s (`WDD`), LP extraction only 163 kg/s, HP heater inlet `THPI` 127.4 °C (LP outlet 126.5 °C mixed with the drains), condensate pump 1209 kg/s; `KFP` re-chosen (0.181) so the feed valve stays 74.5 % open. Tube flooding: above `LFL` 60 % the heated fraction a = (1 − level)/0.4 and the outlet is Tin + a·(T_sat(ps) − TTD − Tin). High-level dump (plant overflow): above `LDU` 80 % a valve opens (fully at 90 %) to the condenser, `KDDH`/`KDDL`·x·√(ps − Pc), sized for 1.4 × the shell's rated drains. With extraction steam the shell is at most at the extraction pressure (non-return valve); flash steam the tubes can't condense vents to the condenser (`f.wv`). `fail(s, 'hdv', on)`: the HP drain valve fails shut (event). All volumes, levels and pump numbers illustrative |
@@ -244,7 +245,7 @@ about 1090 MWe (1110 before). Real BWR/4 feed pump turbines run on reheated cros
 switch to header steam at low load.
 
 Consequences: an MSIV closure is a loss of feed (the feed pump coasts down within seconds; a BWR/4 has
-RCIC and HPCI for this, the model neither); the level boils down at about 0.1 m/min after a rated
+RCIC and HPCI for this, the model RCIC only; see "RCIC"); without RCIC the level boils down at about 0.1 m/min after a rated
 isolation (L2 after about 8 min) until the vessel is depressurised below the condensate pump's shutoff
 (≈ 2.4 MPa with flow), which then feeds through the idle feed pump (tests/bwr/plant.test.mjs).
 
@@ -317,6 +318,10 @@ plant. Level setpoints are inches above instrument zero.
 | Turbine trip | Condenser low vacuum | 22.5 inHg vacuum (25.1 kPa abs) | all |
 | Turbine trip | Turbine overspeed | 110 % of 1800 rpm | all |
 | Feed pump trip | Reactor high level | L8, +54 in | all |
+| RCIC initiation | Reactor low-low level | L2, −38 in: opens the RCIC steam supply and injection valves (on the way down) | all |
+| RCIC trip | Reactor high level | L8, +54 in: holds the RCIC steam supply valve shut; clears by itself at L2 (the initiation clears itself at L8, so each start is logged) | all |
+| RCIC trip | RCIC low pump suction pressure | pump turning with neither suction open (or the CST empty and the pool suction shut) | all |
+| RCIC isolation | RCIC low steam pressure | 60 psig (0.52 MPa abs): holds both RCIC steam isolation valves shut | all |
 | Bypass valves | Condenser low vacuum interlock | shut while below 7 inHg vacuum (not latched) | all |
 
 APRM reads the neutron (fission) power scaled to rated thermal power, not the heat through the fuel: a
@@ -324,6 +329,44 @@ power spike trips it before the fuel heats up. One logic channel: no one-out-of-
 tests, no instrument errors or delays (the signals are the model's own values). After a scram the feedwater
 controller sets its level setpoint down by `SDL` 0.45 m for `SDT` 600 s and ramps it back over `SDR` 1200 s
 (see Control), so the shrink and refill do not overshoot to L8.
+
+## RCIC (src/bwr/rcic.ts)
+
+Reactor core isolation cooling keeps the core covered when the vessel is isolated from the condenser or the
+feed is lost. Generic BWR/4: 600 gpm (`WIC` 37.9 kg/s) against the vessel from about 1 to 7.9 MPa.
+
+- Steam: from the main steam line upstream of the inboard MSIV, through an inboard (in the drywell) and an
+  outboard isolation valve and the steam supply valve, to the turbine, which exhausts to the suppression pool
+  (mass and the exhaust enthalpy into the pool). The supply valve passes at most `KG`·x·P·(subsonic factor
+  against `PEX` 0.15 MPa), about 7 kg/s at 7 MPa fully open; each kilogram does `ETA` 0.3 of the isentropic
+  drop to PEX. The steam taken is the pump's shaft power over that work: about 2 kg/s at rated, 0.8 kg/s at 1 MPa.
+- Turbine and governor: speed demand `ric` (0–1 of `NR` 4500 rpm). The governor holds the speed at the demand
+  while the steam can drive the pump, else the speed falls to what it can turn (bisection on the shaft power).
+  The speed ramps at most `ACC` 5 %/s up, `DEC` 20 %/s down; no shaft inertia beyond that.
+- Pump: developed pressure n²·`H0` − `KQ`·w² (9.6 MPa shutoff, 8.4 MPa at rated), 75 % efficient at rated
+  (pumps.ts). Suction from the condensate storage tank (CST suction valve; its outlet uncovers below 2 %) or
+  the suppression pool (pool suction valve); with both open the CST feeds it (a valve counts as open past 5 %, so a changeover leaves no gap). Injection through the injection
+  valve into the feed line outside containment (0.3 MPa line loss at rated flow), joining the feed in the
+  downcomer at the suction temperature plus the pump heat; min-flow line back to the pool (`KM`, about 8 kg/s
+  fully open, modulating valve `rmf`).
+- Valves: isolation, steam supply, injection and the two suctions are on/off motor-operated valves stroking in
+  `MOVT` 15 s; their switch positions are plant state (`s.ic.sw`, `rcicSwitch(s, k, open)`), worked by the
+  operator and by the protection (initiation opens steam supply and injection; the L8 and low suction
+  pressure trips shut the steam supply; low steam pressure shuts both isolation valves). Standby line-up:
+  isolation valves and CST suction open, the rest shut; started below 0.52 MPa it is isolated.
+- Control (control.ts, "RCIC flow control"): proportional-integral on the injection flow (`icset`, 38 kg/s)
+  gives the speed demand (gain `KR` 0.0015 per kg/s, integral 3 s; the integral does not run more than 10 %
+  ahead of the actual speed, and tracks the speed while the steam supply valve is shut). The min-flow valve
+  opens as the injection falls below 9 kg/s, fully at 5 kg/s, while the turbine turns. Both have M/A.
+
+After a rated MSIV closure (tests/bwr/rcic.test.mjs) the level reaches L2 after about 10 min, RCIC starts and
+reaches about 38 kg/s within a minute, the level recovers to L8 (trip), falls back to L2 and RCIC starts
+again: it cycles between L2 and L8, the SRVs carrying the rest of the decay heat to the pool. RCIC adds a
+steam load; it does not stop the pressure from lifting the SRVs. Sizes, efficiencies and stroke times
+illustrative. Not modelled: turbine overspeed and high steam flow (line break) trips, exhaust back pressure
+from the pool, the gland seal and barometric condenser, the lube oil cooling, the room temperature
+isolations, the test return line to the CST, the governor's ramp generator details, a turbine trip and
+throttle valve separate from the steam supply valve.
 
 ## State and step
 
@@ -642,7 +685,8 @@ Not on the layout yet, for the steam/feed circuit: MSR drain lines, the MSR/heat
 valves, the off-gas train (recombiner, delay beds, stack), turbine gland
 seal steam and its condenser, circulating water pumps and the cooling tower or river, reactor water cleanup (RWCU), the CRD pump
 and hydraulic control units (modelled minimally, not drawn), main steam drains to the condenser, the generator's line to the grid (the breaker state is labelled). Emergency cooling
-(RCIC, HPCI, core spray, RHR) is deliberately left for later.
+(HPCI, core spray, RHR) is deliberately left for later; RCIC is drawn on the ECCS and containment display, its
+steam branch and isolation valves on the Reactor display, its tile on the overview.
 
 ## Not modelled
 
@@ -654,7 +698,7 @@ no drive water pressure or flow control, no scram discharge volume), subcooled
 boiling, core bypass flow,
 separate recirculation loops and jet pumps, recirculation flow-control valves and limits, downcomer
 stratification and steam carry-under, protection beyond the trips listed (no high drywell pressure, no
-RCIC/HPCI/ECCS start on L2/L1, no ADS, no end-of-cycle recirculation pump trip, single logic channel: no
+HPCI/ECCS start on L2/L1, no ADS, no end-of-cycle recirculation pump trip, single logic channel: no
 one-out-of-two-twice voting or channel tests), steam-line inventory and pressure waves (the header is
 algebraic), separate main steam lines (one line stands for four), several control/bypass valves (one each),
 steam superheat,

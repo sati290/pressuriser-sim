@@ -23,16 +23,21 @@ const inHgVac=(x:number)=>101325-x*3386.39;
 //  pressure above 30 % (as the stop valve closure).
 //  turbine: high level L8 (also trips the feed pump); low condenser vacuum 22.5 inHg; overspeed 110 %.
 //  bypass valves: close while the condenser vacuum is below 7 inHg (an interlock, not latched).
-const SP=Object.freeze({P:psig(1045),aprmRun:1.20,aprmSU:0.15,ms:0.9,sv:0.9,fsp:0.30,vacScram:inHgVac(23),
+//  RCIC (rcic.ts): initiation on low-low level L2 (opens the steam supply and injection valves); turbine
+//  trip (holds the steam supply valve shut) on high level L8 and on low pump suction pressure (the pump
+//  turning with no suction); isolation (holds both steam isolation valves shut) on low steam supply pressure
+//  60 psig. The L8 trip clears by itself when the level falls back through L2, as in BWR/4 logic, so RCIC
+//  restarts; the others need a reset.
+const SP=Object.freeze({icP:psig(60),P:psig(1045),aprmRun:1.20,aprmSU:0.15,ms:0.9,sv:0.9,fsp:0.30,vacScram:inHgVac(23),
   plow:psig(850),wHigh:1.40,vacIso:inHgVac(7),vacTurb:inHgVac(22.5),ovsp:1.10,vacBP:inHgVac(7),L3:LV.L3,L2:LV.L2,L8:LV.L8});
 const MODES=['shutdown','startup','run'];
 // Trip list: key, group (scram | iso | turb | fwp), text for the log and the annunciator, the modes it is
 // active in (all if absent), and the test on the signals g.
-type Group='scram'|'iso'|'turb'|'fwp';
+type Group='scram'|'iso'|'turb'|'fwp'|'ric'|'rct'|'rci';
 // protection signals (sim.ts rpsSignals): dome pressure P, level lin (in), APRM fraction aprm, MSIV ms and stop valve sv
 // positions, first-stage pressure fraction fsp, shaft speed spd, power–load unbalance plu, header Pl and condenser Pc
-// pressures, steam flow fraction wst; mode is set by rpsCheck
-type Signals={P:number,lin:number,aprm:number,ms:number,sv:number,fsp:number,spd:number,plu:boolean,Pl:number,Pc:number,wst:number,mode?:string};
+// pressures, steam flow fraction wst, ics RCIC pump turning without suction; mode is set by rpsCheck
+type Signals={P:number,lin:number,aprm:number,ms:number,sv:number,fsp:number,spd:number,plu:boolean,Pl:number,Pc:number,wst:number,ics?:boolean,mode?:string};
 type Trip={k:string,g:Group,t:string,m?:string[],f:(g:Signals)=>boolean};
 const TRIPS:Trip[]=[
   {k:'P',g:'scram',t:'Reactor high pressure',f:(g:Signals)=>g.P>SP.P},
@@ -50,20 +55,28 @@ const TRIPS:Trip[]=[
   {k:'L8',g:'turb',t:'Reactor high level (L8)',f:(g:Signals)=>g.lin>SP.L8},
   {k:'vacT',g:'turb',t:'Condenser low vacuum (turbine)',f:(g:Signals)=>g.Pc>SP.vacTurb},
   {k:'ovsp',g:'turb',t:'Turbine overspeed',f:(g:Signals)=>g.spd>SP.ovsp},
-  {k:'L8f',g:'fwp',t:'Reactor high level (L8): feed pump trip',f:(g:Signals)=>g.lin>SP.L8}];
-const GROUP:Record<Group,string>={scram:'Scram',iso:'MSIV isolation',turb:'Turbine trip',fwp:'Feed pump trip'};
+  {k:'L8f',g:'fwp',t:'Reactor high level (L8): feed pump trip',f:(g:Signals)=>g.lin>SP.L8},
+  {k:'L2r',g:'ric',t:'Reactor low-low level (L2): RCIC initiation',f:(g:Signals)=>g.lin<SP.L2},
+  {k:'L8r',g:'rct',t:'Reactor high level (L8): RCIC trip',f:(g:Signals)=>g.lin>SP.L8},
+  {k:'icS',g:'rct',t:'RCIC low pump suction pressure',f:(g:Signals)=>!!g.ics},
+  {k:'icP',g:'rci',t:'RCIC low steam pressure: isolation',f:(g:Signals)=>g.P<SP.icP}];
+const GROUP:Record<Group,string>={scram:'Scram',iso:'MSIV isolation',turb:'Turbine trip',fwp:'Feed pump trip',ric:'RCIC initiation',rct:'RCIC trip',rci:'RCIC isolation'};
 const LOGN=60;
 // protection state: mode switch, latched trips by key, event log [{t, text}], off (tests only: no protection)
 type Rps={mode:string,lat:Record<string,boolean>,log:{t:number,text:string}[],off:boolean};
 const rpsInit=(mode='run',off=false):Rps=>({mode,lat:{},log:[],off});
 const on=(tr:Trip,g:Signals)=>!tr.m||tr.m.includes(g.mode as string);
 const log=(r:Rps,t:number,text:string)=>{r.log.push({t,text});if(r.log.length>LOGN)r.log.splice(0,r.log.length-LOGN)};
-// latched groups: {scram, iso, turb, fwp} booleans
-const groups=(r:Rps)=>{const o:Record<Group,boolean>={scram:false,iso:false,turb:false,fwp:false};for(const tr of TRIPS)if(r.lat[tr.k])o[tr.g]=true;return o};
+// latched groups: {scram, iso, turb, fwp, ric, rct, rci} booleans
+const groups=(r:Rps)=>{const o:Record<Group,boolean>={scram:false,iso:false,turb:false,fwp:false,ric:false,rct:false,rci:false};for(const tr of TRIPS)if(r.lat[tr.k])o[tr.g]=true;return o};
 // check every trip against the signals g (adds g.mode); latch and log the ones that fire. Returns groups().
 const rpsCheck=(r:Rps,g:Signals,t:number)=>{
   if(r.off)return groups(r);
   g.mode=r.mode;const was=groups(r);
+  // the RCIC L8 trip clears itself once the level is back below L2, the initiation once the level is past L8
+  // (so each start is logged)
+  if(r.lat.L8r&&g.lin<SP.L2){delete r.lat.L8r;log(r,t,'RCIC L8 trip cleared at L2')}
+  if(r.lat.L2r&&g.lin>SP.L8)delete r.lat.L2r;
   for(const tr of TRIPS)if(!r.lat[tr.k]&&on(tr,g)&&tr.f(g)){r.lat[tr.k]=true;log(r,t,tr.t)}
   const now=groups(r);
   for(const k of Object.keys(now) as Group[])if(now[k]&&!was[k])log(r,t,`→ ${GROUP[k]}`);

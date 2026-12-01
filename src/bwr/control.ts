@@ -31,20 +31,23 @@
 // Turbine and generator (step 15): mw MWe load set, nset rpm speed set (both optional: without mw the
 // load channel does not limit, without nset the speed set is the rated 1800 rpm). The generator breaker
 // is an operator action on the plant (sim.ts breaker()), not a command.
+// RCIC: ric % turbine speed demand and rmf % min-flow valve, each with M/A (a key absent from c.auto runs in A:
+// RCIC stands by in A, as in the plant); icset kg/s RCIC flow setpoint (absent: the rated 37.85). Its on/off
+// valves are plant state (sim.ts rcicSwitch), not settings.
 import {clamp} from '../common.ts';
 import type {State,Command} from './sim.ts';
 import type {VDerived} from './vessel.ts';
-type AutoKey='n'|'fv'|'sfv'|'cv'|'bp'|'mk'|'rw'|'mg'|'rv'|'hdv'|'ldv'|'mu'|'rj';
+type AutoKey='n'|'fv'|'sfv'|'cv'|'bp'|'mk'|'rw'|'mg'|'rv'|'hdv'|'ldv'|'mu'|'rj'|'ric'|'rmf';
 // the operator's settings, panel units (see the head of this file)
 type Settings={rods?:(number|null|undefined)[],crd?:boolean,heat?:number,n:number,fv:number,sfv?:number,ext:number,exl?:number,
   mk?:number,mu?:number,rj?:number,cv:number,bp:number,ms1?:boolean,ms2?:boolean,sv?:boolean,ll?:number,srv?:boolean[],
   pset:number,lset:number,dpset:number,rw?:number,rp?:boolean,mg?:number,wset?:number,fwe?:number,cp?:boolean,fp?:boolean,rv?:number,
   hdv?:number,ldv?:number,hdp?:boolean,cwp?:boolean,sj?:boolean,vp?:boolean,vb?:boolean,cwv?:number,tcw?:number,hv?:boolean,
-  mw?:number,nset?:number,auto?:Partial<Record<AutoKey,boolean>>};
+  mw?:number,nset?:number,ric?:number,rmf?:number,icset?:number,auto?:Partial<Record<AutoKey,boolean>>};
 type Auto=Partial<Record<AutoKey,boolean>>;
 // the latest demands (SI)
 type Dem={D:number,SL?:number,Lr?:number|null,nr?:number|null,cv:number,bp:number,ls?:number,fw:number,fv:number,fws:number,sfv:number,
-  mk:number,n:number,rw:number,mg:number,rv:number,hdv:number,ldv:number,mu:number,rj:number};
+  mk:number,n:number,rw:number,mg:number,rv:number,hdv:number,ldv:number,mu:number,rj:number,ric:number,rmf:number};
 // must match sim.ts (the controller does not load the plant): flow demand limit, makeup limit
 const FWMAX=2500,MKMAX=100;
 // pressure regulator (GE EHC scheme, simplified): PI on dome pressure P − pset gives a steam flow demand D
@@ -127,6 +130,13 @@ const WMIN=447;
 // heater shell levels (fraction full): PI on each drain valve, direct acting (high level opens it), 0.25
 // of level error strokes the valve fully (gain 4), integral time 30 s, setpoint half full (LSH)
 const KD=4,TID=30,LSH=0.5;
+// RCIC flow controller: PI on the injection flow (measured downstream of the min-flow tap) against icset,
+// output the turbine speed demand; 1 kg/s low raises it 0.15 %, integral time 3 s. While the turbine has no
+// steam (steam supply switch shut) the integral tracks its actual speed, and it stops rising while the
+// demand is more than 10 % above the speed (the turbine can't follow: the valves still stroking, or short of
+// steam). The plant's governor ramps the speed at most 5 %/s. Min-flow valve: opens as the injection flow
+// falls from ICMF+ICMB to ICMF kg/s while the pump turns (proportional). Must match rcic.ts: WIC.
+const KR=0.0015,TIR=3,WIC=37.85,ICMF=5,ICMB=4;
 // controller memory: iP, iF, iX, iH, iN, iW integrators (steam flow demand as a fraction of rated, feed flow kg/s, feed valve
 // fraction, makeup kg/s); dem the latest demand for every automatic actuator (SI; fw is the flow demand
 // the level controller passes to the flow controller, ls the level setpoint in use after any scram setdown)
@@ -135,11 +145,11 @@ const KD=4,TID=30,LSH=0.5;
 // With the plant state p (optional) the level loops start steady too: the feed it starts with (its steam
 // flow), shared between the two valves by their openings.
 const init=(c?:Settings|null,p?:State|null):Mem=>{const w0=p?.f?.gen||0,x=p?.fv||0,xs=p?.sfv||0,g=x*x+RSU*xs*xs,sh=g>0?RSU*xs*xs/g:0;
-  return {iS:w0*sh,iXS:c?(c.sfv||0)/100:0,lm:c?.fwe===1,Lr:null,nr:null,iL:0,iP:c?cvFlow(c.cv/100)+BPF*c.bp/100:0,iF:c?.fwe===1?w0:0,iX:c?c.fv/100:0,iH:c?manMu(c)-manRj(c):0,iN:c?c.n/100:0,iW:c&&c.mg!=null?c.mg/100:1,iDH:(c?.hdv??50)/100,iDL:(c?.ldv??50)/100,
-  dem:{D:0,cv:0,bp:0,fw:0,fv:0,fws:0,sfv:0,mk:0,n:0,rw:0,mg:1,rv:0,hdv:0.5,ldv:0.5,mu:0,rj:0}}};
+  return {iR:c?(c.ric||0)/100:0,iS:w0*sh,iXS:c?(c.sfv||0)/100:0,lm:c?.fwe===1,Lr:null,nr:null,iL:0,iP:c?cvFlow(c.cv/100)+BPF*c.bp/100:0,iF:c?.fwe===1?w0:0,iX:c?c.fv/100:0,iH:c?manMu(c)-manRj(c):0,iN:c?c.n/100:0,iW:c&&c.mg!=null?c.mg/100:1,iDH:(c?.hdv??50)/100,iDL:(c?.ldv??50)/100,
+  dem:{D:0,cv:0,bp:0,fw:0,fv:0,fws:0,sfv:0,mk:0,n:0,rw:0,mg:1,rv:0,hdv:0.5,ldv:0.5,mu:0,rj:0,ric:0,rmf:0}}};
 // the drain level loops are in A unless c.auto says otherwise
 // controller memory (see init)
-type Mem={iS:number,iXS:number,lm:boolean,Lr:number|null,nr:number|null,iL:number,iP:number,iF:number,iX:number,iH:number,
+type Mem={iR:number,iS:number,iXS:number,lm:boolean,Lr:number|null,nr:number|null,iL:number,iP:number,iF:number,iX:number,iH:number,
   iN:number,iW:number,iDH:number,iDL:number,dem:Dem,sdt?:number|null};
 const autoD=(A:Auto,k:AutoKey)=>A[k]??true;
 // the makeup and reject valves follow the old makeup switch when their own keys are absent; the operator's
@@ -235,7 +245,13 @@ const demands=(k:Mem,s:State,c:Settings,dt:number)=>{
     k[iK]=clamp(k[iK],0,1);return clamp(KD*e+k[iK],0,1)};
   const hdv=lvl('hdv','iDH',f.LH,(c.hdv??50)/100),ldv=lvl('ldv','iDL',f.LL,(c.ldv??50)/100);
   const mu=clamp(mk/MKMAX,0,1),rj=clamp(-mk/MKMAX,0,1);
-  k.dem={D,SL,Lr:k.Lr,nr:k.nr,cv,bp,ls:lset,fw,fv,fws,sfv,mk,n,rw,mg,rv,hdv,ldv,mu,rj};
+  // RCIC flow on the turbine speed, and its min-flow valve
+  const ic=f.ic,icn=ic?ic.n:0,eR=(c.icset??WIC)-(ic?ic.wi:0);
+  if(!autoD(A,'ric'))k.iR=(c.ric||0)/100;else if(!ic||!ic.sw.ss)k.iR=icn;
+  else{const I=k.iR+KR/TIR*eR*dt,v=KR*eR+I;if(!((v>1||v>icn+0.1)&&eR>0||v<0&&eR<0))k.iR=I}
+  k.iR=clamp(k.iR,0,1);const ric=autoD(A,'ric')&&!(ic&&ic.sw.ss)?k.iR:clamp(KR*eR+k.iR,0,1);
+  const rmf=icn>0.05?clamp((ICMF+ICMB-(ic?ic.wi:0))/ICMB,0,1):0;
+  k.dem={D,SL,Lr:k.Lr,nr:k.nr,cv,bp,ls:lset,fw,fv,fws,sfv,mk,n,rw,mg,rv,hdv,ldv,mu,rj,ric,rmf};
 };
 // final command: the demand for actuators in A, the operator's value for those in M, in SI
 const command=(k:Mem,c:Settings)=>{
@@ -244,7 +260,8 @@ const command=(k:Mem,c:Settings)=>{
     ms1:!!c.ms1,ms2:!!c.ms2,sv:!!c.sv,cv:A.cv?D.cv:c.cv/100,bp:A.bp?D.bp:c.bp/100,rw:A.rw?D.rw:(c.rw||0)/100,srv:c.srv||[],
     exl:(c.exl??c.ext)/100,cp:c.cp!==false,fp:c.fp!==false,rv:A.rv?D.rv:(c.rv||0)/100,
     hdv:autoD(A,'hdv')?D.hdv:(c.hdv??50)/100,ldv:autoD(A,'ldv')?D.ldv:(c.ldv??50)/100,hdp:c.hdp!==false,
-    mu:autoM(A,'mu')?D.mu:manMu(c)/100,rj:autoM(A,'rj')?D.rj:manRj(c)/100};
+    mu:autoM(A,'mu')?D.mu:manMu(c)/100,rj:autoM(A,'rj')?D.rj:manRj(c)/100,
+    ric:autoD(A,'ric')?D.ric:(c.ric||0)/100,rmf:autoD(A,'rmf')?D.rmf:(c.rmf||0)/100};
   // circulating water and condenser air removal: manual only, passed through (absent: the plant's normal
   // line-up). cwp CW pump, sj SJAE motive steam, vp vacuum pump, vb vacuum breaker (booleans); cwv % CW
   // valve; tcw °C CW inlet temperature (an operator input standing for the river or tower).
@@ -257,4 +274,4 @@ const command=(k:Mem,c:Settings)=>{
 // Call it before every plant step, with the same dt.
 const update=(k:Mem,s:State,c:Settings,dt:number)=>{demands(k,s,c,dt);return command(k,c)};
 export type {Settings,Mem,Dem,AutoKey,Auto};
-export {KLS,TILS,WSMAX,RSU,KXSU,NR,HIN,MWR,LRATE,TIMW,DROOP,ACC,init,demands,command,update,WCR,KW,TIW,KP,TIP,WR,PL0,KT,BPF,cvFlow,cvLift,KL,TIL,KX,TIX,HSET,KH,TIH,KN,TIN,KXS,RDB,RBAND,SDL,SDT,SDR,setdown,WMIN,KD,TID,LSH};
+export {KR,TIR,ICMF,ICMB,KLS,TILS,WSMAX,RSU,KXSU,NR,HIN,MWR,LRATE,TIMW,DROOP,ACC,init,demands,command,update,WCR,KW,TIW,KP,TIP,WR,PL0,KT,BPF,cvFlow,cvLift,KL,TIL,KX,TIX,HSET,KH,TIH,KN,TIN,KXS,RDB,RBAND,SDL,SDT,SDR,setdown,WMIN,KD,TID,LSH};
