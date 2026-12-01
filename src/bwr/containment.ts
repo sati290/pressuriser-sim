@@ -11,9 +11,12 @@ import {sat,inv} from '../common.ts';
 const MPOOL=3.8e6,APOOL=1100,TP0=32+273.15,UAP=1.5e6,TSW=30+273.15,TPMAX=100+273.15;
 const PLIM=Object.freeze({normal:35+273.15,scram:(110-32)/1.8+273.15,depress:(120-32)/1.8+273.15});
 const Thp=inv((T:number)=>sat(T).hf);
-// one step: pool {M, T}; w kg/s of steam at h J/kg in; cool true for the cooler. Returns {M, T, Qc W}
-const poolStep=(p:{M:number,T:number},w:number,h:number,cool:boolean,dt:number)=>{
-  const Qc=cool?UAP*Math.max(0,p.T-TSW):0,M=p.M+w*dt,U=p.M*sat(p.T).hf+w*dt*h-Qc*dt;
+// one step: pool {M, T}; flows [w kg/s, h J/kg] in (SRV and RCIC exhaust steam, RCIC min-flow water; a
+// negative w is water drawn out at the pool's own enthalpy, h ignored); cool true for the cooler.
+// Returns {M, T, Qc W}
+const poolStep=(p:{M:number,T:number},fl:[number,number][],cool:boolean,dt:number)=>{
+  const hp=sat(p.T).hf,Qc=cool?UAP*Math.max(0,p.T-TSW):0;let M=p.M,U=p.M*hp-Qc*dt;
+  for(const [w,h] of fl){M+=w*dt;U+=w*dt*(w<0?hp:h)}
   return {M,T:Thp(U/M),Qc}};
 // pool water level above its normal level (m)
 const poolLevel=(M:number)=>(M-MPOOL)/(sat(TP0).rf*APOOL);

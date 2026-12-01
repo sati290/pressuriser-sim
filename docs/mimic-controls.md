@@ -21,8 +21,17 @@ The split into displays has its own approved canvas: https://claude.ai/artifact/
   rectangle over the vessel and pool. A click in a box opens its display (ring on hover); the valves and pumps
   on it still open their faceplates. No line crosses another.
 - Reactor and Turbine are the whole-plant drawing cut to their part. Condensate and feed has its own layout:
-  one straight run with the feed pump on it. ECCS and containment is a layout draft (dashed) apart from the
-  SRVs and the pool.
+  one straight run with the feed pump on it. ECCS and containment: SRVs, pool and RCIC solid (inboard and
+  outboard steam isolation valves, steam supply valve, turbine, pump with its speed, injection valve to the
+  feed line, min-flow valve to the pool, CST and pool suction valves); HPCI, RHR and core spray a layout
+  draft (dashed). The Reactor display shows the RCIC steam branch off the main steam line with both isolation
+  valves either side of the containment wall and its tag outside containment, and the RCIC injection into the
+  feed line. The overview's ECCS box has a small RCIC graphic: turbine (orange while steam drives it), pump,
+  injection valve open or shut, and the injection flow, or standby, tripped or isolated.
+- RCIC faceplates: the on/off valves have Close / Open (title tag "Isolated" on the isolation valves while
+  the low steam pressure isolation is in, "Tripped" on the steam supply valve while a trip holds it shut);
+  the pump's faceplate sets the turbine speed demand with M/A (A: RCIC flow control); the min-flow valve is
+  modulating with M/A. The design is on the RCIC canvas: https://claude.ai/artifact/2eHfot6yRxWZnuQxL7ZAT7.
 - Changing display closes the open faceplate; pinned ones stay pinned and show again on a display that has
   their item.
 
