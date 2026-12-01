@@ -860,7 +860,8 @@ for(const k in MIM){const b=document.createElement('button');b.type='button';b.c
 // labels for screen readers and the faceplates follow the plant
 const syncHot=()=>{for(const k in MIM){const [a,b]=hintText(k);MIM[k].b.setAttribute('aria-label',b?`${a}. ${b}.`:a)}syncFP()};
 // hit boxes from drawVessel (canvas px, centred on x, y), applied once it has drawn the frame
-let HS={};const hot=(k,x,y,w,h)=>{const c=VT.clip,z=VT.k;if(c&&!c.some(q=>x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3]))return;
+// the overview only navigates: its items open their faceplates on their own display, so no click zone sits inside another
+let HS={};const hot=(k,x,y,w,h)=>{const c=VT.clip,z=VT.k;if(disp==='O')return;if(c&&!c.some(q=>x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3]))return;
   HS[k]=[VT.ox+(x-w/2-VT.tx)*z,(y-h/2-VT.ty)*z,w*z,h*z]};
 const placeHot=()=>{hotL.style.top=cv.offsetTop+'px';placeLinks();for(const k in MIM){const r=HS[k],b=MIM[k].b;b.hidden=!r;if(!r)continue;const st=r.map(v=>Math.round(v)+'px').join(' ');
   if(b.dataset.at!==st){b.dataset.at=st;Object.assign(b.style,{left:st.split(' ')[0],top:st.split(' ')[1],width:st.split(' ')[2],height:st.split(' ')[3]})}}
