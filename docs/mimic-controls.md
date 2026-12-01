@@ -3,6 +3,28 @@
 The valves, pumps and breakers the operator works are operated on the mimic, through faceplates. The approved
 design reference is the canvas at https://claude.ai/artifact/8Z1f1H1wUSUCuuLriXsibU (artboards "BWR mimic",
 clickable, and "Symbol sheet", the legend). This file is the short spec; the canvas wins where they differ.
+The split into displays has its own approved canvas: https://claude.ai/artifact/1ATBc2RRUi7KMFatpnJjg4 (board
+"Overview + system tabs (chosen)"; the sources of its renders are in the project files, mimic-tabs-design/).
+
+## Displays
+
+- The mimic is five displays on tabs over the canvas: Overview, Reactor, Turbine, Condensate and feed, ECCS
+  and containment. The gauges stay above the tabs on every display.
+- An orange dot on a tab: something on that display is in alarm (its latched protection trips; also a
+  tripped generator breaker on Turbine, a tripped feed pump on Condensate and feed, an open SRV or a pool
+  above 35 °C on ECCS and containment).
+- Off-page connector tags (dark arrow tags) end a line that continues on another display; the tag names the
+  display or the part it continues to, and the value at the boundary may stand beside it. A click opens that
+  display; the tag turns orange on hover.
+- Overview: four rectangular system boxes in a 2 × 2 grid (Reactor with both MSIVs and the feed valve,
+  Turbine and condenser, ECCS and containment, Condensate and feed), the primary containment a dotted
+  rectangle over the vessel and pool. A click in a box opens its display (ring on hover); the valves and pumps
+  on it still open their faceplates. No line crosses another.
+- Reactor and Turbine are the whole-plant drawing cut to their part. Condensate and feed has its own layout:
+  one straight run with the feed pump on it. ECCS and containment is a layout draft (dashed) apart from the
+  SRVs and the pool.
+- Changing display closes the open faceplate; pinned ones stay pinned and show again on a display that has
+  their item.
 
 ## Faceplates
 
@@ -41,3 +63,10 @@ clickable, and "Symbol sheet", the legend). This file is the short spec; the can
 tag, `spd` the slider key of its position or speed). The position sliders stay the value (their panel rows are
 hidden); the faceplate's − / + use the same steps (`bump`). `drawVessel` draws each symbol (`valve`, `pumpG`
 with `hdOf(key)` for the head) and places its button with `hot()`.
+
+`DSP` lists the displays. Each is drawn on a fixed 1470 × 931 sheet, scaled to fit the canvas and centred
+(`VT`: scale, offset, shift, clip). Reactor and Turbine run the whole-plant drawing on a sheet `W` wide,
+shifted by `tx` and clipped to `clip(G)`, then `post` adds their connectors; `hot()` drops items outside
+the clip. Overview, Condensate and feed and ECCS and containment have their own `draw`. `tag()` draws a
+connector and `link()` registers a click area; `placeLinks` turns both into buttons in the same layer as the
+faceplate buttons, under them.

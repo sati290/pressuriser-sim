@@ -37,7 +37,8 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 
 Outside the numbered steps: startup feed valve with its own single-element level controller, pump heat
 and the feed pump turbine's drive steam (`src/bwr/pumps.ts`), cold shutdown with dome air and the head vent,
-clickable switches on the mimic.
+clickable switches on the mimic, the mimic split into an overview and system displays on tabs (room for
+RCIC, HPCI, RHR, core spray and more heaters).
 
 ## Still to do
 

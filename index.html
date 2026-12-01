@@ -171,7 +171,16 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .elog{list-style:none;margin:0;padding:0;font-size:12px;line-height:1.45;max-height:9.5em;overflow-y:auto;font-variant-numeric:tabular-nums}
 .elog li{display:flex;gap:8px}.elog time{color:var(--mute);min-width:4.5em}
 .elog:empty::before{content:'No events';color:var(--mute)}
-.vessel canvas{position:static;display:block;width:100%;min-width:1180px;height:clamp(720px,calc(100vh - 170px),980px)}
+.vessel canvas{position:static;display:block;width:100%;min-width:1180px;height:auto;aspect-ratio:1470/931;max-height:980px}
+/* the mimic's displays: tabs over the canvas; connector tags and the overview's system areas are buttons over the drawing */
+.dtabs{display:flex;gap:2px;min-width:1180px;box-sizing:border-box;padding:6px 12px 0;border-bottom:1px solid var(--rule)}
+.dtabs button{display:flex;align-items:center;gap:8px;height:38px;min-height:0;padding:0 16px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;font-size:14px;font-weight:500;color:var(--mute)}
+.dtabs button:hover{color:var(--ink)}
+.dtabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+.dtabs i{width:8px;height:8px;border-radius:4px;background:var(--acc)}.dtabs i[hidden]{display:none}
+.hot .con,.hot .area{position:absolute;min-height:0;padding:0;border:0;background:transparent}
+.hot .con{border-radius:3px}.hot .con:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.hot .area{border:2px solid transparent;border-radius:12px}.hot .area:hover,.hot .area:focus-visible{border-color:var(--acc);background:rgba(255,79,0,.05)}
 /* valves, pumps and breakers on the mimic: transparent buttons over the symbols (the rounded ring on hover or focus,
    and while its faceplate is open), and the faceplates (design: docs/mimic-controls.md) */
 .hot{position:absolute;left:0;top:0;width:0;height:0}
@@ -225,7 +234,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <div class="g r"><span>Level, m</span><div class="gv"><b id="gL">–</b><small id="gLs" title="Level above the top of active fuel"></small></div></div>
     <div class="g"><span>Main steam flow, kg/s</span><div class="gv"><b id="gW">–</b><small id="gF" title="Feedwater flow and temperature"></small></div></div>
   </div>
-  <div class="card vessel" aria-label="Reactor vessel, main steam line, safety/relief valves and feedwater train mimic"><canvas id="mimic"></canvas></div>
+  <div class="card vessel" aria-label="Reactor vessel, main steam line, safety/relief valves and feedwater train mimic"><div class="dtabs" id="dtabs" role="tablist" aria-label="Displays"></div><canvas id="mimic"></canvas></div>
 
   <div class="card controls">
     <div class="grp">
@@ -396,7 +405,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         <li>Feedwater: the hotwell is the water under the condenser; it changes with the condensate, makeup, feed, and steam lost through the safety/relief valves. It holds 600 t. Condensate storage tank: 1900 t (about 500,000 US gal), 12 m tall, open to the air, starts 70 % full at 30 °C; one mass and temperature, no heat loss to the air, overflow stops the model. The makeup valve passes about 100 kg/s fully open from a 70 % full tank into the condenser vacuum (the tank's head plus the vacuum drive it; less with the vacuum lost or the tank low, none below 2 %); the reject valve passes about 100 kg/s fully open from the condensate pump discharge. Valve sizes and elevations are illustrative; no demineralised-water fill of the tank, no other CST users (core spray, HPCI and RCIC suction are not modelled). One condensate pump (standing for the condensate and booster pumps; 2.6 MPa shutoff, constant speed) and one turbine-driven feed pump (variable speed, 7.4 MPa more at full speed, turbine-driven), with illustrative curves; real plants have three of each. The condensate pump loses head as its NPSH runs out (required 2 m at rated flow, rising with the square of the flow; available from the hotwell level, a 1 m pit and the hotwell's subcooling), and below 2 % hotwell its suction uncovers. The feed pump trips on suction pressure below 0.7 MPa for 5 s (illustrative setting), and cavitates if its suction would fall below the vapour pressure. The polisher is a pressure drop only. Minimum-flow valve sized for 25 % of rated flow. Startup feed valve beside the feed valve, about 290 kg/s (16 % of rated) wide open, with its own single-element level controller at a quarter of the main controller's gain; the main controller's single/three-element selector is yours to set (real systems transfer at about 20 to 25 % steam flow and drop to single-element on a failed flow signal). Valve size and gains illustrative. Two heater stages (LP and HP) stand for the train, each with one throttling valve on its extraction line; real plants have five or six stages whose extraction lines carry only isolation and non-return valves. Pump heat: each pump's shaft power follows an illustrative centrifugal power curve (half its rated power at shutoff, rated power at rated flow, affinity laws with speed; rated efficiencies 80 % for the condensate and feed pumps, 75 % drain pump, 85 % recirculation, 50 % CRD) and all of it goes into the water it pumps; the temperature rise is that work less what compression alone adds to the water's enthalpy. Near shutoff the rise is computed on at least 2 % of rated flow and capped at 50 K (no pump casing is modelled). The feed pump turbine runs on header steam (real BWR/4 feed pump turbines use reheated crossaround steam at power and switch to header steam at low load), saturated, 78 % isentropic efficiency to the condenser, no mechanical losses; its governor valve passes at most three times the rated drive flow, in proportion to header pressure, so at low header pressure the pump slows, and it stops with the MSIVs shut. The drive steam follows the pump's power a step late. No turbine-driven pump minimum speed, no separate drive turbine controls. The outlet follows with a 60 s lag. Heater drains: shell volumes, the 60 % tube-flooding level (heating falls in proportion to the flooded tubes, a crude stand-in for lost condensing area), the 80 % dump, the drain valve sizes and the drain pump curve (3.5 MPa shutoff; no NPSH model, it loses head only as the drain tank empties) are illustrative. Each shell is saturated at its pressure, which follows the steam flow at once (no shell steam volume or heat capacity); the LP shell vents to the condenser any flash steam its tubes can't condense. No drain coolers, no separate drain tank level, no MSR drains. Reactor water cleanup is a placeholder: a reject of up to 10 kg/s of vessel water to the condenser (in A it opens as the level rises 0.1 to 0.4 m above the setpoint), so the swell of a heat-up has somewhere to go. No cleanup heat exchangers, pumps or filters.</li>
         <li>Circulating water: an in/out pipe. One pump (on or off) against a fixed head and system resistance, with a butterfly valve; the open valve passes 38 m³/s. The flow follows the pump and valve with a 12 s lag. No pump curve, no river or cooling tower: the inlet temperature is whatever you set. Illustrative numbers.</li>
         <li>Condenser air: the shell holds air as well as steam, at one temperature (Dalton): the pressure is the steam's saturation pressure plus the air's. Air leaks in at about 15 scfm (0.009 kg/s) while the shell is below atmospheric, and radiolytic hydrogen and oxygen from the core arrive with the main steam (0.02 kg/s at rated, counted as air, not taken out of the vessel water). Air near the tubes blankets them: the heat transfer falls as 1/(1 + (air fraction/0.1)²), and the clean bundle is sized so the rated point (about 260 Pa of air; 7.3 kPa with one heater stage, 6.8 kPa with two) matches the bundle without air. The air fraction is a shell average; a real condenser gathers the air in an air-cooling section. The steam jet air ejector removes an effective 10 m³/s of shell gas, needs main steam above 0.7 MPa (full capacity at 1.2 MPa) and breaks when its suction rises above 25 to 35 kPa; its 2.5 kg/s of motive steam is tapped off the steam header upstream of the stop and bypass valves, so it runs with both shut, but with the MSIVs shut it has none. The mechanical vacuum pump moves 2.2 m³/s, falling to nothing at 7 kPa. The vacuum breaker admits air from atmosphere. No off-gas train: the removed air leaves the model. All illustrative numbers.</li>
-        <li>Plant layout: the mimic draws the whole plant as a draft. Solid parts are modelled; dashed grey parts (the containment outline, and the moisture separator reheater's drains and reheat steam) are drawn only; the MSR itself is a pressure drop. The HP heater's extraction is drawn from the HP turbine and the LP heater's from the LP turbine. The heater drain lines (HP drain valve down to the LP heater, drain tank, drain pump and its valve into the condensate line) were not on the original layout; they are drawn in water blue while they flow. The heaters' high-level dumps to the condenser are not drawn; their flows show beside each heater. The HP and LP turbines and the generator are drawn solid for the turbine model; the recirculation pump, its loop and the jet pump for the recirculation model.</li>
+        <li>Plant layout: the mimic draws the whole plant on five displays (tabs over it): an overview and one per system, joined by connector tags that open the display a line continues on. The ECCS and containment display is a layout draft apart from the safety/relief valves and the pool: RCIC, HPCI, RHR and core spray are not modelled. Solid parts are modelled; dashed grey parts (the containment outline, and the moisture separator reheater's drains and reheat steam) are drawn only; the MSR itself is a pressure drop. The HP heater's extraction is drawn from the HP turbine and the LP heater's from the LP turbine. The heater drain lines (HP drain valve down to the LP heater, drain tank, drain pump and its valve into the condensate line) were not on the original layout; they are drawn in water blue while they flow. The heaters' high-level dumps to the condenser are not drawn; their flows show beside each heater. The HP and LP turbines and the generator are drawn solid for the turbine model; the recirculation pump, its loop and the jet pump for the recirculation model.</li>
         <li>Vessel and internals steel: one node of 6×10⁸ J/K (about 1200 t), exchanging 1 MW/K with the water and losing about 1 MW through the insulation to a drywell at a fixed 50 °C. It lags the water by about 10 K during a 55 °C/h heat-up and slows heat-up and cooldown. Illustrative numbers. Generic numbers for a large BWR (about 3300 MW thermal); not any specific plant. All pressures are absolute.</li>
         <li>Level instruments: the level is also shown in inches above instrument zero (528 in above the vessel bottom), as BWR operators read it, with the usual BWR/4 setpoints marked: L8 +54 in, L3 +12.5 in, L2 −38 in, L1 −129 in. Typical values; plants differ. The instrument reads the model's level directly (no reference-leg errors).</li>
         <li>Suppression pool: 3800 t of water at 32 °C; SRV steam condenses completely in it, so it warms about 1 K for every 6 t of steam. Pool cooling is a placeholder for an RHR loop (deferred): a fixed cooler, 1.5 MW per kelvin above 30 °C service water. Its limits are shown: 35 °C normal, 43.3 °C scram, 48.9 °C depressurise. No containment pressure: at 100 °C the model stops.</li>
@@ -851,20 +860,278 @@ for(const k in MIM){const b=document.createElement('button');b.type='button';b.c
 // labels for screen readers and the faceplates follow the plant
 const syncHot=()=>{for(const k in MIM){const [a,b]=hintText(k);MIM[k].b.setAttribute('aria-label',b?`${a}. ${b}.`:a)}syncFP()};
 // hit boxes from drawVessel (canvas px, centred on x, y), applied once it has drawn the frame
-let HS={};const hot=(k,x,y,w,h)=>{HS[k]=[x-w/2,y-h/2,w,h]};
-const placeHot=()=>{for(const k in MIM){const r=HS[k],b=MIM[k].b;b.hidden=!r;if(!r)continue;const st=r.map(v=>Math.round(v)+'px').join(' ');
+let HS={};const hot=(k,x,y,w,h)=>{const c=VT.clip,z=VT.k;if(c&&!c.some(q=>x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3]))return;
+  HS[k]=[VT.ox+(x-w/2-VT.tx)*z,(y-h/2-VT.ty)*z,w*z,h*z]};
+const placeHot=()=>{hotL.style.top=cv.offsetTop+'px';placeLinks();for(const k in MIM){const r=HS[k],b=MIM[k].b;b.hidden=!r;if(!r)continue;const st=r.map(v=>Math.round(v)+'px').join(' ');
   if(b.dataset.at!==st){b.dataset.at=st;Object.assign(b.style,{left:st.split(' ')[0],top:st.split(' ')[1],width:st.split(' ')[2],height:st.split(' ')[3]})}}
   placeFP()};
 
 // ---------- mimic ----------
 const cv=$('mimic'),cx=cv.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let parts=[],seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+let parts=[],seed=7;
+// ---------- displays ----------
+// The mimic is split into displays (docs/mimic-controls.md, "Displays"): an overview and one per system, joined by
+// off-page connector tags. Each is drawn on a fixed LW × LH sheet, scaled to fit the canvas and centred. R and T draw
+// the whole-plant layout (on a W-wide sheet) clipped to their part and shifted by tx; O, F and E draw their own layout.
+const LW=1470,LH=931;
+const DSP={O:{n:'Overview'},R:{n:'Reactor',tx:-290},T:{n:'Turbine',W:2600,tx:1138},F:{n:'Condensate and feed',ty:70},E:{n:'ECCS and containment'}};
+let disp='O',VT={k:1,ox:0,tx:0,ty:0,clip:null},LINKS=[],hovL='',TC=null;
+// links (sheet px): the connector tags and the overview's system areas; placeLinks makes them buttons
+const link=(to,t,x,y,w,h,cls)=>LINKS.push({to,t,x,y,w,h,cls,key:`${t}@${Math.round(x)},${Math.round(y)}`});
+// off-page connector at x,y pointing dir ('r','l','u','d'): 'out' starts there, 'in' ends there; it names the
+// display it continues on, val the value at the boundary beside it; orange while the pointer is on it
+const tag=(to,x,y,dir,t,mode,val,vpos)=>{const col=TC;
+  cx.save();cx.font='500 12px Geist,system-ui,sans-serif';const tw=cx.measureText(t).width,h=24,p=10,w=tw+20+p;
+  let x0,y0,x1,y1;
+  if(dir==='r'||dir==='l'){if(dir==='r'){if(mode==='out'){x0=x;x1=x+w}else{x0=x-w;x1=x}}else{if(mode==='out'){x0=x-w;x1=x}else{x0=x;x1=x+w}}y0=y-h/2;y1=y+h/2}
+  else{const hh=h+p;x0=x-(tw+20)/2;x1=x+(tw+20)/2;if(dir==='d'){if(mode==='out'){y0=y;y1=y+hh}else{y0=y-hh;y1=y}}else{if(mode==='out'){y0=y-hh;y1=y}else{y0=y;y1=y+hh}}}
+  cx.beginPath();
+  if(dir==='r'){cx.moveTo(x0,y0);cx.lineTo(x1-p,y0);cx.lineTo(x1,y);cx.lineTo(x1-p,y1);cx.lineTo(x0,y1)}
+  if(dir==='l'){cx.moveTo(x1,y0);cx.lineTo(x0+p,y0);cx.lineTo(x0,y);cx.lineTo(x0+p,y1);cx.lineTo(x1,y1)}
+  if(dir==='d'){cx.moveTo(x0,y0);cx.lineTo(x1,y0);cx.lineTo(x1,y1-p);cx.lineTo(x,y1);cx.lineTo(x0,y1-p)}
+  if(dir==='u'){cx.moveTo(x0,y1);cx.lineTo(x1,y1);cx.lineTo(x1,y0+p);cx.lineTo(x,y0);cx.lineTo(x0,y0+p)}
+  cx.closePath();const L={to,t,x:x0,y:y0,w:x1-x0,h:y1-y0,cls:'con',key:`${t}@${Math.round(x0)},${Math.round(y0)}`},hv=hovL===L.key;
+  cx.fillStyle=hv?col.acc:col.ink;cx.fill();cx.fillStyle=hv?'#fff':col.panel;cx.textAlign='center';cx.textBaseline='middle';
+  let tx=(x0+x1)/2,ty=(y0+y1)/2;if(dir==='r')tx-=p/2;if(dir==='l')tx+=p/2;if(dir==='d')ty-=p/2;if(dir==='u')ty+=p/2;
+  cx.fillText(t,tx,ty+0.5);cx.textBaseline='alphabetic';
+  if(val){cx.font='600 15px Geist,system-ui,sans-serif';cx.fillStyle=col.ink;const vp=vpos||(dir==='d'||dir==='u'?'side':'below');
+    if(vp==='below'){cx.textAlign=dir==='l'&&mode==='out'||dir==='r'&&mode==='in'?'right':'left';cx.fillText(val,cx.textAlign==='right'?x1-p:x0,y1+18)}
+    else if(vp==='above'){cx.textAlign='center';cx.fillText(val,(x0+x1)/2,y0-8)}
+    else{cx.textAlign='left';cx.fillText(val,x1+8,(y0+y1)/2+5)}}
+  cx.restore();LINKS.push(L)};
+const setDisp=id=>{if(id===disp)return;disp=id;hovL='';if(fpTop)fpClose(fpTop);syncTabs()};
+// the tab strip: one tab per display, an orange dot while something on that display is in alarm
+const tabB={};
+for(const id in DSP){const b=document.createElement('button'),i=document.createElement('i');b.type='button';b.setAttribute('role','tab');b.append(DSP[id].n,i);i.hidden=true;
+  b.onclick=()=>setDisp(id);$('dtabs').append(b);tabB[id]={b,i}}
+queueMicrotask(()=>syncTabs());
+// latched trips shown on each display; besides those: a tripped generator breaker (T), feed pump trip (F), an open SRV or a hot pool (E)
+const ALM={R:['P','L3','aprm','msc','L2','plow','wHigh','L8'],T:['tsv','tcv','vac','vacIso','vacT','ovsp'],F:['L8f']};
+const syncTabs=()=>{for(const id in tabB){const {b,i}=tabB[id],on=id===disp;b.setAttribute('aria-selected',String(on));
+  const al=!!s&&((ALM[id]||[]).some(k=>s.rps.lat[k])||id==='T'&&!!s.tg.lock||id==='F'&&!!s.fpt||id==='E'&&(s.f.nsrv>0||s.f.Tp>308.15));
+  i.hidden=!al;b.setAttribute('aria-label',DSP[id].n+(al?', alarm':''))}};
+let linkB=[],linkK='';
+const placeLinks=()=>{const z=VT.k,K=LINKS.map(l=>l.cls+l.to+l.key+l.w.toFixed(0)).join('|')+`|${z.toFixed(4)},${VT.ox.toFixed(1)},${VT.tx},${VT.ty}`;
+  if(K===linkK)return;linkK=K;hovL='';for(const b of linkB)b.remove();
+  linkB=LINKS.map(l=>{const b=document.createElement('button');b.type='button';b.className=l.cls;b.setAttribute('aria-label',l.t===DSP[l.to].n||l.cls==='area'?`Open ${DSP[l.to].n}`:`${l.t}: open ${DSP[l.to].n}`);
+    Object.assign(b.style,{left:Math.round(VT.ox+(l.x-VT.tx)*z)+'px',top:Math.round((l.y-VT.ty)*z)+'px',width:Math.round(l.w*z)+'px',height:Math.round(l.h*z)+'px'});
+    if(l.cls==='con'){b.onpointerenter=()=>{hovL=l.key};b.onpointerleave=()=>{if(hovL===l.key)hovL=''}}
+    b.onclick=e=>{e.stopPropagation();setDisp(l.to)};return b});
+  hotL.prepend(...linkB)};
+// O: drawn by itself on the O display
+DSP.O.draw=(P,col)=>{const {pipe,dpipe,valve,pumpG,lbl,solid,draft,hdOf,accA,f,d,s,ctl,hot,clamp,THW}=P;
+  const L=(t,x,y,c,b,a)=>{cx.textAlign=a||'left';lbl(t,x,y,c,b)};
+  const ov=(pts,c,w)=>{cx.save();cx.strokeStyle=c;cx.lineWidth=w||3;cx.beginPath();cx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)cx.lineTo(pts[i],pts[i+1]);cx.stroke();cx.restore()};
+  // grid: two columns (x 20-540, 600-1450), two rows (y 20-560, 580-910); the gutter at x 570 carries feed back to the reactor
+  const BX=[['R','Reactor',20,20,520,540],['T','Turbine and condenser',600,20,850,540],['E','ECCS and containment',20,580,520,330],['F','Condensate and feed',600,580,610,240]];
+  for(const [,t,x,y,w,h] of BX){cx.save();cx.beginPath();cx.roundRect(x,y,w,h,10);cx.fillStyle='rgba(0,0,0,.028)';cx.fill();cx.lineWidth=1.5;cx.strokeStyle=col.mute;cx.globalAlpha=.55;cx.stroke();cx.restore();L(t,x+44,y+24,col.ink,true)}
+  for(const [to,t,x,y,w,h] of BX)link(to,t,x,y,w,h,'area');
+  const ys=140,yf=250,ym=740,x0=160,x1=300,yt=56,ybot=520,rad=48,xg=570,xw=385;
+  // pipes
+  pipe([x1-6,ys,800,ys],14);if(f.wst>0.5)ov([x1,ys,f.wt>0.5?800:750,ys],accA(.6));
+  pipe([x0+6,120,50,120,50,640],7);
+  pipe([x0+4,400,120,400,120,480,x0+4,480],7);if(f.Wd>40)ov([x0+4,400,120,400,120,480,x0+4,480],accA(.6));
+  pipe([750,ys,750,340,960,340],8);if(f.wb>0.5)ov([750,ys+8,750,340,960,340],accA(.6));
+  pipe([880,ys-24,880,70,1080,70,1080,ys-46],10);
+  cx.strokeStyle=col.mute;cx.lineWidth=2;cx.beginPath();cx.moveTo(900,ys);cx.lineTo(960,ys);cx.moveTo(1200,ys);cx.lineTo(1260,ys);cx.stroke();
+  pipe([1140,490,1140,ym,xg,ym,xg,yf,x1-6,yf],10);
+  dpipe([520,630,520,yf],5);
+  pipe([1200,300,1440,300],10);pipe([1200,340,1440,340],10);
+  if(f.wcw>1){cx.save();cx.globalAlpha=clamp(f.wcw/P.BWRSim.WCW,0.3,1);cx.strokeStyle=col.water;cx.lineWidth=5;cx.beginPath();cx.moveTo(1200,300);cx.lineTo(1440,300);cx.moveTo(1200,340);cx.lineTo(1440,340);cx.stroke();cx.restore()}
+  // containment wall where steam and feed leave it
+  cx.save();cx.setLineDash([2,5]);cx.lineWidth=2;cx.strokeStyle=col.mute;cx.beginPath();cx.roundRect(34,54,xw-34,846,8);cx.stroke();cx.restore();
+  L('Containment',xw-6,72,col.mute,false,'right');
+  // vessel
+  const H=21,Y=z=>ybot-z/H*(ybot-yt),ly=Y(clamp(d.level,0,H));
+  const shp=()=>{cx.beginPath();cx.roundRect(x0,yt,x1-x0,ybot-yt,rad)};
+  cx.save();shp();cx.clip();const gs=cx.createLinearGradient(x0,0,x1,0);gs.addColorStop(0,col.steam);gs.addColorStop(1,col.rule);cx.fillStyle=gs;cx.fillRect(x0,yt,x1-x0,ybot-yt);
+  const gw=cx.createLinearGradient(0,ly,0,ybot);gw.addColorStop(0,col.water);gw.addColorStop(1,col.water2);cx.fillStyle=gw;cx.fillRect(x0,ly,x1-x0,ybot-ly);
+  const c0=Y(5.6),c1=Y(9.3);cx.fillStyle=col.metal;cx.globalAlpha=.6;cx.fillRect(x0+24,c1,x1-x0-48,c0-c1);cx.globalAlpha=1;
+  const hq=clamp(f.Q/3293e6,0,1);if(hq>0.002){cx.fillStyle=accA(0.25+0.65*Math.sqrt(hq));cx.fillRect(x0+24,c1,x1-x0-48,c0-c1)}
+  cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(x0,ly);cx.lineTo(x1,ly);cx.stroke();cx.restore();
+  shp();cx.lineWidth=3;cx.strokeStyle=col.ink;cx.stroke();
+  cx.fillStyle=col.acc;cx.beginPath();cx.moveTo(x1+4,ly);cx.lineTo(x1+14,ly-7);cx.lineTo(x1+14,ly+7);cx.fill();L(`${d.level.toFixed(2)} m`,x1+18,ly+5,col.ink,true);
+  L('Steam dome',x0+14,yt+40,col.mute);L(P.degC(d.T),x0+14,yt+59,col.ink,true);L(`${(d.P/1e6).toFixed(3)} MPa`,x0+14,yt+78,col.acc,true);
+  {const pq=f.Pth/P.QC*100;L(`${s.scram?'Scrammed':'Core'} ${pq.toFixed(pq<10?1:0)} %`,(x0+x1)/2,(c0+c1)/2-4,'#fff',true,'center');L(`${(f.Pth/1e6).toFixed(f.Pth<1e8?1:0)} MW`,(x0+x1)/2,(c0+c1)/2+14,'rgba(255,255,255,.9)',false,'center')}
+  L('Water',x0+14,ybot-52,'rgba(255,255,255,.9)');L(P.degC(d.Tl),x0+14,ybot-33,'#fff',true);
+  // SRVs, recirc
+  {const o=f.nsrv>0;valve(110,120,false,o?1:0,o&&f.wsrv>0.5);L('SRVs',66,88,col.mute);L(f.nsrv?`${f.nsrv} open`:'all shut',66,106,f.nsrv?col.ink:col.mute,f.nsrv>0)}
+  {const run=f.ng>0.005;pumpG(120,440,13,Math.PI/2,ctl.rp?(run?(f.Wd>40?3:2):1):run?4:0,hdOf('mg'),'r');hot('rp',120,440,34,34);L('Recirc',100,435,col.mute,false,'right');L(run?`${(f.ng*100).toFixed(0)} %`:'off',100,453,col.ink,true,'right')}
+  // MSIVs either side of the containment wall, feed valve outside it
+  const pos=x=>x>0.999?'open':x<0.001?'shut':(x*100).toFixed(0)+' %';
+  valve(340,ys,false,s.ms[0],f.wst>0.5);hot('ms1',340,ys,32,28);valve(430,ys,false,s.ms[1],f.wst>0.5);hot('ms2',430,ys,32,28);
+  L('MSIV',340,ys+30,col.mute,false,'center');L(pos(s.ms[0]),340,ys+48,col.ink,true,'center');L('MSIV',430,ys+30,col.mute,false,'center');L(pos(s.ms[1]),430,ys+48,col.ink,true,'center');
+  L('Main steam',480,ys-34,col.mute,false,'center');L(`${f.wst.toFixed(0)} kg/s`,480,ys-16,col.ink,true,'center');
+  valve(455,yf,false,s.fv,f.fw-(f.wsu||0)>0.5,1,hdOf('fv'),'u');hot('fv',455,yf,32,26);
+  L('Feed',455,yf+30,col.mute,false,'center');L(`${f.fw.toFixed(0)} kg/s · ${(f.Tfw-273.15).toFixed(0)} °C`,455,yf+48,col.ink,true,'center');
+  // turbine valves, bypass, turbines, generator
+  valve(650,ys,false,s.sv,f.wt>0.5);hot('sv',650,ys,30,28);valve(690,ys,false,s.cv,f.wt>0.5,1,hdOf('cv'),'u');hot('cv',690,ys,32,30);
+  L('Stop · control',670,ys+30,col.mute,false,'center');L(`${pos(s.sv)} · ${(s.cv*100).toFixed(0)} %`,670,ys+48,col.ink,true,'center');
+  valve(750,280,true,s.bp,f.wb>0.5,1,hdOf('bp'),'r');hot('bp',750,280,28,32);L('Bypass',772,276,col.mute);L(`${pos(s.bp)}`+(f.wb>0.5?` · ${f.wb.toFixed(0)} kg/s`:''),772,294,col.ink,true);
+  solid(()=>{cx.moveTo(800,ys-16);cx.lineTo(900,ys-30);cx.lineTo(900,ys+30);cx.lineTo(800,ys+16);cx.closePath()},true);L('HP',850,ys+5,col.ink,false,'center');
+  solid(()=>{cx.moveTo(960,ys-46);cx.lineTo(1080,ys-22);cx.lineTo(1200,ys-46);cx.lineTo(1200,ys+46);cx.lineTo(1080,ys+22);cx.lineTo(960,ys+46);cx.closePath()},true);L('LP',1080,ys+5,col.ink,false,'center');
+  L(`${(f.spd*P.BWRSim.NR).toFixed(0)} rpm`,1210,ys-54,col.ink,true);
+  solid(()=>cx.roundRect(1260,ys-30,120,60,6),true);L('Gen.',1320,ys+5,col.ink,false,'center');
+  L('Generator',1320,ys+50,col.mute,false,'center');L(`${(f.Pgen/1e6).toFixed(0)} MWe`,1320,ys+68,col.ink,true,'center');L(s.tg.brk?'on the grid':s.tg.lock?'tripped':'breaker open',1320,ys+86,s.tg.brk?col.mute:col.acc,false,'center');
+  solid(()=>{cx.moveTo(966,ys+46);cx.lineTo(960,250);cx.moveTo(1194,ys+46);cx.lineTo(1200,250)},false);
+  // condenser and hotwell
+  solid(()=>cx.rect(960,250,240,170),true);L('Condenser',972,272,col.mute);L(`${(f.Pc/1e3).toFixed(1)} kPa · ${(f.Tc-273.15).toFixed(1)} °C`,972,290,f.Pc>25e3?col.acc:col.ink,true);
+  {const bx0=1000,bx1=1160,by0=306,by1=404;solid(()=>cx.roundRect(bx0,by0,bx1-bx0,by1-by0,20),false);cx.fillStyle=col.ink;for(let yy=by0+12;yy<by1-6;yy+=12)for(let xx=bx0+14;xx<bx1-8;xx+=14){cx.beginPath();cx.arc(xx+((yy/12)%2)*7,yy,1.6,0,7);cx.fill()}}
+  {const hT=420,hB=490,lv=hT+(hB-hT)*(1-clamp(f.hw,0,1));cx.fillStyle=col.water;cx.globalAlpha=.85;cx.beginPath();cx.roundRect(960,lv,240,hB-lv,[0,0,10,10]);cx.fill();cx.globalAlpha=1;
+   cx.lineWidth=2;cx.strokeStyle=col.ink;cx.beginPath();cx.roundRect(960,hT,240,hB-hT,[0,0,10,10]);cx.stroke();L('Hotwell',1210,450,col.mute);L(`${(f.hw*100).toFixed(0)} %`,1210,468,col.ink,true)}
+  L('Circulating water',1436,286,col.mute,false,'right');L(f.wcw>1?`${(f.wcw/1000).toFixed(1)} t/s`:'no flow',1436,370,col.ink,true,'right');
+  // condensate and feed: one straight run, right to left
+  {const run=f.cp,cf=f.wcp>0.5;pumpG(1060,ym,13,Math.PI,run?(cf?3:1):0);hot('cp',1060,ym,32,32);L('Cond. pump',1060,ym+34,col.mute,false,'center');L(run?(cf?`${f.wcp.toFixed(0)} kg/s`:'no flow'):'stopped',1060,ym+52,f.phi<0.999||run&&!cf?col.acc:col.ink,true,'center')}
+  const htr=(xc,lw,T,heat,name)=>{const lh=22;cx.fillStyle=col.panel;cx.fillRect(xc-lw/2,ym-lh/2,lw,lh);if(heat>0.01){cx.fillStyle=accA(0.15+0.55*heat);cx.fillRect(xc-lw/2,ym-lh/2,lw,lh)}
+   cx.strokeStyle=col.ink;cx.lineWidth=1.2;cx.beginPath();for(let i=1;i<4;i++){const xx=xc-lw/2+lw*i/4;cx.moveTo(xx,ym-lh/2+4);cx.lineTo(xx,ym+lh/2-4)}cx.stroke();cx.lineWidth=2;cx.strokeRect(xc-lw/2,ym-lh/2,lw,lh);
+   L(name,xc,ym+34,col.mute,false,'center');L(`${(T-273.15).toFixed(0)} °C`,xc,ym+52,col.ink,true,'center')};
+  htr(920,56,f.Tlp,clamp((f.Tlp-f.Thw)/90,0,1),'LP heater');
+  {const fl=f.fw>0.5,fpIdle=ctl.fp&&f.n<=0.001;pumpG(790,ym,15,Math.PI,f.n>0.001?(ctl.fp&&!s.fpt?(fl?3:2):4):fpIdle?1:0,hdOf('n'),'u');hot('fp',790,ym,36,36);L('Feed pump',790,ym+34,col.mute,false,'center');L(f.n>0.001?`${(f.n*100).toFixed(0)} % · ${(f.Pd/1e6).toFixed(2)} MPa`:s.fpt?'tripped':fpIdle?'started':'stopped',790,ym+52,s.fpt?col.acc:col.ink,true,'center')}
+  htr(670,64,f.Tfw,clamp((f.Tfw-THW)/170,0,1),'HP heater');
+  // ECCS and containment: pool and the ECCS summary
+  cx.fillStyle=col.water;cx.globalAlpha=.85;cx.beginPath();cx.roundRect(46,654,310,226,10);cx.fill();cx.globalAlpha=1;cx.lineWidth=2;cx.strokeStyle=col.ink;cx.beginPath();cx.roundRect(46,630,310,250,10);cx.stroke();
+  L('Suppression pool',60,678,'rgba(255,255,255,.92)');L(`${(f.Tp-273.15).toFixed(1)} °C`,60,696,'#fff',true);
+  solid(()=>cx.roundRect(405,630,125,250,6),true);L('ECCS',417,656,col.ink,true);
+  for(const [t,y] of [['RCIC',704],['HPCI',752],['RHR',800],['Core spray',848]]){draft(()=>cx.roundRect(417,y-14,101,30,4),true);L(t,427,y+5,col.mute)}
+ };
+// F: drawn by itself on the F display
+DSP.F.draw=(P,col)=>{const {pipe,valve,pumpG,lbl,solid,draft,hdOf,accA,f,s,ctl,hot,clamp,THW,BWRSim}=P;
+  const y1=660,y2=300,xR=1250,fl=f.fw>0.5,L=(t,x,y,c,b,a)=>{cx.textAlign=a||'left';lbl(t,x,y,c,b)};
+  const ov=(pts,c,w)=>{cx.save();cx.strokeStyle=c;cx.lineWidth=w||2.5;cx.beginPath();cx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)cx.lineTo(pts[i],pts[i+1]);cx.stroke();cx.restore()};
+  // pipes first
+  pipe([16,y1,xR,y1,xR,y2,200,y2],10);
+  pipe([230,y1,230,880,1320,880,1320,760],4);
+  const LX=416,LX2=446;pipe([LX,480,LX,y1-11],5);if(f.wsl>0.5)ov([LX,480,LX,y1-11],accA(.7));
+  pipe([1040,200,1040,y2-13],5);if(f.ws>0.5)ov([1040,200,1040,y2-13],accA(.7));
+  pipe([1050,y2+13,1050,520,LX2,520,LX2,y1-11],4);if(f.wdh>0.5)ov([1050,y2+13,1050,520,LX2,520,LX2,y1-11],col.water,2);
+  pipe([430,y1+11,430,y1+81],4);pipe([444,y1+92,760,y1+92,760,y1+5],4);if(f.wd>0.5)ov([444,y1+92,760,y1+92,760,y1+5],col.water,2);
+  pipe([790,800,856,800],5);if(f.wfd>0.1)ov([790,800,856,800],accA(.7));pipe([904,800,960,800],5);
+  pipe([1060,y1,1060,580,1110,580],5);
+  pipe([1320,560,1320,470],5);pipe([1350,600,1364,600],4);pipe([1350,640,1364,640],4);
+  cx.strokeStyle=col.mute;cx.lineWidth=2;cx.beginPath();cx.moveTo(880,y1+15);cx.lineTo(880,787);cx.stroke();
+  // condensate pump, polisher
+  {const run=f.cp,cf=f.wcp>0.5;pumpG(170,y1,13,0,run?(cf?3:1):0);hot('cp',170,y1,32,32);
+   L('Cond. pump',170,y1-40,col.mute,false,'center');L(run?(cf?`${f.wcp.toFixed(0)} kg/s`:'no flow'):'stopped',170,y1-22,f.phi<0.999||run&&!cf?col.acc:col.ink,true,'center')}
+  solid(()=>cx.roundRect(274,y1-10,52,20,4),true);L('Polisher',300,y1-40,col.mute,false,'center');L(`${(f.Pcd/1e6).toFixed(2)} MPa`,300,y1-22,col.ink,true,'center');
+  // heaters: shell tinted by its heating
+  const shell=(xc,yc,w,h,heat)=>{cx.fillStyle=col.panel;cx.fillRect(xc-w/2,yc-h/2,w,h);if(heat>0.01){cx.fillStyle=accA(0.15+0.55*heat);cx.fillRect(xc-w/2,yc-h/2,w,h)}
+    cx.strokeStyle=col.ink;cx.lineWidth=1.2;cx.beginPath();for(let i=1;i<4;i++){const xx=xc-w/2+w*i/4;cx.moveTo(xx,yc-h/2+4);cx.lineTo(xx,yc+h/2-4)}cx.stroke();cx.lineWidth=2;cx.strokeRect(xc-w/2,yc-h/2,w,h)};
+  shell(430,y1,56,22,clamp((f.Tlp-f.Thw)/90,0,1));
+  L(`LP heater 1 · shell ${(f.LL*100).toFixed(0)} %`,470,y1+34,f.LL>0.6?col.acc:col.mute);L(`${(f.Tlp-273.15).toFixed(0)} °C`+(f.psl?` · ${(f.psl/1e6).toFixed(2)} MPa`:''),470,y1+52,col.ink,true);
+  for(const [x,t] of [[560,'LP heater 2'],[680,'LP heater 3']]){draft(()=>cx.rect(x-28,y1-11,56,22),true);L(t,x,y1-22,col.mute,false,'center')}
+  shell(1040,y2,60,26,clamp((f.Tfw-THW)/170,0,1));
+  L(`HP heater 1 · ${(f.LH*100).toFixed(0)} %`,1068,y2+36,f.LH>0.6?col.acc:col.mute);L(`${(f.Tfw-273.15).toFixed(0)} °C`+(f.ps?` · ${(f.ps/1e6).toFixed(2)} MPa`:''),1068,y2+54,col.ink,true);
+  draft(()=>cx.rect(830,y2-13,60,26),true);L('HP heater 2',860,y2+36,col.mute,false,'center');
+  // extraction valves (hand)
+  valve(LX,605,true,f.exl,f.wsl>0.5,1,'H','r');hot('exl',LX,605,28,32);L('LP extraction',LX-16,601,col.mute,false,'right');L(`${(f.exl*100).toFixed(0)} %`,LX-16,619,col.ink,true,'right');
+  valve(1040,240,true,f.ext,f.ws>0.5,1,'H','r');hot('ext',1040,240,28,32);L('Extraction',1024,236,col.mute,false,'right');L(`${(f.ext*100).toFixed(0)} %`,1024,254,col.ink,true,'right');
+  // drains: HP cascade to LP, drain tank, pump, valve
+  valve(750,520,false,s.xdh,f.wdh>0.5,1,hdOf('hdv'),'u');hot('hdv',750,520,32,28);L('HP drain',750,550,col.mute,false,'center');L(`${(s.xdh*100).toFixed(0)} %`+(f.wdh>0.5?` · ${f.wdh.toFixed(0)} kg/s`:''),750,568,col.ink,true,'center');
+  {const tw=28,th=22,yd=y1+92;cx.fillStyle=col.panel;cx.fillRect(430-tw/2,yd-th/2,tw,th);cx.fillStyle=col.water;cx.globalAlpha=.85;const hl=th*clamp(f.LL,0,1);cx.fillRect(430-tw/2,yd+th/2-hl,tw,hl);cx.globalAlpha=1;
+   cx.lineWidth=2;cx.strokeStyle=col.ink;cx.strokeRect(430-tw/2,yd-th/2,tw,th);L('Drain tank',410,yd+5,col.mute,false,'right');
+   const on=f.hdp,df=f.wd>0.5;pumpG(520,yd,8,0,on?(df?3:1):0);hot('hdp',520,yd,24,24);
+   valve(600,yd,false,s.xdl,df,1,hdOf('ldv'),'u');hot('ldv',600,yd,30,28);L('LP drain',600,yd+30,col.mute,false,'center');L(`${(s.xdl*100).toFixed(0)} %`,600,yd+48,col.ink,true,'center')}
+  // feed pump on the straight run, its turbine below on the shaft
+  {const fpIdle=ctl.fp&&f.n<=0.001;pumpG(880,y1,15,0,f.n>0.001?(ctl.fp&&!s.fpt?(fl?3:2):4):fpIdle?1:0,hdOf('n'),'u');hot('fp',880,y1,36,36);
+   L('Feed pump',862,y1-58,col.mute,false,'right');L(f.n>0.001?`${(f.n*100).toFixed(0)} %`:s.fpt?'tripped':'stopped',862,y1-40,col.ink,true,'right');if(f.n>0.001)L(`${(f.Pd/1e6).toFixed(2)} MPa`,862,y1-22,col.ink,true,'right');
+   const dr=f.wfd>0.1;cx.beginPath();cx.moveTo(856,793);cx.lineTo(904,787);cx.lineTo(904,813);cx.lineTo(856,807);cx.closePath();cx.fillStyle=col.panel;cx.fill();cx.lineWidth=2;cx.strokeStyle=dr?col.acc:col.ink;cx.stroke();
+   cx.font='11px Geist,system-ui,sans-serif';cx.fillStyle=col.mute;cx.textAlign='center';cx.fillText('FPT',880,804);
+   const cap=BWRSim.fptCap(f.Pl,f.Pc,BWRSim.WFD),a=cap>0?clamp(f.wfd/cap,0,1):0;valve(825,800,false,a,dr);
+   L(`Drive steam ${(a*100).toFixed(0)} %`,825,834,col.mute,false,'center');L(dr?`${f.wfd.toFixed(1)} kg/s`:'none',825,852,dr?col.ink:col.mute,true,'center')}
+  // min-flow
+  valve(1060,620,true,s.xr,f.wr>0.5,1,hdOf('rv'),'r');hot('rv',1060,620,28,32);L('Min-flow',1044,616,col.mute,false,'right');L(f.wr>0.5?`${(s.xr*100).toFixed(0)} % · ${f.wr.toFixed(0)} kg/s`:'shut',1044,634,f.wr>0.5?col.ink:col.mute,f.wr>0.5,'right');
+  // condensate storage tank, makeup and reject
+  {const x0=1290,y0=560,w=60,h=200,tl=y0+h*(1-clamp(f.cst,0,1));cx.fillStyle=col.panel;cx.fillRect(x0,y0,w,h);cx.fillStyle=col.water;cx.globalAlpha=.85;cx.beginPath();cx.roundRect(x0,tl,w,y0+h-tl,[0,0,6,6]);cx.fill();cx.globalAlpha=1;
+   cx.lineWidth=2;cx.strokeStyle=col.ink;cx.beginPath();cx.roundRect(x0,y0,w,h,6);cx.stroke();L('CST',x0+8,y0+20,col.mute);L(`${(f.cst*100).toFixed(0)} %`,x0+8,y0+38,col.ink,true);
+   const mu=f.wmu>0.5,rj=f.wrj>0.5;valve(1320,515,true,s.xmu,mu,1,hdOf('mu'),'r');hot('mu',1320,515,28,32);L('Makeup',1342,511,col.mute);L(mu?`${f.wmu.toFixed(0)} kg/s`:'shut',1342,529,mu?col.ink:col.mute,mu);
+   valve(1320,820,true,s.xrj,rj,1,hdOf('rj'),'r');hot('rj',1320,820,28,32);L('Reject',1342,816,col.mute);L(rj?`${f.wrj.toFixed(0)} kg/s`:'shut',1342,834,rj?col.ink:col.mute,rj)}
+  // off-page connectors
+  tag('T',16,y1,'r','Hotwell','out');
+  tag('R',200,y2,'l','Reactor','out',`${f.fw.toFixed(0)} kg/s · ${(f.Tfw-273.15).toFixed(0)} °C`);
+  tag('T',LX,480,'d','LP extraction','in');
+  tag('T',1040,200,'d','HP extraction','in');
+  tag('T',790,800,'r','Main steam','in');
+  tag('T',960,800,'r','Condenser','out');
+  tag('T',1110,580,'r','Condenser','out');
+  tag('T',1320,470,'u','Hotwell','out');
+  tag('R',1364,600,'r','CRD pump','out');
+  tag('E',1364,640,'r','RCIC','out');
+ };
+// E: drawn by itself on the E display
+DSP.E.draw=(P,col)=>{const {pipe,valve,pumpG,lbl,solid,draft,dpipe,accA,f,d,s,hot,clamp}=P;
+  const L=(t,x,y,c,b,a)=>{cx.textAlign=a||'left';lbl(t,x,y,c,b)};
+  const dv=(x,y,v)=>draft(()=>{const w=11,h=8;if(v){cx.moveTo(x-h,y-w);cx.lineTo(x+h,y-w);cx.lineTo(x-h,y+w);cx.lineTo(x+h,y+w)}else{cx.moveTo(x-w,y-h);cx.lineTo(x+w,y+h);cx.lineTo(x+w,y-h);cx.lineTo(x-w,y+h)}cx.closePath()},true);
+  const dp=(x,y,r)=>{draft(()=>cx.arc(x,y,r,0,7),true);draft(()=>{cx.moveTo(x+r*0.66,y);cx.lineTo(x-r*0.4,y-r*0.53);cx.lineTo(x-r*0.4,y+r*0.53);cx.closePath()},false)};
+  const dt=(x,y)=>draft(()=>{cx.moveTo(x,y-8);cx.lineTo(x+56,y-16);cx.lineTo(x+56,y+16);cx.lineTo(x,y+8);cx.closePath()},true);
+  const ML=(t,x,y,a)=>L(t,x,y,col.mute,false,a);
+  // drywell
+  cx.save();cx.setLineDash([2,5]);cx.lineWidth=2;cx.strokeStyle=col.mute;cx.beginPath();cx.roundRect(20,20,500,580,14);cx.stroke();cx.restore();ML('Drywell',32,40);
+  // pipes: SRV discharge (modelled); RCIC, HPCI, RHR, core spray (layout draft)
+  pipe([206,120,100,120,100,690],7);
+  dpipe([334,130,1000,130,1000,190],6);dpipe([620,130,620,190],6);
+  dpipe([620,190,620,244],6);dpipe([1000,190,1000,244],6);
+  dpipe([650,282,650,670],5);dpipe([1030,282,1030,670],5);
+  dpipe([728,260,840,260],6);dpipe([1108,260,1220,260],6);
+  dpipe([710,276,710,670],5);dpipe([1090,276,1090,670],5);
+  dpipe([830,330,710,330],5);dpipe([1210,330,1090,330],5);
+  dpipe([1160,575,1160,670],5);dpipe([1176,560,1240,560],5);dpipe([1320,560,1380,560],5);dpipe([1280,580,1280,670],5);
+  dpipe([1230,455,1230,500,1140,500,1140,670],5);dpipe([1246,440,1380,440],5);
+  // pool (modelled), with pool cooling
+  cx.fillStyle=col.water;cx.globalAlpha=.85;cx.beginPath();cx.roundRect(30,676,1300,214,10);cx.fill();cx.globalAlpha=1;cx.lineWidth=2;cx.strokeStyle=col.ink;cx.beginPath();cx.roundRect(30,662,1300,228,10);cx.stroke();
+  L('Suppression pool',44,702,'rgba(255,255,255,.92)');L(`${(f.Tp-273.15).toFixed(1)} °C`,44,720,'#fff',true);
+  {const bx=44,bw=124,by=850;cx.beginPath();cx.roundRect(bx,by,bw,24,4);cx.fillStyle=f.pc?col.ink:col.panel;cx.fill();cx.lineWidth=2;cx.strokeStyle=col.ink;cx.stroke();
+   cx.textAlign='center';cx.font='12px Geist,system-ui,sans-serif';cx.fillStyle=f.pc?col.panel:col.ink;cx.fillText(f.pc?'Pool cooling on':'Pool cooling off',bx+bw/2,by+16);hot('pc',bx+bw/2,by+12,bw+6,30)}
+  // vessel (summary; its own display has the detail)
+  {const x0=206,x1=334,yt=60,yb=560,H=21,Y=z=>yb-z/H*(yb-yt),ly=Y(clamp(d.level,0,H));
+   cx.save();cx.beginPath();cx.roundRect(x0,yt,x1-x0,yb-yt,44);cx.clip();cx.fillStyle=col.steam;cx.fillRect(x0,yt,x1-x0,yb-yt);cx.fillStyle=col.water;cx.fillRect(x0,ly,x1-x0,yb-ly);cx.restore();
+   cx.beginPath();cx.roundRect(x0,yt,x1-x0,yb-yt,44);cx.lineWidth=3;cx.strokeStyle=col.ink;cx.stroke();
+   L('Reactor',x0+14,yt+40,col.mute);L(`${(d.P/1e6).toFixed(3)} MPa`,x0+14,yt+58,col.acc,true);L(`${d.level.toFixed(2)} m`,x0+14,ly+22,'#fff',true)}
+  valve(140,120,false,f.nsrv>0?1:0,f.nsrv>0&&f.wsrv>0.5);ML('SRVs',140,96,'center');L(f.nsrv?`${f.nsrv} open`:'all shut',112,150,f.nsrv?col.ink:col.mute,f.nsrv>0);
+  // RCIC
+  dv(420,130,false);dv(560,130,false);dv(620,190,true);dt(664,260);dp(720,260,12);dv(780,260,false);dv(770,330,false);dv(710,500,true);
+  ML('RCIC',620,212,'right');ML('Isolation',420,160,'center');ML('Isolation',560,160,'center');ML('Turbine',692,300,'center');ML('Injection',780,240,'center');
+  // HPCI
+  dv(1000,190,true);dt(1044,260);dp(1100,260,12);dv(1160,260,false);dv(1150,330,false);dv(1090,500,true);
+  ML('HPCI',1000,212,'right');ML('Turbine',1072,300,'center');ML('Injection',1160,240,'center');
+  // core spray and RHR
+  dp(1230,440,12);ML('Core spray',1230,416,'center');
+  dp(1160,560,12);draft(()=>cx.roundRect(1240,540,80,40,4),true);ML('RHR HX',1280,565,'center');ML('RHR',1160,536,'center');
+  // turbines face the steam line: steam in at the narrow end
+  cx.save();cx.strokeStyle=col.mute;cx.setLineDash([3,3]);cx.lineWidth=1.5;cx.beginPath();cx.moveTo(620,244);cx.lineTo(664,252);cx.moveTo(1000,244);cx.lineTo(1044,252);cx.stroke();cx.restore();
+  // off-page connectors
+  tag('F',840,260,'r','Feed line','out');tag('F',830,330,'l','CST','in');
+  tag('F',1220,260,'r','Feed line','out');tag('F',1210,330,'l','CST','in');
+  tag('R',1380,440,'r','Reactor','out');tag('R',1380,560,'r','Reactor','out');
+ };
+DSP.R.clip=G=>[[0,0,G.xc+24,G.yf+70],[0,G.yf+70,550,G.Hc],[550,G.Hc-150,600,G.Hc-55],[G.xc+24,0,G.xfv+46,G.yf+70],[G.xfv+46,G.yf+10,G.xfv+58,G.yf+60]];
+DSP.R.post=(G,col,P)=>{const x=G.xfv+46;
+  cx.fillStyle=col.panel;cx.fillRect(518,G.ysu+20,150,15);
+  cx.save();cx.beginPath();cx.rect(G.xc-6,G.yf+60,14,G.Hc);cx.clip();cx.setLineDash([2,5]);cx.lineWidth=2;cx.strokeStyle=col.mute;cx.beginPath();cx.roundRect(6,G.yt-28,G.xc-6,G.Hc-G.yt+22,14);cx.stroke();cx.restore();
+  tag('T',x,G.ys,'r','Turbine','out');
+  tag('F',x,G.yf,'l','Condensate and feed','in');
+  cx.textAlign='center';P.lbl('Main steam',(G.xm2+G.xb)/2,G.ys-34,col.mute);P.lbl(`${P.f.wst.toFixed(0)} kg/s`,(G.xm2+G.xb)/2,G.ys-16,col.ink,true);
+  cx.textAlign='left';P.lbl('Dashed grey: layout draft, not modelled.',G.xc+20,18,col.mute)};
+DSP.T.clip=G=>[[1138,0,2600,G.ys+30],[1280,G.ys+30,2600,500],[1560,500,1836,640],[1858,500,2600,680]];
+DSP.T.post=(G,col,P)=>{
+  cx.fillStyle=col.panel;cx.fillRect(G.hwX0-8,G.hwT-26,7,22);P.pipe([2000,G.hwB,2000,742],5);
+  tag('R',1142,G.ys,'r','Reactor','out');
+  tag('F',G.xd,G.ys+30,'d','Feed pump turbine','out');
+  tag('F',1560,G.yhm,'l','HP heater','out');
+  tag('F',G.xle,640,'d','LP heater','out');
+  tag('F',2000,742,'u','Min-flow','in');
+  tag('F',G.hwX0+24,680,'d','Condensate and feed','out');
+  tag('F',G.hwX1+24,680,'u','Makeup','in');
+  cx.textAlign='left';P.lbl('Dashed grey: layout draft, not modelled.',1148,18,col.mute)};
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 const drawVessel=dtReal=>{
-  if(!s||s.d.err)return;HS={};
-  const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1,W=r.width,Hc=r.height;if(!W)return;
-  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(Hc*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(Hc*dpr)}
-  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,Hc);
-  const col={ink:css('--ink'),mute:css('--mute'),water:css('--water'),water2:css('--water2'),steam:css('--steam'),metal:css('--metal'),acc:css('--acc'),rule:css('--rule'),panel:css('--panel')};
+  if(!s||s.d.err)return;HS={};LINKS=[];
+  const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1,cw=r.width,ch=r.height;if(!cw)return;
+  if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,cw,ch);
+  // this display's sheet (W × Hc), scaled to fit and centred
+  const D=DSP[disp],k=Math.min(cw/LW,ch/LH),W=D.W||LW,Hc=LH;VT={k,ox:(cw-LW*k)/2,tx:D.tx||0,ty:D.ty||0,clip:null};
+  cx.setTransform(dpr*k,0,0,dpr*k,dpr*(VT.ox-VT.tx*k),-dpr*VT.ty*k);
+  const col={ink:css('--ink'),mute:css('--mute'),water:css('--water'),water2:css('--water2'),steam:css('--steam'),metal:css('--metal'),acc:css('--acc'),rule:css('--rule'),panel:css('--panel')};TC=col;
   // the accent at opacity a (css() gives rgb(r, g, b))
   const accA=a=>col.acc.replace(/^rgba?\(([^,]+),([^,]+),([^,)]+).*$/,`rgba($1,$2,$3,${a})`);
   const d=s.d,f=s.f,degC=T=>(T-273.15).toFixed(1)+' °C';
@@ -935,6 +1202,11 @@ const drawVessel=dtReal=>{
   const solid=(fn,fill)=>{cx.save();cx.lineWidth=2;cx.strokeStyle=col.ink;cx.beginPath();fn();if(fill){cx.fillStyle=col.panel;cx.fill()}cx.stroke();cx.restore()};
   const draft=(fn,fill)=>{cx.save();cx.setLineDash([5,4]);cx.lineWidth=1.5;cx.strokeStyle=col.mute;cx.beginPath();fn();if(fill){cx.fillStyle=col.panel;cx.fill()}cx.stroke();cx.restore()};
   const dpipe=(pts,w)=>{cx.save();cx.globalAlpha=0.45;pipe(pts,w);cx.restore()};
+  const P={pipe,valve,pumpG,lbl,solid,draft,dpipe,hdOf,accA,f,d,s,ctl,hot,Y,Z,degC,clamp,THW,BWRSim,QC};
+  if(D.draw){D.draw(P,col);placeHot();return}
+  // R and T: the whole-plant layout, clipped to the display's part (G: the geometry its clip and connectors use)
+  const G={W,Hc,yt,yb,ys,yf,yby,yct,hwT,hwB,hwT0,hwB0,hwX0,hwX1,xr,xd,xF0,xe,xle,xfv,xc,xm2,xb,yh0,yh1,yhm,ymf,ysu,yle,yT0,yMu,yRj,xT0,xrj0,xmu0,ydv,ycw1:hwT-56,ycw2:hwT-26,yA,yV,x1,x0};
+  VT.clip=D.clip(G);cx.save();cx.beginPath();for(const q of VT.clip)cx.rect(q[0],q[1],q[2]-q[0],q[3]-q[1]);cx.clip();
   // pipes first, the vessel drawn over their ends
   pipe([x1-6,ys,xh0+2,ys],14);
   {
@@ -1268,6 +1540,7 @@ const drawVessel=dtReal=>{
    cx.strokeStyle=fl?col.acc:col.metal;cx.lineWidth=3;cx.beginPath();cx.moveTo(hx,yt);cx.lineTo(hx,hy);cx.lineTo(hx+40,hy);cx.stroke();
    valve(hx+20,hy,false,f.hv?1:0,fl);cx.textAlign='left';
    lbl(f.hv?'Head vent open':'Head vent shut',hx+46,hy+5,f.hv?col.ink:col.mute);hot('hv',hx+20,hy,30,26)}
+  cx.restore();D.post(G,col,P);
   placeHot();
 };
 
@@ -1277,7 +1550,7 @@ const frame=now=>{
   const dtr=Math.min(100,now-last);last=now;
   if(running&&!halted){acc+=dtr/1000*speed;const dt=ctl_dt(),n=Math.floor(acc/dt)*dt;if(n>0){physTick(Math.min(n,dt*1200));acc=Math.min(acc-n,dt)}}
   drawVessel(running?dtr:0);
-  if(now-lastChart>150){lastChart=now;syncAuto();updText();drawRec()}
+  if(now-lastChart>150){lastChart=now;syncAuto();syncTabs();updText();drawRec()}
   requestAnimationFrame(frame);
 };
 readCtl();$('scHot').click();

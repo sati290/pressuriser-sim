@@ -606,7 +606,11 @@ air: `d.P` is the total, `d.ps`, `d.pa`, `d.Ma`; `u.hv` head vent. `API` 15.
 
 ## Plant layout
 
-The mimic draws the whole plant, one of each component (no redundant trains). It spans the page width with
+The mimic draws the whole plant, one of each component (no redundant trains), on five displays: an
+overview and one per system (Reactor, Turbine, Condensate and feed, ECCS and containment), on tabs and
+joined by off-page connector tags (docs/mimic-controls.md, "Displays"). The list below is the whole-plant
+layout that the Reactor and Turbine displays show their parts of; Condensate and feed is laid out on its
+own, as one straight run. It spans the page width with
 the controls below it; the canvas is at least 1180 px wide and scrolls sideways on smaller screens (phones:
 use landscape). There is no separate phone layout. Solid parts are modelled; dashed grey parts are layout only (docs/roadmap.md orders what is left).
 
