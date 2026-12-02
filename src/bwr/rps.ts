@@ -34,11 +34,14 @@ const inHgVac=(x:number)=>101325-x*3386.39;
 //  HPCI (hpci.ts): the same initiation, L8, turbine and high flow trips, the L8 trip self-clearing in the same
 //  way; isolation on low steam supply pressure 100 psig; suction transfer to the pool on a low CST level (5 %)
 //  or a high pool level (+0.18 m, 7 in), which opens the pool suction and then shuts the CST suction.
+//  High drywell pressure 2 psig (containment.ts; a break inside the drywell): scram, HPCI initiation and LPCI
+//  initiation (BWR/4: RCIC starts on level only; the drywell signal's other isolations are of systems not
+//  modelled). Not bypassed in any mode; it resets once the drywell is back below 2 psig.
 //  RHR (rhr.ts): LPCI initiation on low-low-low level L1 (starts the pump, lines it up to the vessel from
 //  the pool; the injection valve opens below its pressure permissive); shutdown cooling isolation (holds its
 //  suction valve shut) on low level L3. Both need a reset. Above 135 psig the shutdown cooling suction is
 //  held shut by an interlock (rhr.ts; not latched, as it is at power).
-const SP=Object.freeze({icP:psig(60),hpP:psig(100),P:psig(1045),aprmRun:1.20,aprmSU:0.15,ms:0.9,sv:0.9,fsp:0.30,vacScram:inHgVac(23),
+const SP=Object.freeze({dw:psig(2),icP:psig(60),hpP:psig(100),P:psig(1045),aprmRun:1.20,aprmSU:0.15,ms:0.9,sv:0.9,fsp:0.30,vacScram:inHgVac(23),
   plow:psig(850),wHigh:1.40,vacIso:inHgVac(7),vacTurb:inHgVac(22.5),ovsp:1.10,vacBP:inHgVac(7),tdW:3,L3:LV.L3,L2:LV.L2,L1:LV.L1,L8:LV.L8});
 const MODES=['shutdown','startup','run'];
 // Trip list: key, group (scram | iso | turb | fwp), text for the log and the annunciator, the modes it is
@@ -48,9 +51,9 @@ type Group='scram'|'iso'|'turb'|'fwp'|'ric'|'rct'|'rtt'|'rci'|'hpi'|'hpt'|'htt'|
 // positions, first-stage pressure fraction fsp, shaft speed spd, power–load unbalance plu, header Pl and condenser Pc
 // pressures, steam flow fraction wst, ics, hps RCIC and HPCI pumps turning without suction, cst CST fraction full,
 // Lp pool level above normal (m), icot, hpot RCIC and HPCI overspeed trips acting, icw, hpw their steam line flows
-// (fraction of rated steam flow); mode is set by rpsCheck
+// (fraction of rated steam flow), Pdw drywell pressure (Pa abs); mode is set by rpsCheck
 type Signals={P:number,lin:number,aprm:number,ms:number,sv:number,fsp:number,spd:number,plu:boolean,Pl:number,Pc:number,wst:number,ics?:boolean,
-  hps?:boolean,cst?:number,Lp?:number,icot?:boolean,hpot?:boolean,icw?:number,hpw?:number,mode?:string};
+  hps?:boolean,cst?:number,Lp?:number,icot?:boolean,hpot?:boolean,icw?:number,hpw?:number,Pdw?:number,mode?:string};
 // d: time delay (s): the signal must stay in that long before the trip fires
 type Trip={k:string,g:Group,t:string,m?:string[],d?:number,f:(g:Signals)=>boolean};
 const TRIPS:Trip[]=[
@@ -62,6 +65,7 @@ const TRIPS:Trip[]=[
   {k:'tcv',g:'scram',t:'Turbine control valve fast closure',f:(g:Signals)=>!!g.plu&&g.fsp>SP.fsp},
   {k:'vac',g:'scram',t:'Condenser low vacuum',m:['run'],f:(g:Signals)=>g.Pc>SP.vacScram},
   {k:'mode',g:'scram',t:'Mode switch in Shutdown',m:['shutdown'],f:()=>true},
+  {k:'dw',g:'scram',t:'Drywell high pressure',f:(g:Signals)=>(g.Pdw||0)>SP.dw},
   {k:'L2',g:'iso',t:'Reactor low-low level (L2)',f:(g:Signals)=>g.lin<SP.L2},
   {k:'plow',g:'iso',t:'Main steam line low pressure',m:['run'],f:(g:Signals)=>g.Pl<SP.plow},
   {k:'wHigh',g:'iso',t:'Main steam line high flow',f:(g:Signals)=>g.wst>SP.wHigh},
@@ -77,6 +81,7 @@ const TRIPS:Trip[]=[
   {k:'icP',g:'rci',t:'RCIC low steam pressure: isolation',f:(g:Signals)=>g.P<SP.icP},
   {k:'icW',g:'rci',t:'RCIC steam line high flow: isolation',d:3,f:(g:Signals)=>(g.icw||0)>SP.tdW},
   {k:'L2h',g:'hpi',t:'Reactor low-low level (L2): HPCI initiation',f:(g:Signals)=>g.lin<SP.L2},
+  {k:'dwh',g:'hpi',t:'Drywell high pressure: HPCI initiation',f:(g:Signals)=>(g.Pdw||0)>SP.dw},
   {k:'L8h',g:'hpt',t:'Reactor high level (L8): HPCI trip',f:(g:Signals)=>g.lin>SP.L8},
   {k:'hpO',g:'htt',t:'HPCI turbine overspeed',f:(g:Signals)=>!!g.hpot},
   {k:'hpS',g:'htt',t:'HPCI low pump suction pressure',f:(g:Signals)=>!!g.hps},
@@ -85,6 +90,7 @@ const TRIPS:Trip[]=[
   {k:'hpC',g:'hpx',t:'CST low level: HPCI suction to the pool',f:(g:Signals)=>g.cst!=null&&g.cst<CXF},
   {k:'hpL',g:'hpx',t:'Pool high level: HPCI suction to the pool',f:(g:Signals)=>g.Lp!=null&&g.Lp>PXF},
   {k:'L1l',g:'lpi',t:'Reactor low-low-low level (L1): LPCI initiation',f:(g:Signals)=>g.lin<SP.L1},
+  {k:'dwl',g:'lpi',t:'Drywell high pressure: LPCI initiation',f:(g:Signals)=>(g.Pdw||0)>SP.dw},
   {k:'sdL',g:'rso',t:'Reactor low level (L3): shutdown cooling isolation',f:(g:Signals)=>g.lin<SP.L3}];
 const GROUP:Record<Group,string>={scram:'Scram',iso:'MSIV isolation',turb:'Turbine trip',fwp:'Feed pump trip',ric:'RCIC initiation',rct:'RCIC trip',rtt:'RCIC turbine trip',rci:'RCIC isolation',
   hpi:'HPCI initiation',hpt:'HPCI trip',htt:'HPCI turbine trip',hpo:'HPCI isolation',hpx:'HPCI suction transfer',lpi:'LPCI initiation',rso:'Shutdown cooling isolation'};

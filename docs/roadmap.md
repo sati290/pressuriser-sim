@@ -39,6 +39,7 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 | 18 | HPCI: the RCIC machine at 5000 gpm, its own isolation (100 psig), L2/L8 logic, suction transfer to the pool | `src/bwr/hpci.ts` |
 | 19 | RHR: one pump and heat exchanger with service water; pool cooling, shutdown cooling (135 psig interlock, L3 isolation), LPCI (L1 start, 450 psig permissive) | `src/bwr/rhr.ts` |
 | 20 | RCIC and HPCI turbine dynamics: shaft inertia, governor valve and trip and throttle valve; overspeed and steam line high flow trips; governor failure and steam line break events | `src/bwr/rcic.ts`, `src/bwr/rps.ts` |
+| 21 | Containment: drywell, vents, wetwell air space; high drywell pressure scram and HPCI/LPCI start; recirculation line break (3 in, 6 in, double-ended) and main steam line break events | `src/bwr/containment.ts`, `src/bwr/steam.ts` |
 | 15 | Turbine and generator, basic: HP and LP turbines with Stodola stages, pass-through MSR, shaft, breaker, EHC speed/load channel | `src/bwr/turbine.ts` |
 
 Outside the numbered steps: startup feed valve with its own single-element level controller, pump heat
@@ -66,7 +67,8 @@ Gland seal steam and its condenser, main steam drains to the condenser (warm-up)
 Each small, picked as scenarios need them.
 
 ### Deferred: emergency cooling
-Core spray, ADS, isolation condenser. Protection, the CST and the suppression pool exist for them to start on and pump from.
+Core spray, ADS, isolation condenser. Large-break recovery needs core spray and LPCI together, the jet pumps' two-thirds-core reflood and fuel
+temperatures (the model stops at the top of the fuel); ADS needs its timer on L1 plus high drywell pressure and the SRVs it opens. Protection, the CST and the suppression pool exist for them to start on and pump from.
 
 ## Still open
 
