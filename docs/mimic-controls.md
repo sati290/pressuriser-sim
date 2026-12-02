@@ -22,16 +22,19 @@ The split into displays has its own approved canvas: https://claude.ai/artifact/
   only navigates: its valves and pumps have no click zones (their faceplates are on their own display), so
   no click zone lies inside another. No line crosses another.
 - Reactor and Turbine are the whole-plant drawing cut to their part. Condensate and feed has its own layout:
-  one straight run with the feed pump on it. ECCS and containment: SRVs, pool and RCIC solid (inboard and
+  one straight run with the feed pump on it. ECCS and containment: SRVs, pool, RCIC and HPCI solid (inboard and
   outboard steam isolation valves, steam supply valve, turbine, pump with its speed, injection valve to the
-  feed line, min-flow valve to the pool, CST and pool suction valves); HPCI, RHR and core spray a layout
-  draft (dashed). The Reactor display shows the RCIC steam branch off the main steam line with both isolation
-  valves either side of the containment wall and its tag outside containment, and the RCIC injection into the
-  feed line. The overview's ECCS box has a small RCIC graphic: turbine (orange while steam drives it), pump,
-  injection valve open or shut, and the injection flow, or standby, tripped or isolated.
-- RCIC faceplates: the on/off valves have Close / Open (title tag "Isolated" on the isolation valves while
-  the low steam pressure isolation is in, "Tripped" on the steam supply valve while a trip holds it shut);
-  the pump's faceplate sets the turbine speed demand with M/A (A: RCIC flow control); the min-flow valve is
+  feed line, min-flow valve to the pool, CST and pool suction valves; HPCI right of RCIC, its steam line
+  above RCIC's, its isolation valve labels above the line); RHR and core spray a layout draft (dashed). The
+  Reactor display shows the RCIC and HPCI steam branches off the main steam line (HPCI's above, its riser
+  nearer the vessel, so they don't cross) with both isolation valves either side of the containment wall and
+  their tags outside containment, and their injection into the feed line. The overview's ECCS box has a small
+  RCIC and a small HPCI graphic: turbine (orange while steam drives it), pump, injection valve open or shut,
+  and the injection flow, or standby, tripped or isolated.
+- RCIC and HPCI faceplates: the on/off valves have Close / Open (title tag "Isolated" on the isolation valves
+  while the low steam pressure isolation is in, "Tripped" on the steam supply valve while a trip holds it
+  shut, "Transferred" on HPCI's CST suction valve while the suction transfer holds it shut); the pump's
+  faceplate sets the turbine speed demand with M/A (A: RCIC or HPCI flow control); the min-flow valve is
   modulating with M/A. The design is on the RCIC canvas: https://claude.ai/artifact/2eHfot6yRxWZnuQxL7ZAT7.
 - Changing display closes the open faceplate; pinned ones stay pinned and show again on a display that has
   their item.

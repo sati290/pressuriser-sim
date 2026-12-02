@@ -21,11 +21,12 @@ re-exports what the page and tests use (so they import `src/bwr/sim.ts` only):
 | `src/bwr/pumps.ts` | Pump heat: shaft power curves (`pump`, `shaft`), temperature rise of the pumped water (`rise`, `beta`), feed pump turbine drive steam (`fptDrop`, `fptCap`); used by src/bwr/feed.ts, src/bwr/recirc.ts and src/bwr/sim.ts | none (`Pfp`, the feed pump's last shaft power, is on the plant state) |
 | `src/bwr/vessel.ts` (end) | Vessel steel (`steelStep`), level instruments (`IZ`, `LV`, `toIn`, `fromIn`), bulk-flash void clearance `TAUF` | `Ts`, `Mbf` |
 | `src/bwr/containment.ts` | Suppression pool (`poolStep`, `poolLevel`, limits `PLIM`) | `pool {M, T}` |
-| `src/bwr/rcic.ts` | Reactor core isolation cooling: turbine and governor (`drop`, `icStep`), pump (`flows`, `suction`), on/off valves (`rcicSwitch`, `protect`), injected water (`hInj`, `uInj`) | `ic {sw, x, xm, n, lo}` |
+| `src/bwr/rcic.ts` | Reactor core isolation cooling: turbine and governor (`drop`, `icStep`), pump (`flows`, `suction`), on/off valves (`rcicSwitch`, `protect`), injected water (`hInj`, `uInj`); the turbine-pump model takes a spec (`Spec`, `tdStep`), RCIC's by default | `ic {sw, x, xm, n, lo}` |
+| `src/bwr/hpci.ts` | High pressure coolant injection: its spec `HPCI` on the RCIC model, the suction transfer (`hpProtect`) | `hp {sw, x, xm, n, lo}` |
 | `src/bwr/rps.ts` | Reactor protection: trip list `TRIPS` with setpoints `SP`, mode switch (`rpsMode`), `rpsCheck` (latch and log), `rpsReset`, bypass valve interlock `bpBlock` | `rps {mode, lat, log, off}` |
 
 `step()` runs the systems in this order on the start-of-step state: generator breaker trips and the turbine's
-power–load unbalance (src/bwr/turbine.ts), reactor protection (src/bwr/rps.ts), RCIC (its protection actions, valves, turbine and pump; src/bwr/rcic.ts), valves
+power–load unbalance (src/bwr/turbine.ts), reactor protection (src/bwr/rps.ts), RCIC and HPCI (their protection actions, valves, turbines and pumps; src/bwr/rcic.ts, src/bwr/hpci.ts), valves
 and SRVs, steam line (header pressure; turbine, bypass, air ejector and feed pump turbine flows), CST valves, pump switches and feed train
 valve travel, heater drain flows, the condensate/feed train solve (`network`) and the feed pump's
 low-suction trip, core and recirculation (substeps), downcomer mixing, circulating water and condenser air
@@ -245,7 +246,7 @@ about 1090 MWe (1110 before). Real BWR/4 feed pump turbines run on reheated cros
 switch to header steam at low load.
 
 Consequences: an MSIV closure is a loss of feed (the feed pump coasts down within seconds; a BWR/4 has
-RCIC and HPCI for this, the model RCIC only; see "RCIC"); without RCIC the level boils down at about 0.1 m/min after a rated
+RCIC and HPCI for this; see "RCIC" and "HPCI"); without them the level boils down at about 0.1 m/min after a rated
 isolation (L2 after about 8 min) until the vessel is depressurised below the condensate pump's shutoff
 (≈ 2.4 MPa with flow), which then feeds through the idle feed pump (tests/bwr/plant.test.mjs).
 
@@ -322,6 +323,12 @@ plant. Level setpoints are inches above instrument zero.
 | RCIC trip | Reactor high level | L8, +54 in: holds the RCIC steam supply valve shut; clears by itself at L2 (the initiation clears itself at L8, so each start is logged) | all |
 | RCIC trip | RCIC low pump suction pressure | pump turning with neither suction open (or the CST empty and the pool suction shut) | all |
 | RCIC isolation | RCIC low steam pressure | 60 psig (0.52 MPa abs): holds both RCIC steam isolation valves shut | all |
+| HPCI initiation | Reactor low-low level | L2, −38 in: opens the HPCI steam supply and injection valves (on the way down) | all |
+| HPCI trip | Reactor high level | L8, +54 in: holds the HPCI steam supply valve shut; clears by itself at L2, as RCIC's | all |
+| HPCI trip | HPCI low pump suction pressure | pump turning with neither suction open | all |
+| HPCI isolation | HPCI low steam pressure | 100 psig (0.79 MPa abs): holds both HPCI steam isolation valves shut | all |
+| HPCI suction transfer | CST low level | below 5 % full: opens the pool suction, then shuts the CST suction once the pool's is open | all |
+| HPCI suction transfer | Pool high level | +0.18 m (7 in) above normal: the same | all |
 | Bypass valves | Condenser low vacuum interlock | shut while below 7 inHg vacuum (not latched) | all |
 
 APRM reads the neutron (fission) power scaled to rated thermal power, not the heat through the fuel: a
@@ -367,6 +374,47 @@ illustrative. Not modelled: turbine overspeed and high steam flow (line break) t
 from the pool, the gland seal and barometric condenser, the lube oil cooling, the room temperature
 isolations, the test return line to the CST, the governor's ramp generator details, a turbine trip and
 throttle valve separate from the steam supply valve.
+
+## HPCI (src/bwr/hpci.ts)
+
+High pressure coolant injection: the large turbine-driven pump of the emergency core cooling systems, for a
+loss of feed or a small break with the vessel at pressure. It is the RCIC machine (src/bwr/rcic.ts: steam
+supply, turbine and governor, pump, on/off valves, min-flow line, suction from the CST or the pool, injection
+into the feed line), about eight times larger, through the shared `tdStep` with its own `Spec`:
+
+| Constant | HPCI | RCIC | Meaning |
+|---|---|---|---|
+| `W` | 315 kg/s (5000 gpm) | 37.85 kg/s (600 gpm) | Rated flow |
+| `H0`, `DPR` | 9.6, 8.4 MPa | the same | Shutoff and rated developed pressure: rated flow against the vessel near 7.9 MPa (1120 psig) |
+| `KM` | about 40 kg/s fully open | about 8 kg/s | Min-flow line to the pool |
+| `ETA` | 0.35 | 0.3 | Turbine efficiency on the isentropic drop to the 0.15 MPa exhaust |
+| `KG` | 7×10⁻⁶ (about 50 kg/s at 7 MPa) | 1×10⁻⁶ | Steam supply valve capacity, ∝ P |
+| `NR` | 4000 rpm | 4500 rpm | Rated speed |
+| `MOVT` | 20 s | 15 s | On/off valve stroke |
+
+At 7.9 MPa it injects rated flow on about 15 kg/s of steam (3.7 MW of shaft power); at 150 psig (1.14 MPa)
+the steam can only turn it at about 55 % speed, which still passes more than rated flow. Its exhaust heats the
+pool: about 35 MW while it runs at rated pressure.
+
+Protection (rps.ts) works its switches as for RCIC: initiation at L2 (steam supply and injection valves open),
+the L8 trip (clears itself at L2) and the low suction pressure trip (steam supply held shut), isolation below
+100 psig (both isolation valves held shut). Its suction transfers to the pool by itself on a low CST level
+(below 5 %) or a high pool level (+0.18 m): the pool suction opens and, once it is fully open, the CST
+suction shuts; the transfer stays latched until reset.
+
+Control (control.ts, "HPCI flow control"): RCIC's controller with the gain scaled to the pump (`KRH` = KR × 37.85/315,
+the same speed change for the same fraction of rated flow), setpoint `hpset` (315 kg/s); the min-flow valve
+opens as the injection falls from 70 to 40 kg/s while the turbine turns. Both have M/A.
+
+After a rated MSIV closure with RCIC out of service (tests/bwr/hpci.test.mjs) the level reaches L2 after about
+10 minutes, HPCI reaches rated flow within about 30 s and refills the vessel to L8 in about 4 minutes. The
+cold storage-tank water condenses steam: the pressure falls about 2.5 MPa. With RCIC and HPCI both in service
+(the page's isolation events) the same happens; the water then heats up again with the decay heat and no
+steam leaves until the SRVs lift, so it expands: the level climbs from L8 towards the steam lines and,
+untouched, reaches them (the model stops) about half an hour after the closure. Operators avoid this by
+controlling the level well below L8 with the HPCI and RCIC flow, or by taking HPCI out (its isolation valves).
+Not modelled, besides RCIC's list: the booster pump, the auxiliary oil pump and the full-flow test line to the
+CST (the pressure control mode), the high drywell pressure initiation (no drywell), the HPCI room isolation.
 
 ## State and step
 
@@ -685,8 +733,10 @@ Not on the layout yet, for the steam/feed circuit: MSR drain lines, the MSR/heat
 valves, the off-gas train (recombiner, delay beds, stack), turbine gland
 seal steam and its condenser, circulating water pumps and the cooling tower or river, reactor water cleanup (RWCU), the CRD pump
 and hydraulic control units (modelled minimally, not drawn), main steam drains to the condenser, the generator's line to the grid (the breaker state is labelled). Emergency cooling
-(HPCI, core spray, RHR) is deliberately left for later; RCIC is drawn on the ECCS and containment display, its
-steam branch and isolation valves on the Reactor display, its tile on the overview.
+(core spray, RHR) is drawn as a draft; RCIC and HPCI are drawn on the ECCS and containment display (HPCI
+right of RCIC, its steam line above RCIC's), their steam branches and isolation valves on the Reactor display
+(HPCI's above RCIC's, its riser nearer the vessel so they don't cross) with their injection into the feed
+line, their CST suction tags on Condensate and feed, a small graphic for each on the overview.
 
 ## Not modelled
 
@@ -698,7 +748,7 @@ no drive water pressure or flow control, no scram discharge volume), subcooled
 boiling, core bypass flow,
 separate recirculation loops and jet pumps, recirculation flow-control valves and limits, downcomer
 stratification and steam carry-under, protection beyond the trips listed (no high drywell pressure, no
-HPCI/ECCS start on L2/L1, no ADS, no end-of-cycle recirculation pump trip, single logic channel: no
+core spray or LPCI start on L1, no ADS, no end-of-cycle recirculation pump trip, single logic channel: no
 one-out-of-two-twice voting or channel tests), steam-line inventory and pressure waves (the header is
 algebraic), separate main steam lines (one line stands for four), several control/bypass valves (one each),
 steam superheat,
