@@ -41,8 +41,10 @@ describe('bwr: vessel', () => {
       near(s.pool.M * common.sat(s.pool.T).hf - U0, Ein, 2e-3 * Ein, `pool energy dt=${dt}`);
       assert.ok(s.f.Tp - B.TP0 > 5, `pool heats: ${s.f.Tp - 273.15} °C`);
       assert.ok(s.f.Lp > 0.05, `level up ${s.f.Lp} m`);
-      const T1 = s.pool.T; runPlant(s, { heat: 0, ...NOFEED, cv: 0, srv: [], pc: true }, 600, dt);
-      assert.ok(s.pool.T < T1 - 0.5 && s.f.Qpc > 10e6, `cooling: ${s.f.Qpc / 1e6} MW dt=${dt}`);
+      // RHR pool cooling: pump and service water on, return line open
+      for (const k of ['pmp', 'swp', 'ret']) B.rhrSwitch(s, k, true);
+      const T1 = s.pool.T; runPlant(s, { heat: 0, ...NOFEED, cv: 0, srv: [], rsw: 1 }, 600, dt);
+      assert.ok(s.pool.T < T1 - 0.2 && s.f.rh.Q > 10e6, `cooling: ${s.f.rh.Q / 1e6} MW dt=${dt}`);
     }
     const h = B.init({ P: P0, L: 14.3, tpool: 99.9 });
     runPlant(h, { heat: 300e6, ...NOFEED, cv: 0, srv: [true, true, true] }, 60, 1);

@@ -14,9 +14,8 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 - Manual control is primary; every new actuator with a controller gets M/A and a demand notch.
 - Controls realistic but simple: the operator moves valve positions, pump and breaker switches and speeds,
   not flows or heat rates; one lever where the plant has a system of them.
-- Emergency core cooling: RCIC done; HPCI, RHR and LPCI (as an RHR mode, with pool and shutdown cooling)
-  are in scope (Attila, 2026-12-02), done in that order, one PR each; core spray, ADS and the isolation
-  condenser stay deferred.
+- Emergency core cooling: RCIC, HPCI, RHR and LPCI (as an RHR mode, with pool and shutdown cooling) done
+  (Attila, 2026-12-02: in that order, one PR each); core spray, ADS and the isolation condenser stay deferred.
 - RCIC starts on its own at L2 and trips at L8 (Attila, 2026-12-01). HPCI the same.
 
 ## Done
@@ -38,6 +37,7 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 | 13 | Control rods: four bottom-entry groups of 8 rods moved one notch at a time, scram insertion, CRD pump | `src/bwr/core.ts` |
 | 17 | RCIC: turbine-driven pump from the CST or pool into the feed line, isolation, L2 initiation, L8 trip, flow control | `src/bwr/rcic.ts` |
 | 18 | HPCI: the RCIC machine at 5000 gpm, its own isolation (100 psig), L2/L8 logic, suction transfer to the pool | `src/bwr/hpci.ts` |
+| 19 | RHR: one pump and heat exchanger with service water; pool cooling, shutdown cooling (135 psig interlock, L3 isolation), LPCI (L1 start, 450 psig permissive) | `src/bwr/rhr.ts` |
 | 15 | Turbine and generator, basic: HP and LP turbines with Stodola stages, pass-through MSR, shaft, breaker, EHC speed/load channel | `src/bwr/turbine.ts` |
 
 Outside the numbered steps: startup feed valve with its own single-element level controller, pump heat
@@ -63,11 +63,6 @@ heater stages, choked/subsonic control valves against the first-stage pressure, 
 Gland seal steam and its condenser, main steam drains to the condenser (warm-up), off-gas train
 (recombiner, delay beds, stack: mostly radiological, a flow path here), extraction non-return valves.
 Each small, picked as scenarios need them.
-
-### 19. RHR with LPCI (next)
-One RHR pump with its heat exchanger and service water: low pressure coolant injection from the pool into the
-vessel (initiation at L1, injection valve on a low pressure permissive), suppression pool cooling (replaces
-the placeholder cooler), shutdown cooling from the vessel back to it (pressure interlock).
 
 ### Deferred: emergency cooling
 Core spray, ADS, isolation condenser. Protection, the CST and the suppression pool exist for them to start on and pump from.
