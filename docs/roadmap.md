@@ -38,6 +38,7 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 | 17 | RCIC: turbine-driven pump from the CST or pool into the feed line, isolation, L2 initiation, L8 trip, flow control | `src/bwr/rcic.ts` |
 | 18 | HPCI: the RCIC machine at 5000 gpm, its own isolation (100 psig), L2/L8 logic, suction transfer to the pool | `src/bwr/hpci.ts` |
 | 19 | RHR: one pump and heat exchanger with service water; pool cooling, shutdown cooling (135 psig interlock, L3 isolation), LPCI (L1 start, 450 psig permissive) | `src/bwr/rhr.ts` |
+| 20 | RCIC and HPCI turbine dynamics: shaft inertia, governor valve and trip and throttle valve; overspeed and steam line high flow trips; governor failure and steam line break events | `src/bwr/rcic.ts`, `src/bwr/rps.ts` |
 | 15 | Turbine and generator, basic: HP and LP turbines with Stodola stages, pass-through MSR, shaft, breaker, EHC speed/load channel | `src/bwr/turbine.ts` |
 
 Outside the numbered steps: startup feed valve with its own single-element level controller, pump heat
