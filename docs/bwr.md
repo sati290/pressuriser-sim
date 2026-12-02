@@ -23,10 +23,11 @@ re-exports what the page and tests use (so they import `src/bwr/sim.ts` only):
 | `src/bwr/containment.ts` | Suppression pool (`poolStep`, `poolLevel`, limits `PLIM`) | `pool {M, T}` |
 | `src/bwr/rcic.ts` | Reactor core isolation cooling: turbine and governor (`drop`, `icStep`), pump (`flows`, `suction`), on/off valves (`rcicSwitch`, `protect`), injected water (`hInj`, `uInj`); the turbine-pump model takes a spec (`Spec`, `tdStep`), RCIC's by default | `ic {sw, x, xm, n, lo}` |
 | `src/bwr/hpci.ts` | High pressure coolant injection: its spec `HPCI` on the RCIC model, the suction transfer (`hpProtect`) | `hp {sw, x, xm, n, lo}` |
+| `src/bwr/rhr.ts` | Residual heat removal: pump and lines (`rhFlows`, `rhSuction`), heat exchanger (`hxQ`), switches (`rhrSwitch`, `rhProtect`), `rhStep` | `rh {sw, x, xm, xsw, n, lpi, inj}` |
 | `src/bwr/rps.ts` | Reactor protection: trip list `TRIPS` with setpoints `SP`, mode switch (`rpsMode`), `rpsCheck` (latch and log), `rpsReset`, bypass valve interlock `bpBlock` | `rps {mode, lat, log, off}` |
 
 `step()` runs the systems in this order on the start-of-step state: generator breaker trips and the turbine's
-power–load unbalance (src/bwr/turbine.ts), reactor protection (src/bwr/rps.ts), RCIC and HPCI (their protection actions, valves, turbines and pumps; src/bwr/rcic.ts, src/bwr/hpci.ts), valves
+power–load unbalance (src/bwr/turbine.ts), reactor protection (src/bwr/rps.ts), RCIC and HPCI (their protection actions, valves, turbines and pumps; src/bwr/rcic.ts, src/bwr/hpci.ts), RHR (src/bwr/rhr.ts), valves
 and SRVs, steam line (header pressure; turbine, bypass, air ejector and feed pump turbine flows), CST valves, pump switches and feed train
 valve travel, heater drain flows, the condensate/feed train solve (`network`) and the feed pump's
 low-suction trip, core and recirculation (substeps), downcomer mixing, circulating water and condenser air
@@ -75,7 +76,7 @@ and suppression pool, then the vessel mass and energy and the pressure solve.
 | `TAUF` | 2 s | Voids from bulk flashing (generation beyond what the heat makes: gen − (Q + Q_steel)/h_fg) rise out more slowly than core boiling voids; state `Mbf`, part of the level. Illustrative |
 | Vessel steel | `CST` 6×10⁸ J/K (≈1200 t at 500 J/kg/K), `UAS` 1 MW/K to the water, `UAL` 4200 W/K to the drywell at `TDW` 50 °C | One node, implicit exponential (`steelStep`), exact energy split: heat to the water Qs and loss Ql are the step means. About 1 MW lost at rated; lags the water ~10 K at 55 °C/h. Illustrative. Init: steady between water and drywell |
 | Level instruments | Instrument zero `IZ` 528 in (13.41 m) above vessel zero; `LV` L8 +54, L7 +39, L4 +27, L3 +12.5, L2 −38, L1 −129 in | Typical BWR/4 (TAF = −162 in, normal ≈ +35 in). `toIn(z)`, `fromIn(in)`. `s.f.lin` the level in inches. No reference-leg or density errors: the instrument reads the model level |
-| Suppression pool | `MPOOL` 3.8×10⁶ kg at `TP0` 32 °C, surface `APOOL` 1100 m²; cooler `UAP` 1.5 MW/K against `TSW` 30 °C when `u.pc`; stop at `TPMAX` 100 °C | Mark I-type, generic. SRV steam condenses completely (mass and h″ into the pool). Limits `PLIM`: 35 °C normal, 43.3 °C (110 °F) scram, 48.9 °C (120 °F) depressurise (typical BWR/4 technical specifications); shown on the page, no automatic action. Cooler is a placeholder for RHR pool cooling (deferred). Fault `'pool'` |
+| Suppression pool | `MPOOL` 3.8×10⁶ kg at `TP0` 32 °C, surface `APOOL` 1100 m²; service water `TSW` 30 °C for the RHR heat exchanger; stop at `TPMAX` 100 °C | Mark I-type, generic. SRV steam condenses completely (mass and h″ into the pool). Limits `PLIM`: 35 °C normal, 43.3 °C (110 °F) scram, 48.9 °C (120 °F) depressurise (typical BWR/4 technical specifications); shown on the page, no automatic action. Pool cooling is RHR's (see RHR). Fault `'pool'` |
 
 ## Core (src/bwr/core.ts)
 
@@ -329,6 +330,9 @@ plant. Level setpoints are inches above instrument zero.
 | HPCI isolation | HPCI low steam pressure | 100 psig (0.79 MPa abs): holds both HPCI steam isolation valves shut | all |
 | HPCI suction transfer | CST low level | below 5 % full: opens the pool suction, then shuts the CST suction once the pool's is open | all |
 | HPCI suction transfer | Pool high level | +0.18 m (7 in) above normal: the same | all |
+| LPCI initiation | Reactor low-low-low level | L1, −129 in: starts the RHR pump, opens the pool suction, shuts the shutdown cooling suction and the return valve; the injection valve opens once the vessel is below 450 psig (3.20 MPa abs) | all |
+| Shutdown cooling isolation | Reactor low level | L3, +12.5 in: holds the shutdown cooling suction valve shut | all |
+| RHR interlocks | Reactor pressure | shutdown cooling suction held shut above 135 psig (1.03 MPa abs), injection valve above 450 psig (not latched) | all |
 | Bypass valves | Condenser low vacuum interlock | shut while below 7 inHg vacuum (not latched) | all |
 
 APRM reads the neutron (fission) power scaled to rated thermal power, not the heat through the fuel: a
@@ -416,6 +420,47 @@ controlling the level well below L8 with the HPCI and RCIC flow, or by taking HP
 Not modelled, besides RCIC's list: the booster pump, the auxiliary oil pump and the full-flow test line to the
 CST (the pressure control mode), the high drywell pressure initiation (no drywell), the HPCI room isolation.
 
+## RHR (src/bwr/rhr.ts)
+
+Residual heat removal: one loop (the plant has two, of two pumps each). A motor-driven pump takes water from
+the pool (pool suction valve) or from the recirculation loop (shutdown cooling suction valve: downcomer water at
+`d.Tdc`), through the heat exchanger to the vessel (injection valve, into the downcomer like the feed) or back
+to the pool (return valve); a min-flow line from the pump discharge, upstream of the exchanger, returns to the
+pool. The line-up picks the mode: pool cooling (pool → pool), shutdown cooling (vessel → vessel), LPCI (pool →
+vessel).
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `WRH` | 630 kg/s (10 000 gpm) | Rated flow |
+| `H0`, `DPR` | 2.2, 1.4 MPa | Developed pressure at shutoff and at rated flow: n²·H0 − KQ·w² |
+| `KI` | rated flow into the vessel at 0.25 MPa (20 psi over the drywell) | Injection line, exchanger included: w = x·√((pd − P)/KI) |
+| `KR` | rated flow from the pool | Return line: w = x·√((pd − PATM)/KR) |
+| `KM` | about 60 kg/s fully open | Min-flow line |
+| `ZV` | 10 m | Water head over the shutdown cooling suction |
+| `ACC`, `DEC` | 0.2, 0.1 /s | Pump speed ramps (start, coast-down) |
+| `MOVT` | 25 s | On/off valve stroke |
+| `UAX` | 1.2 MW/K | Heat exchanger, counterflow ε-NTU |
+| `WSW` | 500 kg/s at `TSW` 30 °C | Service water, valve fully open |
+| `PERM`, `SDP` | 450, 135 psig | Injection permissive, shutdown cooling interlock |
+
+Pump: 80 % efficient at rated, about 1.1 MW of shaft power, all of it heat in the water (pumps.ts). With both
+flows at rated the exchanger's effectiveness is about 0.38 on the service water side: 0.79 MW per kelvin of
+inlet difference (about 13 MW cooling a 47 °C pool, about 100 MW on shutdown cooling at 160 °C). The
+service water valve is a hand valve (command `rsw`); throttling it is how the operator holds the cooldown
+rate. The min-flow valve has M/A (control.ts, "RHR minimum flow"): it opens as the flow through the exchanger
+falls from 120 to 60 kg/s while the pump turns.
+
+Protection (rps.ts): LPCI initiation at L1 (latched) starts the pump and lines it up from the pool; the
+injection valve opens as the vessel comes below the 450 psig permissive (the operator may shut it again) and
+can't be opened above it. The shutdown cooling suction can't be opened above 135 psig, and the L3 isolation
+holds it shut. From L1 at 0.5 MPa it injects about 600 kg/s and brings the level back to L3 in about two
+minutes, to L8 in about four (tests/bwr/rhr.test.mjs); it does not stop by itself at L8, as in the plant.
+
+Not modelled: the second loop and second pumps, the high drywell pressure start (no containment pressure),
+containment and drywell spray, the heat exchanger bypass and the injection throttle valve (flow is set by the
+line-up only), steam condensing mode, keep-fill and water hammer, the pump's own suction and cavitation limits,
+shutdown cooling's flushing and warm-up, the service water pump's own curve (a fixed 500 kg/s).
+
 ## State and step
 
 State: total mass `M`, total internal energy `U`, steam mass `Mv` (dome + voids, always saturated), void
@@ -478,7 +523,7 @@ feed valve demand, ext 0–1 HP heater extraction, exl 0–1 LP heater extractio
 switches (absent: running), rv 0–1 min-flow valve demand, hdv, ldv 0–1 HP drain valve and drain pump valve
 demands (absent: 0.5), hdp drain pump run switch (absent: running), mu, rj 0–1 CST makeup and reject valve
 demands (they replace the old mk flow), ms1, ms2, sv booleans (MSIV and stop valve switches, true open;
-undefined holds), cv 0–1 control valve and bp 0–1 bypass demands, rw 0–1 cleanup reject, pc pool cooling,
+undefined holds), cv 0–1 control valve and bp 0–1 bypass demands, rw 0–1 cleanup reject, rhm 0–1 RHR min-flow valve, rsw 0–1 RHR service water valve,
 trip {turbine, msiv, bypass} (extra protection hook; the protection's own trips act whatever it says), srv[],
 cwp CW pump on, cwv 0–1 CW valve, tcw K CW inlet, sj SJAE motive steam open, vp vacuum pump on, vb vacuum
 breaker open, hv reactor head vent open}. Absent cwp, cwv, tcw, sj mean the normal running line-up (on, open, 20 °C, in service); absent
@@ -732,8 +777,10 @@ use landscape). There is no separate phone layout. Solid parts are modelled; das
 Not on the layout yet, for the steam/feed circuit: MSR drain lines, the MSR/heater non-return
 valves, the off-gas train (recombiner, delay beds, stack), turbine gland
 seal steam and its condenser, circulating water pumps and the cooling tower or river, reactor water cleanup (RWCU), the CRD pump
-and hydraulic control units (modelled minimally, not drawn), main steam drains to the condenser, the generator's line to the grid (the breaker state is labelled). Emergency cooling
-(core spray, RHR) is drawn as a draft; RCIC and HPCI are drawn on the ECCS and containment display (HPCI
+and hydraulic control units (modelled minimally, not drawn), main steam drains to the condenser, the generator's line to the grid (the breaker state is labelled). Core spray is drawn
+as a draft; RHR is drawn under the vessel on the ECCS and containment display (suctions from the pool and the
+vessel bottom, pump, heat exchanger with its service water, min-flow and return to the pool, injection into
+the vessel), with a small graphic on the overview; RCIC and HPCI are drawn on the ECCS and containment display (HPCI
 right of RCIC, its steam line above RCIC's), their steam branches and isolation valves on the Reactor display
 (HPCI's above RCIC's, its riser nearer the vessel so they don't cross) with their injection into the feed
 line, their CST suction tags on Condensate and feed, a small graphic for each on the overview.
@@ -748,7 +795,7 @@ no drive water pressure or flow control, no scram discharge volume), subcooled
 boiling, core bypass flow,
 separate recirculation loops and jet pumps, recirculation flow-control valves and limits, downcomer
 stratification and steam carry-under, protection beyond the trips listed (no high drywell pressure, no
-core spray or LPCI start on L1, no ADS, no end-of-cycle recirculation pump trip, single logic channel: no
+core spray, no ADS, no end-of-cycle recirculation pump trip, single logic channel: no
 one-out-of-two-twice voting or channel tests), steam-line inventory and pressure waves (the header is
 algebraic), separate main steam lines (one line stands for four), several control/bypass valves (one each),
 steam superheat,
@@ -764,7 +811,6 @@ extraction lines have only isolation and non-return valves), redundant pumps (on
 the condensate and booster pumps, one feed pump for three), the feed pump turbine's crossaround steam supply, its minimum speed and own
 controls (it always runs on header steam), pump casings (no heat-up of a dead-headed pump), polisher chemistry, condensate and feed water inventory in
 the pipes, reactor water cleanup (only a pumped reject placeholder to the condenser), containment pressure and
-drywell (the pool has no air space; its heat-up is modelled), RHR (pool cooling is a fixed placeholder
-cooler). Level control: no automatic single/three-element transfer and no signal validation; the startup
+drywell (the pool has no air space; its heat-up is modelled), a second RHR loop and containment spray. Level control: no automatic single/three-element transfer and no signal validation; the startup
 level controller's gains are illustrative, tuned on the 1 MPa case. Voids from bulk flashing beyond what the core boils rise out with one
 time constant (2 s, illustrative).

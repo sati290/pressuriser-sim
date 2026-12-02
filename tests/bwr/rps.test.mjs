@@ -52,7 +52,7 @@ describe('bwr: rps', () => {
     const r = R.rpsInit('run');
     R.rpsCheck(r, { ...OK(), P: 7.5e6, lin: 5 }, 0);
     let left = R.rpsReset(r, { ...OK(), lin: 5 }, 1);
-    assert.deepEqual(left, ['Reactor low level (L3)'], 'level still low: L3 stays in');
+    assert.deepEqual(left, ['Reactor low level (L3)', 'Reactor low level (L3): shutdown cooling isolation'], 'level still low: L3 and its shutdown cooling isolation stay in');
     assert.ok(!r.lat.P && r.lat.L3, 'pressure trip reset');
     left = R.rpsReset(r, OK(), 2);
     assert.equal(left.length, 0); assert.equal(R.groups(r).scram, false, 'all clear');

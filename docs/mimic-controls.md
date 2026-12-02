@@ -25,17 +25,26 @@ The split into displays has its own approved canvas: https://claude.ai/artifact/
   one straight run with the feed pump on it. ECCS and containment: SRVs, pool, RCIC and HPCI solid (inboard and
   outboard steam isolation valves, steam supply valve, turbine, pump with its speed, injection valve to the
   feed line, min-flow valve to the pool, CST and pool suction valves; HPCI right of RCIC, its steam line
-  above RCIC's, its isolation valve labels above the line); RHR and core spray a layout draft (dashed). The
+  above RCIC's, its isolation valve labels above the line); RHR solid under the vessel (the drywell and the
+  vessel summary shortened for it): pool and shutdown cooling suction valves, pump, heat exchanger with the
+  service water pump and valve above it, min-flow and return valves to the pool, injection valve into the
+  vessel; core spray a layout draft (dashed). The
   Reactor display shows the RCIC and HPCI steam branches off the main steam line (HPCI's above, its riser
   nearer the vessel, so they don't cross) with both isolation valves either side of the containment wall and
   their tags outside containment, and their injection into the feed line. The overview's ECCS box has a small
   RCIC and a small HPCI graphic: turbine (orange while steam drives it), pump, injection valve open or shut,
-  and the injection flow, or standby, tripped or isolated.
+  and the injection flow, or standby, tripped or isolated; and a small RHR graphic: pump, heat exchanger
+  (orange while it removes heat), injection valve, and its mode (standby, shutdown cooling, pool cooling,
+  min-flow, or the injection flow).
 - RCIC and HPCI faceplates: the on/off valves have Close / Open (title tag "Isolated" on the isolation valves
   while the low steam pressure isolation is in, "Tripped" on the steam supply valve while a trip holds it
   shut, "Transferred" on HPCI's CST suction valve while the suction transfer holds it shut); the pump's
   faceplate sets the turbine speed demand with M/A (A: RCIC or HPCI flow control); the min-flow valve is
   modulating with M/A. The design is on the RCIC canvas: https://claude.ai/artifact/2eHfot6yRxWZnuQxL7ZAT7.
+- RHR faceplates: pump and service water pump Stop / Start; the on/off valves Close / Open ("Isolated" on the
+  shutdown cooling suction while the L3 isolation is in, "Interlocked" on it above 135 psig and on the
+  injection valve above 450 psig); the min-flow valve modulating with M/A (A: RHR minimum flow); the service
+  water valve a hand valve.
 - Changing display closes the open faceplate; pinned ones stay pinned and show again on a display that has
   their item.
 
