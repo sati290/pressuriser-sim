@@ -28,7 +28,11 @@ The split into displays has its own approved canvas: https://claude.ai/artifact/
   above RCIC's, its isolation valve labels above the line); RHR solid under the vessel (the drywell and the
   vessel summary shortened for it): pool and shutdown cooling suction valves, pump, heat exchanger with the
   service water pump and valve above it, min-flow and return valves to the pool, injection valve into the
-  vessel; core spray a layout draft (dashed). The
+  vessel; core spray a layout draft (dashed). The drywell is solid, with its pressure (psig) and temperature at
+  its label, the vents a pipe from its floor into the pool (orange with the flow while they pass gas), the wetwell
+  pressure at the pool's right. Break events: torn pipe ends in the accent colour with the flow beside them (the
+  recirculation line break as a stub off the vessel's lower side here; on the Reactor display on the recirculation
+  suction line, and the main steam line break just past the outboard MSIV, each labelled "break"). The
   Reactor display shows the RCIC and HPCI steam branches off the main steam line (HPCI's above, its riser
   nearer the vessel, so they don't cross) with both isolation valves either side of the containment wall and
   their tags outside containment, and their injection into the feed line. The overview's ECCS box has a small

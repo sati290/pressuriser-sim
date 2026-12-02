@@ -33,21 +33,32 @@ const MSRATE=0.25,SVCLOSE=5,SVOPEN=0.2,CVRATE=0.2,BPRATE=2;
 // sj (optional) the steam jet air ejector's motive steam draw at header pressure Pl (kg/s), a third outlet of
 // the header beside the turbine and the bypass, so it has steam whenever the MSIVs are open.
 // fd (optional) the feed pump turbine's drive steam draw at Pl, a fourth outlet the same way.
-// Returns {Pl, w line flow, wt turbine, wb bypass, wsj air ejector, wfd drive steam} (kg/s); w = wt + wb + wsj + wfd exactly.
+// bk (optional) a main steam line break's flow at Pl (mslb), a fifth outlet the same way.
+// Returns {Pl, w line flow, wt turbine, wb bypass, wsj air ejector, wfd drive steam, wbk break} (kg/s); w = wt + wb + wsj + wfd + wbk exactly.
 type Draw=((Pl:number)=>number)|null;
 // valve positions 0–1: the two MSIVs ms, stop valve sv, control valve cv, bypass bp
 type Valves={ms:number[],sv:number,cv:number,bp:number};
 // protection and fast-closure hooks (see valveStep)
 type Trip={turbine?:boolean,msiv?:boolean,bypass?:boolean,cvfast?:boolean};
-const steamLine=(P:number,pc:number,v:Valves,Pl0=P,sj?:Draw,fd?:Draw)=>{
-  const g1=v.ms[0]**2,g2=v.ms[1]**2,K=KT*v.sv*fcv(v.cv)+KB*v.bp,none={w:0,wt:0,wb:0,wsj:0,wfd:0},out=K>0||!!sj||!!fd;
-  if(!(g1>0&&g2>0))return {Pl:out?pc:Math.min(P,Math.max(pc,Pl0)),...none};
-  if(!out||!(P>pc))return {Pl:P,...none};
-  const Rs=RL+RM/g1+RM/g2,ws=(Pl:number)=>(sj?sj(Pl):0)+(fd?fd(Pl):0),g=(Pl:number)=>Math.sqrt((P*P-Pl*Pl)/Rs)-K*Pl*subF(Pl,pc)-ws(Pl);
-  let a=pc,b=P;for(let i=0;i<50;i++){const m=(a+b)/2;if(g(m)>0)a=m;else b=m}
-  const Pl=(a+b)/2,wsj=sj?sj(Pl):0,wfd=fd?fd(Pl):0,wv=K*Pl*subF(Pl,pc),wt=KT*v.sv*fcv(v.cv)*Pl*subF(Pl,pc);
-  return {Pl,w:wv+wsj+wfd,wt,wb:wv-wt,wsj,wfd};
+const steamLine=(P:number,pc:number,v:Valves,Pl0=P,sj?:Draw,fd?:Draw,bk?:Draw)=>{
+  const g1=v.ms[0]**2,g2=v.ms[1]**2,K=KT*v.sv*fcv(v.cv)+KB*v.bp,none={w:0,wt:0,wb:0,wsj:0,wfd:0,wbk:0},out=K>0||!!sj||!!fd||!!bk;
+  if(!(g1>0&&g2>0))return {Pl:bk?PATM:out?pc:Math.min(P,Math.max(pc,Pl0)),...none};
+  if(!out||!(P>(bk?Math.min(pc,PATM):pc)))return {Pl:P,...none};
+  const Rs=RL+RM/g1+RM/g2,ws=(Pl:number)=>(sj?sj(Pl):0)+(fd?fd(Pl):0)+(bk?bk(Pl):0),g=(Pl:number)=>Math.sqrt((P*P-Pl*Pl)/Rs)-K*Pl*subF(Pl,pc)-ws(Pl);
+  let a=bk?Math.min(pc,PATM):pc,b=P;for(let i=0;i<50;i++){const m=(a+b)/2;if(g(m)>0)a=m;else b=m}
+  const Pl=(a+b)/2,wsj=sj?sj(Pl):0,wfd=fd?fd(Pl):0,wbk=bk?bk(Pl):0,wv=K*Pl*subF(Pl,pc),wt=KT*v.sv*fcv(v.cv)*Pl*subF(Pl,pc);
+  return {Pl,w:wv+wsj+wfd+wbk,wt,wb:wv-wt,wsj,wfd,wbk};
 };
+// Main steam line break (an event, sim.ts mslb): a double-ended guillotine break of the line in the steam
+// tunnel, outside containment, downstream of the outboard MSIV: steam leaves the header choked into the
+// tunnel at atmospheric pressure, KBK·Pl (kg/s), so the vessel blows down through the MSIVs at up to about
+// twice rated steam flow (the line resistance and the flow restrictors limit it) until the high flow
+// isolation shuts them. The one modelled line stands for four; the break is sized as one line's two ends
+// (each end's flow restrictor passing about 200 % of that line's rated flow): KBK passes rated steam flow at
+// the rated header pressure. The steam is lost to the tunnel (no tunnel temperature or pressure); no water
+// is carried out with it. Illustrative.
+const PATM=0.101325e6,KBK=WR/PL0;
+const mslbFlow=(Pl:number)=>KBK*Pl*subF(Pl,PATM);
 // control valve lift that passes w − wsj (kg/s) to the turbine at dome pressure P, MSIVs and stop valve open,
 // bypass shut (choked), with wsj (default none) going to the air ejector and the feed pump turbine; null if
 // wide open would not pass it
@@ -91,4 +102,4 @@ const srvStep=(spr:boolean[],man:boolean[],P:number)=>{
 };
 export type {Draw,Valves,Trip};
 export {QR,QRP,PR,TFR,WR,SRV,NV,PB,BD,psig,lbh,subF,wSRV,srvStep,
-  DPL,PL0,RS0,RM,RL,VWO,KT,BPF,KB,fcv,fcvInv,MSRATE,SVCLOSE,SVOPEN,CVRATE,BPRATE,steamLine,cvPos,valveStep};
+  DPL,PL0,RS0,RM,RL,VWO,KT,BPF,KB,fcv,fcvInv,MSRATE,SVCLOSE,SVOPEN,CVRATE,BPRATE,steamLine,cvPos,valveStep,KBK,mslbFlow};

@@ -20,7 +20,7 @@ re-exports what the page and tests use (so they import `src/bwr/sim.ts` only):
 | `src/bwr/feed.ts` | Hotwell (`hotwellMix`), condensate pump (`suction`, `cpFlow`), polisher, LP and HP heaters (`stage`, `heaterL`, `heater`, `train`), heater drains (`tubes`, `dumpX`, drain pump `dpFlow`), feed pump, min-flow line, feed valve and startup feed valve; the train solve (`network`) | `Mh`, `Thw`, `n`, `fv`, `sfv`, `xr`, `fpt`, `tlo`, `Tsu`, `Th`, shells `Mhs`, `Mls`, `psh`, `psl`, `Ths`, `Tls`, drain valves `xdh`, `xdl`, failures `fail` |
 | `src/bwr/pumps.ts` | Pump heat: shaft power curves (`pump`, `shaft`), temperature rise of the pumped water (`rise`, `beta`), feed pump turbine drive steam (`fptDrop`, `fptCap`); used by src/bwr/feed.ts, src/bwr/recirc.ts and src/bwr/sim.ts | none (`Pfp`, the feed pump's last shaft power, is on the plant state) |
 | `src/bwr/vessel.ts` (end) | Vessel steel (`steelStep`), level instruments (`IZ`, `LV`, `toIn`, `fromIn`), bulk-flash void clearance `TAUF` | `Ts`, `Mbf` |
-| `src/bwr/containment.ts` | Suppression pool (`poolStep`, `poolLevel`, limits `PLIM`) | `pool {M, T}` |
+| `src/bwr/containment.ts` | Suppression pool (`poolStep`, `poolLevel`, limits `PLIM`); drywell and wetwell (`dwInit`, `dwStep`, `dwP`, `wwP`); critical break flow (`breakFlow`, `gSat`, sizes `LOCA`) | `pool {M, T}`, `dw {Ma, Mv, T, Ts, Mw}`, break area `lb` |
 | `src/bwr/rcic.ts` | Reactor core isolation cooling: turbine and governor (`drop`, `icStep`), pump (`flows`, `suction`), on/off valves (`rcicSwitch`, `protect`), injected water (`hInj`, `uInj`); the turbine-pump model takes a spec (`Spec`, `tdStep`), RCIC's by default | `ic {sw, x, xm, n, lo, g, r, gi, tr}` |
 | `src/bwr/hpci.ts` | High pressure coolant injection: its spec `HPCI` on the RCIC model, the suction transfer (`hpProtect`) | `hp {sw, x, xm, n, lo, g, r, gi, tr}` |
 | `src/bwr/rhr.ts` | Residual heat removal: pump and lines (`rhFlows`, `rhSuction`), heat exchanger (`hxQ`), switches (`rhrSwitch`, `rhProtect`), `rhStep` | `rh {sw, x, xm, xsw, n, lpi, inj}` |
@@ -33,7 +33,7 @@ valve travel, heater drain flows, the condensate/feed train solve (`network`) an
 low-suction trip, core and recirculation (substeps), downcomer mixing, circulating water and condenser air
 flows, turbine stage pressures (with the last step's extraction flows) and heaters, turbine work and the
 shaft (substeps), heater shell inventories, cleanup reject, condenser, hotwell and CST, steel
-and suppression pool, then the vessel mass and energy and the pressure solve.
+and the break flow (recirculation line break) into the drywell, the drywell and vents, the suppression pool, then the vessel mass and energy and the pressure solve.
 
 ## Geometry and constants
 
@@ -312,6 +312,7 @@ plant. Level setpoints are inches above instrument zero.
 | Scram | Turbine control valve fast closure | the power–load unbalance (load rejection) with first-stage pressure above 30 % | all |
 | Scram | Condenser low vacuum | 23 inHg vacuum (23.4 kPa abs) | Run |
 | Scram | Mode switch in Shutdown | | Shutdown |
+| Scram | Drywell high pressure | 2 psig (0.115 MPa abs) | all |
 | MSIV isolation | Reactor low-low level | L2, −38 in (some BWR/4s use L1) | all |
 | MSIV isolation | Main steam line low pressure | 850 psig at the header | Run |
 | MSIV isolation | Main steam line high flow | 140 % of rated | all |
@@ -327,6 +328,7 @@ plant. Level setpoints are inches above instrument zero.
 | RCIC isolation | RCIC low steam pressure | 60 psig (0.52 MPa abs): holds both RCIC steam isolation valves shut | all |
 | RCIC isolation | RCIC steam line high flow | 300 % of rated steam flow (`WS` 2.4 kg/s) through the flow element for 3 s (time delay `d`; rides through a start): holds both isolation valves shut | all |
 | HPCI initiation | Reactor low-low level | L2, −38 in: opens the HPCI steam supply and injection valves (on the way down) | all |
+| HPCI initiation | Drywell high pressure | 2 psig: the same, as the pressure rises through it | all |
 | HPCI trip | Reactor high level | L8, +54 in: holds the HPCI steam supply valve shut; clears by itself at L2, as RCIC's | all |
 | HPCI turbine trip | HPCI turbine overspeed | 125 % (5000 rpm), as RCIC's, on its stop valve | all |
 | HPCI turbine trip | HPCI low pump suction pressure | pump turning with neither suction open: trips the stop valve | all |
@@ -335,6 +337,7 @@ plant. Level setpoints are inches above instrument zero.
 | HPCI suction transfer | CST low level | below 5 % full: opens the pool suction, then shuts the CST suction once the pool's is open | all |
 | HPCI suction transfer | Pool high level | +0.18 m (7 in) above normal: the same | all |
 | LPCI initiation | Reactor low-low-low level | L1, −129 in: starts the RHR pump, opens the pool suction, shuts the shutdown cooling suction and the return valve; the injection valve opens once the vessel is below 450 psig (3.20 MPa abs) | all |
+| LPCI initiation | Drywell high pressure | 2 psig: the same | all |
 | Shutdown cooling isolation | Reactor low level | L3, +12.5 in: holds the shutdown cooling suction valve shut | all |
 | RHR interlocks | Reactor pressure | shutdown cooling suction held shut above 135 psig (1.03 MPa abs), injection valve above 450 psig (not latched) | all |
 | Bypass valves | Condenser low vacuum interlock | shut while below 7 inHg vacuum (not latched) | all |
@@ -452,7 +455,47 @@ steam leaves until the SRVs lift, so it expands: the level climbs from L8 toward
 untouched, reaches them (the model stops) about half an hour after the closure. Operators avoid this by
 controlling the level well below L8 with the HPCI and RCIC flow, or by taking HPCI out (its isolation valves).
 Not modelled, besides RCIC's list: the booster pump, the auxiliary oil pump's own start (oil is always there) and the full-flow test line to the
-CST (the pressure control mode), the high drywell pressure initiation (no drywell), the HPCI room isolation.
+CST (the pressure control mode), the HPCI room isolation.
+
+## Containment and breaks (src/bwr/containment.ts)
+
+Mark I-type primary containment for the loss-of-coolant accident. Volumes and the design pressure are typical
+of the class; the rest is illustrative.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `VDW` | 4500 m³ | Drywell free volume: nitrogen (as air, `RAIR` 287 J/kg/K) and water vapour (`RV` 461.5), one temperature |
+| `VWW` | 3400 m³ | Wetwell air space at the normal pool level; shrinks by `poolLevel × APOOL` |
+| `ZSUB` | 1.1 m | Vent downcomer submergence: the vents pass gas once the drywell is that head above the wetwell |
+| `AVT` | 10 m² | Vent effective area (Cd·A, losses in it); flow √(2ρΔp), capped at what equalises the two in the step |
+| `AVB`, `DPVB` | 1 m², 0.5 psi | Wetwell–drywell vacuum breakers |
+| `HAS`, `CDS` | 2 MW/K, 2×10⁹ J/K | Drywell structures: heat (condensation) coefficient and heat capacity, one node |
+| `PDES` | 56 psig | Design pressure (shown, no action); the model stops above 1 MPa (fault `'containment'`) |
+
+Drywell (`dwStep`, sub-steps of 0.25 s): the break water flashes isenthalpically to the drywell pressure; its steam
+joins the gas, the rest drains to the pool at its saturation enthalpy. The gas's energy (air `cv` 718, vapour
+`u = 2374.5 kJ/kg + 1.41 kJ/kg/K × (T − 0 °C)`, a fit to saturated vapour) is solved for the temperature at which
+the vapour is at most saturated (any excess condenses and drains), with the heat to the structures implicit.
+Vents carry gas in its proportion: the steam condenses in the pool (mass and enthalpy), the air collects in the
+wetwell at the pool temperature with the pool's own vapour pressure. At rest: 50 °C, 30 % humidity, atmospheric;
+nothing changes without a break (no drywell coolers; the vessel's insulation loss stays to a fixed 50 °C).
+
+Break flow (`breakFlow`): HEM critical mass flux for saturated water, `gSat(P)`, tabulated at load from the
+steam tables (isentropic expansion, maximised over the throat pressure: 6.4, 18, 26.5 t/m²/s at 1, 4, 7 MPa);
+subcooled water adds its Bernoulli term, G² = G_sat(p_sat(T))² + 2ρ(P − p_sat(T)); at most √(2ρ(P − p_b)). The
+recirculation line break (`loca(s, A)`, sizes `LOCA` 0.0046, 0.018, 0.39 m²: 3 in, 6 in, the 28 in
+double-ended suction line) takes downcomer water (at most half the downcomer in a step) into the drywell.
+The core flow is not changed by it.
+
+Main steam line break (`fail(s, 'msb')`, src/bwr/steam.ts `mslbFlow`): a fifth outlet of the steam header,
+downstream of the outboard MSIV, choked into the steam tunnel at atmospheric pressure, `KBK·Pl` with `KBK` =
+rated steam flow at the rated header pressure (one line's two ends through their flow restrictors). It counts in
+the line flow the high flow isolation reads. Steam only, lost.
+
+Validation (tests/bwr/loca.test.mjs): at rated, a 3 in break scrams on drywell pressure in about 5 s, HPCI
+refills the vessel to L8 and the drywell settles near 10 psig; a 6 in break falls to about −100 in (between L2 and L1), depressurises
+through the break, LPCI injects after about 6 minutes; the double-ended break uncovers the core in under 10 s
+with the drywell near 30 psig; a main steam line break (about 1.8× rated steam flow) isolates within 5 s.
 
 ## RHR (src/bwr/rhr.ts)
 
@@ -490,7 +533,7 @@ can't be opened above it. The shutdown cooling suction can't be opened above 135
 holds it shut. From L1 at 0.5 MPa it injects about 600 kg/s and brings the level back to L3 in about two
 minutes, to L8 in about four (tests/bwr/rhr.test.mjs); it does not stop by itself at L8, as in the plant.
 
-Not modelled: the second loop and second pumps, the high drywell pressure start (no containment pressure),
+Not modelled: the second loop and second pumps, LPCI loop selection (LPCI is taken to inject into the intact loop),
 containment and drywell spray, the heat exchanger bypass and the injection throttle valve (flow is set by the
 line-up only), steam condensing mode, keep-fill and water hammer, the pump's own suction and cavitation limits,
 shutdown cooling's flushing and warm-up, the service water pump's own curve (a fixed 500 kg/s).
@@ -828,7 +871,7 @@ worth through the voids, see "Control rods"), CRD hydraulics beyond the pump flo
 no drive water pressure or flow control, no scram discharge volume), subcooled
 boiling, core bypass flow,
 separate recirculation loops and jet pumps, recirculation flow-control valves and limits, downcomer
-stratification and steam carry-under, protection beyond the trips listed (no high drywell pressure, no
+stratification and steam carry-under, protection beyond the trips listed (no
 core spray, no ADS, no end-of-cycle recirculation pump trip, single logic channel: no
 one-out-of-two-twice voting or channel tests), steam-line inventory and pressure waves (the header is
 algebraic), separate main steam lines (one line stands for four), several control/bypass valves (one each),
@@ -844,7 +887,6 @@ shell pressure follows the steam flow at once; one throttled extraction line per
 extraction lines have only isolation and non-return valves), redundant pumps (one condensate pump stands for
 the condensate and booster pumps, one feed pump for three), the feed pump turbine's crossaround steam supply, its minimum speed and own
 controls (it always runs on header steam), pump casings (no heat-up of a dead-headed pump), polisher chemistry, condensate and feed water inventory in
-the pipes, reactor water cleanup (only a pumped reject placeholder to the condenser), containment pressure and
-drywell (the pool has no air space; its heat-up is modelled), a second RHR loop and containment spray. Level control: no automatic single/three-element transfer and no signal validation; the startup
+the pipes, reactor water cleanup (only a pumped reject placeholder to the condenser), drywell coolers and sprays, hydrogen, pool swell and vent clearing loads, a second RHR loop and containment spray; after a break, the jet pumps' reflood to two-thirds core height, fuel heat-up (the model stops at the top of the fuel), two-phase water carried out of a steam line break. Level control: no automatic single/three-element transfer and no signal validation; the startup
 level controller's gains are illustrative, tuned on the 1 MPa case. Voids from bulk flashing beyond what the core boils rise out with one
 time constant (2 s, illustrative).
