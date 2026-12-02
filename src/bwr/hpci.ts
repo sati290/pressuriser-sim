@@ -19,11 +19,13 @@ import {pump} from './pumps.ts';
 import {protect} from './rcic.ts';
 import type {Spec,Ric} from './rcic.ts';
 const WHP=315,H0=9.6e6,DPR=8.4e6;
-const HPCI:Spec=Object.freeze({W:WHP,H0,DPR,KQ:(H0-DPR)/WHP**2,KI:0.3e6/WHP**2,KM:40/Math.sqrt(8e6),ETA:0.35,KG:7e-6,NR:4000,ACC:0.05,DEC:0.2,MOVT:20,P:pump(WHP,DPR,995,0.75)});
+const HPCI:Spec=Object.freeze({W:WHP,H0,DPR,KQ:(H0-DPR)/WHP**2,KI:0.3e6/WHP**2,KM:40/Math.sqrt(8e6),ETA:0.35,KG:7.5e-6,NR:4000,ACC:0.05,DEC:0.2,MOVT:20,P:pump(WHP,DPR,995,0.75),
+  H:1.5,NOIL:0,OVS:1.25,AL:0.0479,WS:17});
 // suction transfer: CST below CXF of full, or the pool PXF m above its normal level
 const CXF=0.05,PXF=0.18;
-// The protection's actions on the HPCI switches: as RCIC's (rcic.ts protect), and xfer (the suction transfer
+// The protection's actions on the HPCI switches: as RCIC's (rcic.ts protect; tt trips its stop valve, the
+// trip and throttle valve of the shared model), and xfer (the suction transfer
 // latched) opens the pool suction and, once that is fully open, shuts the CST suction.
-const hpProtect=(hp:Ric,o:{init:boolean,trip:boolean,iso:boolean,xfer:boolean})=>{protect(hp,o);
+const hpProtect=(hp:Ric,o:{init:boolean,trip:boolean,iso:boolean,tt?:boolean,xfer:boolean})=>{protect(hp,o);
   if(o.xfer){hp.sw.pool=true;if(hp.x.pool>0.999)hp.sw.cst=false}};
 export {WHP,HPCI,CXF,PXF,hpProtect};

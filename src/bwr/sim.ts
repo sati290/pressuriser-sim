@@ -32,7 +32,7 @@ import type {Loop} from './recirc.ts';
 import type {Tg,Stages,Line} from './turbine.ts';
 import type {Shell} from './condenser.ts';
 import type {Ric,RicF,SwKey} from './rcic.ts';
-import {WIC,NR as NRIC,icInit,protect,icStep,tdStep,uInj,hInj,rcicSwitch as icSwitch,icReadings} from './rcic.ts';
+import {WIC,NR as NRIC,RCIC,icInit,protect,icStep,tdStep,uInj,hInj,rcicSwitch as icSwitch,icReadings} from './rcic.ts';
 import {WHP,HPCI,hpProtect} from './hpci.ts';
 import type {Rhr,RhrF,RhKey} from './rhr.ts';
 import {WRH,PERM,SDP,UAX,WSW,rhInit,rhProtect,rhStep,rhrSwitch as rhSwitch,rhReadings} from './rhr.ts';
@@ -147,7 +147,7 @@ const init=(o:InitOpts)=>{
   const dI=s.d as VDerived; // the vessel solve has a valid state here
   s.rps=rpsInit(o.mode??(o.P>=6e6?'run':'startup'),o.rps===false);
   // RCIC and HPCI in their standby line-ups (each isolated below its low steam pressure setting), RHR in standby
-  s.ic=icInit(dI.P>=SP.icP);s.hp=icInit(dI.P>=SP.hpP);s.rh=rhInit();
+  s.ic=icInit(dI.P>=SP.icP);s.hp=icInit(dI.P>=SP.hpP,HPCI);s.rh=rhInit();
   s.Ts=o.ts!=null?o.ts+273.15:(UAS*dI.Tl+UAL*TDW)/(UAS+UAL);s.pool={M:MPOOL,T:o.tpool!=null?o.tpool+273.15:TP0};
   // condenser and hotwell start steady for the initial steam flow (turbine exhaust; the heater drains are
   // pumped forward)
@@ -253,11 +253,11 @@ const step=(s:State,u:Command,dt:number)=>{
   // RCIC (rcic.ts): the protection's actions on its valves (initiation as the level falls through L2), then
   // valve travel, governor and pump at the start-of-step pressure; its steam leaves the vessel upstream of
   // the MSIVs, its water joins the feed
-  {const lo=toIn(d.level)<SP.L2;protect(s.ic,{init:!s.rps.off&&lo&&!s.ic.lo,trip:pr.rct,iso:pr.rci});s.ic.lo=lo;
-   hpProtect(s.hp,{init:!s.rps.off&&lo&&!s.hp.lo,trip:pr.hpt,iso:pr.hpo,xfer:pr.hpx});s.hp.lo=lo}
-  const ic=icStep(s.ic,u,P,s.Mcst,s.Tcst,s.pool.T,dt),wic=ic.wi,ufic=wic>0?uInj(ic,P):0,hfic=wic>0?hInj(ic,P):0;
+  {const lo=toIn(d.level)<SP.L2;protect(s.ic,{init:!s.rps.off&&lo&&!s.ic.lo,trip:pr.rct,iso:pr.rci,tt:pr.rtt});s.ic.lo=lo;
+   hpProtect(s.hp,{init:!s.rps.off&&lo&&!s.hp.lo,trip:pr.hpt,iso:pr.hpo,tt:pr.htt,xfer:pr.hpx});s.hp.lo=lo}
+  const ic=icStep(s.ic,u,P,s.Mcst,s.Tcst,s.pool.T,dt,{gov:s.fail.icg,brk:s.fail.icb}),wic=ic.wi,ufic=wic>0?uInj(ic,P):0,hfic=wic>0?hInj(ic,P):0;
   // HPCI (hpci.ts): the same, on the CST that RCIC has left it
-  const hp=tdStep(HPCI,s.hp,u.hpc,u.hmf,P,s.Mcst-(ic.src==='cst'?ic.wp*dt:0),s.Tcst,s.pool.T,dt),whp=hp.wi,ufhp=whp>0?uInj(hp,P):0,hfhp=whp>0?hInj(hp,P):0;
+  const hp=tdStep(HPCI,s.hp,u.hpc,u.hmf,P,s.Mcst-(ic.src==='cst'?ic.wp*dt:0),s.Tcst,s.pool.T,dt,{gov:s.fail.hpg,brk:s.fail.hpb}),whp=hp.wi,ufhp=whp>0?uInj(hp,P):0,hfhp=whp>0?hInj(hp,P):0;
   const wcs=(ic.src==='cst'?ic.wp:0)+(hp.src==='cst'?hp.wp:0);
   // RHR (rhr.ts): LPCI initiation, the injection permissive and the shutdown cooling isolation and interlock
   // on its valves, then the pump and heat exchanger; it draws downcomer water (shutdown cooling) and returns
@@ -378,7 +378,8 @@ const step=(s:State,u:Command,dt:number)=>{
   const mk=wmu-nw.wrj;
   s.Mh=hw.M;s.Thw=hw.T;
   // flows at the start-of-step pressure: steam leaves at h″, feedwater joins the water, heat into the water
-  const wso=wst+wsrv+vn.ws+ic.ws+hp.ws,mo=Math.min(wso*dt,0.5*s.M),fmo=Math.min(1,mo/(wso*dt||1));
+  // RCIC and HPCI steam line breaks: their steam leaves at the dome enthalpy, lost to the room
+  const wso=wst+wsrv+vn.ws+ic.ws+hp.ws+ic.wb+hp.wb,mo=Math.min(wso*dt,0.5*s.M),fmo=Math.min(1,mo/(wso*dt||1));
   // vessel steel: heat from (or to) the water, losses to the drywell
   const st=steelStep(s.Ts,d.Tl,dt);s.Ts=st.Ts;
   // suppression pool: the SRV steam and the RCIC and HPCI turbines' exhaust condense in it; their min-flows
@@ -427,10 +428,10 @@ const scram=(s:State,q=s.f.Q)=>{if(!s.scram)s.scram={t:s.t,P0:Math.max(0,q)}};
 // instrument zero, APRM (the fission power as a fraction of its rated value), MSIV and stop
 // valve positions, turbine first-stage pressure (fraction of rated), shaft speed, the power–load unbalance,
 // header and condenser pressures, main steam line flow fraction, RCIC and HPCI pumps turning with no suction,
-// CST fraction full, pool level
+// CST fraction full, pool level, RCIC and HPCI overspeed trips acting, their steam line flows (of rated steam)
 const rpsSignals=(s:State):Signals=>({P:s.d.P,lin:toIn((s.d as VDerived).level),aprm:s.core?s.core.n*(1+DSUM)/QR:Math.max(0,s.f.Q)/QR,ms:Math.min(...s.ms),sv:s.sv,
   fsp:(s.f.p1||0)/P1R,spd:s.tg?s.tg.w:0,plu:!!(s.tg&&s.tg.plu),Pl:s.Pl,Pc:s.f.Pc,wst:(s.f.wst||0)/WR,ics:!!(s.f.ic&&s.f.ic.n>0.05&&!s.f.ic.src),
-  hps:!!(s.f.hp&&s.f.hp.n>0.05&&!s.f.hp.src),cst:s.Mcst/CSTM,Lp:poolLevel(s.pool.M)});
+  hps:!!(s.f.hp&&s.f.hp.n>0.05&&!s.f.hp.src),icot:!!s.f.ic?.ot,hpot:!!s.f.hp?.ot,icw:(s.f.ic?.wl||0)/RCIC.WS,hpw:(s.f.hp?.wl||0)/HPCI.WS,cst:s.Mcst/CSTM,Lp:poolLevel(s.pool.M)});
 // reset: the protection resets every trip whose signal has cleared; the scram resets once no scram trip is
 // left in, and the heat goes back to the command
 const reset=(s:State)=>{rpsReset(s.rps,rpsSignals(s),s.t);if(!groups(s.rps).scram)s.scram=null};
@@ -450,7 +451,8 @@ const rhrSwitch=(s:State,k:RhKey,on:boolean)=>rhSwitch(s.rh,k,on);
 // the operator's scram button: logged with the protection's events
 const manualScram=(s:State,q?:number)=>{if(!s.scram)s.rps.log.push({t:s.t,text:'Manual scram'});scram(s,q)};
 // equipment failures (events): fail(s, 'hdv', true) fails the HP heater drain valve shut (its actuator
-// lost: it closes at once and ignores its demand); false repairs it
+// lost: it closes at once and ignores its demand); 'icg' / 'hpg' the RCIC / HPCI governor valve fails wide
+// open; 'icb' / 'hpb' a break of the RCIC / HPCI steam line outside containment (rcic.ts); false repairs it
 const fail=(s:State,k:string,on=true)=>{s.fail[k]=!!on};
 // why the model must stop, or '' while the state is valid
 const fault=(s:State)=>{
@@ -483,7 +485,7 @@ const settle=(s:State,cmd:(s:State,dt:number)=>Command,sec:number,dt=2)=>{const 
   recritical(s);s.t=0};
 // the condensate pump suction pressure the page reads for the shutoff-head message
 const PC=PCD;
-const API=20;
+const API=21;
 export type {State,Readings,InitOpts,Command};
 export {WIC,NRIC,rcicSwitch,WHP,hpciSwitch,WRH,PERM,SDP,UAX,WSW,rhrSwitch};
 const NHP=HPCI.NR;

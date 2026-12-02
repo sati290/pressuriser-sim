@@ -21,8 +21,8 @@ re-exports what the page and tests use (so they import `src/bwr/sim.ts` only):
 | `src/bwr/pumps.ts` | Pump heat: shaft power curves (`pump`, `shaft`), temperature rise of the pumped water (`rise`, `beta`), feed pump turbine drive steam (`fptDrop`, `fptCap`); used by src/bwr/feed.ts, src/bwr/recirc.ts and src/bwr/sim.ts | none (`Pfp`, the feed pump's last shaft power, is on the plant state) |
 | `src/bwr/vessel.ts` (end) | Vessel steel (`steelStep`), level instruments (`IZ`, `LV`, `toIn`, `fromIn`), bulk-flash void clearance `TAUF` | `Ts`, `Mbf` |
 | `src/bwr/containment.ts` | Suppression pool (`poolStep`, `poolLevel`, limits `PLIM`) | `pool {M, T}` |
-| `src/bwr/rcic.ts` | Reactor core isolation cooling: turbine and governor (`drop`, `icStep`), pump (`flows`, `suction`), on/off valves (`rcicSwitch`, `protect`), injected water (`hInj`, `uInj`); the turbine-pump model takes a spec (`Spec`, `tdStep`), RCIC's by default | `ic {sw, x, xm, n, lo}` |
-| `src/bwr/hpci.ts` | High pressure coolant injection: its spec `HPCI` on the RCIC model, the suction transfer (`hpProtect`) | `hp {sw, x, xm, n, lo}` |
+| `src/bwr/rcic.ts` | Reactor core isolation cooling: turbine and governor (`drop`, `icStep`), pump (`flows`, `suction`), on/off valves (`rcicSwitch`, `protect`), injected water (`hInj`, `uInj`); the turbine-pump model takes a spec (`Spec`, `tdStep`), RCIC's by default | `ic {sw, x, xm, n, lo, g, r, gi, tr}` |
+| `src/bwr/hpci.ts` | High pressure coolant injection: its spec `HPCI` on the RCIC model, the suction transfer (`hpProtect`) | `hp {sw, x, xm, n, lo, g, r, gi, tr}` |
 | `src/bwr/rhr.ts` | Residual heat removal: pump and lines (`rhFlows`, `rhSuction`), heat exchanger (`hxQ`), switches (`rhrSwitch`, `rhProtect`), `rhStep` | `rh {sw, x, xm, xsw, n, lpi, inj}` |
 | `src/bwr/rps.ts` | Reactor protection: trip list `TRIPS` with setpoints `SP`, mode switch (`rpsMode`), `rpsCheck` (latch and log), `rpsReset`, bypass valve interlock `bpBlock` | `rps {mode, lat, log, off}` |
 
@@ -322,12 +322,16 @@ plant. Level setpoints are inches above instrument zero.
 | Feed pump trip | Reactor high level | L8, +54 in | all |
 | RCIC initiation | Reactor low-low level | L2, −38 in: opens the RCIC steam supply and injection valves (on the way down) | all |
 | RCIC trip | Reactor high level | L8, +54 in: holds the RCIC steam supply valve shut; clears by itself at L2 (the initiation clears itself at L8, so each start is logged) | all |
-| RCIC trip | RCIC low pump suction pressure | pump turning with neither suction open (or the CST empty and the pool suction shut) | all |
+| RCIC turbine trip | RCIC turbine overspeed | 125 % (5625 rpm): the turbine's mechanical trip slams the trip and throttle valve shut itself (inside the step); the protection logs it and holds the valve shut until reset | all |
+| RCIC turbine trip | RCIC low pump suction pressure | pump turning with neither suction open (or the CST empty and the pool suction shut): trips the trip and throttle valve | all |
 | RCIC isolation | RCIC low steam pressure | 60 psig (0.52 MPa abs): holds both RCIC steam isolation valves shut | all |
+| RCIC isolation | RCIC steam line high flow | 300 % of rated steam flow (`WS` 2.4 kg/s) through the flow element for 3 s (time delay `d`; rides through a start): holds both isolation valves shut | all |
 | HPCI initiation | Reactor low-low level | L2, −38 in: opens the HPCI steam supply and injection valves (on the way down) | all |
 | HPCI trip | Reactor high level | L8, +54 in: holds the HPCI steam supply valve shut; clears by itself at L2, as RCIC's | all |
-| HPCI trip | HPCI low pump suction pressure | pump turning with neither suction open | all |
+| HPCI turbine trip | HPCI turbine overspeed | 125 % (5000 rpm), as RCIC's, on its stop valve | all |
+| HPCI turbine trip | HPCI low pump suction pressure | pump turning with neither suction open: trips the stop valve | all |
 | HPCI isolation | HPCI low steam pressure | 100 psig (0.79 MPa abs): holds both HPCI steam isolation valves shut | all |
+| HPCI isolation | HPCI steam line high flow | 300 % of rated steam flow (`WS` 17 kg/s) for 3 s | all |
 | HPCI suction transfer | CST low level | below 5 % full: opens the pool suction, then shuts the CST suction once the pool's is open | all |
 | HPCI suction transfer | Pool high level | +0.18 m (7 in) above normal: the same | all |
 | LPCI initiation | Reactor low-low-low level | L1, −129 in: starts the RHR pump, opens the pool suction, shuts the shutdown cooling suction and the return valve; the injection valve opens once the vessel is below 450 psig (3.20 MPa abs) | all |
@@ -347,25 +351,50 @@ Reactor core isolation cooling keeps the core covered when the vessel is isolate
 feed is lost. Generic BWR/4: 600 gpm (`WIC` 37.9 kg/s) against the vessel from about 1 to 7.9 MPa.
 
 - Steam: from the main steam line upstream of the inboard MSIV, through an inboard (in the drywell) and an
-  outboard isolation valve and the steam supply valve, to the turbine, which exhausts to the suppression pool
-  (mass and the exhaust enthalpy into the pool). The supply valve passes at most `KG`·x·P·(subsonic factor
-  against `PEX` 0.15 MPa), about 7 kg/s at 7 MPa fully open; each kilogram does `ETA` 0.3 of the isentropic
-  drop to PEX. The steam taken is the pump's shaft power over that work: about 2 kg/s at rated, 0.8 kg/s at 1 MPa.
-- Turbine and governor: speed demand `ric` (0–1 of `NR` 4500 rpm). The governor holds the speed at the demand
-  while the steam can drive the pump, else the speed falls to what it can turn (bisection on the shaft power).
-  The speed ramps at most `ACC` 5 %/s up, `DEC` 20 %/s down; no shaft inertia beyond that.
+  outboard isolation valve, the steam supply valve, the trip and throttle valve and the governor valve, to the
+  turbine, which exhausts to the suppression pool (mass and the exhaust enthalpy into the pool). The governor
+  valve passes at most `KG`·g·P·(subsonic factor against `PEX` 0.15 MPa), about 7 kg/s at 7 MPa fully open,
+  the lowest opening along the line limiting it; each kilogram does `ETA` 0.3 of the isentropic drop to PEX at
+  rated speed. Rated: about 2.4 kg/s at 7.9 MPa, the governor valve about 30 % open.
+- Turbine and shaft: the torque of an impulse wheel falls linearly with speed, to nothing at `NRUN` 2.2 times
+  rated: steam power ws·Δh·n·(NRUN − n)/(NRUN − 1). Shaft inertia constant `H` 1.5 s (kinetic energy at rated
+  speed over the pump's rated shaft power): 2H·dn/dt = steam torque − pump torque − friction `TF` 0.02, per
+  unit. A pump without suction takes `DRY` 5 % of its rated power at rated speed. Integrated in sub-steps of
+  `SUB` 0.05 s (the pump's power curve refitted as ∝ n³ every `PFIT` 0.25 s), so the result does not depend
+  on the sim step.
+- Governor: the turbine's own (mechanical-hydraulic, so it lives in the plant and acts within the sim step;
+  the flow controller in control.ts gives it the speed demand `ric`, 0–1 of `NR` 4500 rpm). Its speed reference
+  ramps towards the demand at `ACC` 5 %/s up, `DEC` 20 %/s down, restarting from the actual speed whenever
+  there is no steam path; proportional-integral on the speed error (`KGV` 10, `TIG` 1 s) sets the governor
+  valve, whose actuator follows with `TGV` 0.25 s. Its oil comes from a shaft-driven pump: below `NOIL` 25 %
+  speed the valve's spring holds it open, so a start begins with the governor valve wide open (throttled by the
+  steam supply valve, still stroking) and the governor takes over as the turbine comes up to speed: a start
+  peaks below 101 % and at about 150 % of rated steam flow. Short of steam (low pressure) the valve is wide
+  open and the speed falls to what the steam can turn.
+- Overspeed: the mechanical trip at `OVS` 125 % acts inside the sub-steps: it slams the trip and throttle
+  valve shut in `TTC` 0.5 s and sets the trip latch `tr`; the readings flag `ot` for the protection, which logs
+  it and holds the valve shut until reset. The operator then opens the valve again (`rcicSwitch(s, 'tt',
+  true)`, which clears the latch). A lost suction unloads the pump: at rated the speed rises a few percent
+  before the low suction pressure trip shuts the trip and throttle valve; it does not reach 125 %.
+- Failures (`fail(s, k)`): `icg` the governor valve fails wide open (at rated, the speed reaches 125 % within
+  about 1.5 s and the overspeed trip stops it); `icb` a guillotine break of the steam line outside
+  containment, between the outboard isolation valve and the steam supply valve and downstream of the flow
+  element: critical flow `CN`·P·`AL` (Napier's rule, 4 in schedule 80, about 75 kg/s at 7 MPa) times the
+  lower isolation valve opening, lost to the room (not modelled), and no steam to the turbine. The high steam
+  flow isolation shuts the line in about 3 + 15 s: about 0.8 t of steam lost at rated pressure.
 - Pump: developed pressure n²·`H0` − `KQ`·w² (9.6 MPa shutoff, 8.4 MPa at rated), 75 % efficient at rated
   (pumps.ts). Suction from the condensate storage tank (CST suction valve; its outlet uncovers below 2 %) or
   the suppression pool (pool suction valve); with both open the CST feeds it (a valve counts as open past 5 %, so a changeover leaves no gap). Injection through the injection
   valve into the feed line outside containment (0.3 MPa line loss at rated flow), joining the feed in the
   downcomer at the suction temperature plus the pump heat; min-flow line back to the pool (`KM`, about 8 kg/s
   fully open, modulating valve `rmf`).
-- Valves: isolation, steam supply, injection and the two suctions are on/off motor-operated valves stroking in
-  `MOVT` 15 s; their switch positions are plant state (`s.ic.sw`, `rcicSwitch(s, k, open)`), worked by the
-  operator and by the protection (initiation opens steam supply and injection; the L8 and low suction
-  pressure trips shut the steam supply; low steam pressure shuts both isolation valves). Standby line-up:
+- Valves: isolation, steam supply, trip and throttle, injection and the two suctions are on/off motor-operated
+  valves stroking in `MOVT` 15 s (the trip and throttle valve closes in `TTC` 0.5 s when tripped); their switch
+  positions are plant state (`s.ic.sw`, `rcicSwitch(s, k, open)`), worked by the operator and by the protection
+  (initiation opens steam supply and injection; the L8 trip shuts the steam supply; overspeed and low suction
+  pressure trip the trip and throttle valve; low steam pressure and high steam flow shut both isolation valves). Standby line-up:
   isolation valves and CST suction open, the rest shut; started below 0.52 MPa it is isolated.
-- Control (control.ts, "RCIC flow control"): proportional-integral on the injection flow (`icset`, 38 kg/s)
+- Control (control.ts, "RCIC flow control"): the speed demand from a proportional-integral on the injection flow (`icset`, 38 kg/s)
   gives the speed demand (gain `KR` 0.0015 per kg/s, integral 3 s; the integral does not run more than 10 %
   ahead of the actual speed, and tracks the speed while the steam supply valve is shut). The min-flow valve
   opens as the injection falls below 9 kg/s, fully at 5 kg/s, while the turbine turns. Both have M/A.
@@ -374,10 +403,11 @@ After a rated MSIV closure (tests/bwr/rcic.test.mjs) the level reaches L2 after 
 reaches about 38 kg/s within a minute, the level recovers to L8 (trip), falls back to L2 and RCIC starts
 again: it cycles between L2 and L8, the SRVs carrying the rest of the decay heat to the pool. RCIC adds a
 steam load; it does not stop the pressure from lifting the SRVs. Sizes, efficiencies and stroke times
-illustrative. Not modelled: turbine overspeed and high steam flow (line break) trips, exhaust back pressure
-from the pool, the gland seal and barometric condenser, the lube oil cooling, the room temperature
-isolations, the test return line to the CST, the governor's ramp generator details, a turbine trip and
-throttle valve separate from the steam supply valve.
+illustrative. Not modelled: exhaust back pressure from the pool and its high exhaust pressure trip, the gland
+seal and barometric condenser, the lube oil cooling, the electrical overspeed trip (only the mechanical one),
+the room temperature and steam line differential pressure isolations, the room and secondary containment the
+break steam goes to, water in the steam line on a start, the test return line to the CST, the governor's ramp
+generator details, valves closing against a break slower than their stroke.
 
 ## HPCI (src/bwr/hpci.ts)
 
@@ -392,17 +422,21 @@ into the feed line), about eight times larger, through the shared `tdStep` with 
 | `H0`, `DPR` | 9.6, 8.4 MPa | the same | Shutoff and rated developed pressure: rated flow against the vessel near 7.9 MPa (1120 psig) |
 | `KM` | about 40 kg/s fully open | about 8 kg/s | Min-flow line to the pool |
 | `ETA` | 0.35 | 0.3 | Turbine efficiency on the isentropic drop to the 0.15 MPa exhaust |
-| `KG` | 7×10⁻⁶ (about 50 kg/s at 7 MPa) | 1×10⁻⁶ | Steam supply valve capacity, ∝ P |
+| `KG` | 7.5×10⁻⁶ (about 54 kg/s at 7 MPa) | 1×10⁻⁶ | Governor valve capacity, ∝ P |
+| `NOIL` | 0 (auxiliary oil pump) | 0.25 (shaft-driven oil pump) | Speed with full governor oil; below it the governor valve stands open |
+| `AL`, `WS` | 0.0479 m² (10 in), 17 kg/s | 0.0074 m² (4 in), 2.4 kg/s | Steam line area (break flow), rated steam flow (high flow setpoint base) |
 | `NR` | 4000 rpm | 4500 rpm | Rated speed |
 | `MOVT` | 20 s | 15 s | On/off valve stroke |
 
-At 7.9 MPa it injects rated flow on about 15 kg/s of steam (3.7 MW of shaft power); at 150 psig (1.14 MPa)
-the steam can only turn it at about 55 % speed, which still passes more than rated flow. Its exhaust heats the
+At 7.9 MPa it injects rated flow on about 17 kg/s of steam (3.7 MW of shaft power); at 150 psig (1.14 MPa)
+the steam can only turn it at about 52 % speed, which still passes more than rated flow. Its exhaust heats the
 pool: about 35 MW while it runs at rated pressure.
 
 Protection (rps.ts) works its switches as for RCIC: initiation at L2 (steam supply and injection valves open),
-the L8 trip (clears itself at L2) and the low suction pressure trip (steam supply held shut), isolation below
-100 psig (both isolation valves held shut). Its suction transfers to the pool by itself on a low CST level
+the L8 trip (clears itself at L2; steam supply held shut), overspeed and low suction pressure (its stop valve,
+the model's trip and throttle valve, tripped), isolation below 100 psig and on high steam flow (both isolation
+valves held shut). Failures `hpg` (governor valve open) and `hpb` (steam line break, about 490 kg/s at 7 MPa;
+about 7 t lost before the isolation valves close in 3 + 20 s). Its suction transfers to the pool by itself on a low CST level
 (below 5 %) or a high pool level (+0.18 m): the pool suction opens and, once it is fully open, the CST
 suction shuts; the transfer stays latched until reset.
 
@@ -417,7 +451,7 @@ cold storage-tank water condenses steam: the pressure falls about 2.5 MPa. With 
 steam leaves until the SRVs lift, so it expands: the level climbs from L8 towards the steam lines and,
 untouched, reaches them (the model stops) about half an hour after the closure. Operators avoid this by
 controlling the level well below L8 with the HPCI and RCIC flow, or by taking HPCI out (its isolation valves).
-Not modelled, besides RCIC's list: the booster pump, the auxiliary oil pump and the full-flow test line to the
+Not modelled, besides RCIC's list: the booster pump, the auxiliary oil pump's own start (oil is always there) and the full-flow test line to the
 CST (the pressure control mode), the high drywell pressure initiation (no drywell), the HPCI room isolation.
 
 ## RHR (src/bwr/rhr.ts)

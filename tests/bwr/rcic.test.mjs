@@ -46,8 +46,8 @@ describe('bwr: rcic', () => {
     assert.ok(f.n < 1 && f.n > 0.2, `short of steam at 1 MPa: speed ${f.n}`);
     assert.ok(f.wi > 0, 'still injecting at 1 MPa');
     // steam supply shut: it coasts down
-    lo.sw.ss = false; for (let t = 0; t < 60; t++) f = IC.icStep(lo, { ric: 1 }, 1e6, 1e6, 300, 305, 1);
-    assert.equal(f.n, 0, 'stopped without steam');
+    lo.sw.ss = false; for (let t = 0; t < 120; t++) f = IC.icStep(lo, { ric: 1 }, 1e6, 1e6, 300, 305, 1);
+    assert.equal(f.n, 0, 'stopped without steam within two minutes');
   });
 
   test('protection: L2 initiates, L8 trips and clears at L2, low steam pressure isolates', () => {
@@ -104,5 +104,95 @@ describe('bwr: rcic', () => {
       near(ws.reduce((a, b) => a + b, 0) / ws.length, 38, 1.5, `dt ${dt}: mean flow at the setpoint`);
       assert.ok(tail.every(v => v[1] < 0.5), `dt ${dt}: min-flow shut while injecting`);
     }
+  });
+
+  // rated, RCIC (or HPCI) running a test injection on its flow controller, the protection on
+  const running = (sw, dt) => {
+    const s = ratedP(), c = RATED_C(), k = K.init(c, s); sw(s, 'ss', true); sw(s, 'inj', true);
+    for (let t = 0; t < 120; t += dt) BS.step(s, K.update(k, s, c, dt), dt);
+    return { s, c, k };
+  };
+
+  test('turbine: a start with the governor valve open on its spring neither overspeeds nor trips on high flow', () => {
+    for (const dt of [0.25, 2]) {
+      let nmax = 0, wl = 0;
+      const ic = IC.icInit(true); ic.sw.ss = true; ic.sw.inj = true;
+      assert.equal(ic.g, 1, 'governor valve open at standby (no oil)');
+      for (let t = 0; t < 120; t += dt) { const f = IC.icStep(ic, { ric: 1 }, 7.9e6, 1e6, 300, 305, dt); nmax = Math.max(nmax, f.n); wl = Math.max(wl, f.wl); }
+      assert.ok(nmax < 1.02, `dt ${dt}: speed peaks at ${nmax.toFixed(3)}`);
+      assert.ok(wl < 2 * IC.RCIC.WS, `dt ${dt}: steam flow peaks at ${(wl / IC.RCIC.WS * 100).toFixed(0)} % of rated`);
+      assert.ok(ic.g > 0.2 && ic.g < 0.5, `governor holds rated speed throttled (${ic.g.toFixed(2)})`);
+    }
+  });
+
+  test('overspeed: the governor valve fails open, the mechanical trip shuts the trip and throttle valve', () => {
+    for (const dt of [0.25, 1, 2]) {
+      const { s, c, k } = running(BS.rcicSwitch, dt);
+      assert.ok(s.f.ic.n > 0.8 && !s.f.ic.tr, 'running');
+      BS.fail(s, 'icg', true);
+      let nmax = 0, t1 = 0;
+      for (let t = 0; t < 60; t += dt) { BS.step(s, K.update(k, s, c, dt), dt); nmax = Math.max(nmax, s.f.ic.n); if (!t1 && s.f.ic.tr) t1 = t + dt; }
+      assert.ok(t1 > 0 && t1 <= 3, `dt ${dt}: tripped after ${t1} s`);
+      assert.ok(nmax > IC.OVS && nmax < 1.35, `dt ${dt}: speed peaks at ${(nmax * 100).toFixed(0)} %`);
+      assert.ok(s.f.ic.x.tt === 0 && s.f.ic.ws === 0 && s.f.ic.n < 0.1, `dt ${dt}: no steam, coasting down`);
+      assert.ok(s.f.trip.rtt && s.rps.log.some(e => /RCIC turbine overspeed/.test(e.text)), 'logged and latched');
+      // repaired, the valve stays shut until the trip is reset and the operator opens it
+      BS.fail(s, 'icg', false); BS.rcicSwitch(s, 'tt', true);
+      BS.step(s, K.update(k, s, c, dt), dt); assert.equal(s.ic.sw.tt, false, 'held shut while the trip is in');
+      BS.reset(s); BS.rcicSwitch(s, 'tt', true);
+      for (let t = 0; t < 120; t += dt) BS.step(s, K.update(k, s, c, dt), dt);
+      assert.ok(!s.f.trip.rtt && s.f.ic.n > 0.8 && s.f.ic.n < 1.01, `dt ${dt}: runs again (${s.f.ic.n.toFixed(2)})`);
+    }
+  });
+
+  test('loss of suction: the governor holds the speed under the overspeed trip; the low suction trip stops the turbine', () => {
+    const dt = 0.25, { s, c, k } = running(BS.rcicSwitch, dt);
+    BS.rcicSwitch(s, 'cst', false);
+    let nmax = 0;
+    for (let t = 0; t < 40; t += dt) { BS.step(s, K.update(k, s, c, dt), dt); nmax = Math.max(nmax, s.f.ic.n); }
+    assert.ok(nmax < IC.OVS, `speed peaks at ${(nmax * 100).toFixed(0)} %`);
+    assert.ok(s.f.trip.rtt && s.rps.lat.icS && !s.rps.lat.icO, 'low suction pressure trip, no overspeed');
+    assert.equal(s.f.ic.x.tt, 0, 'trip and throttle valve shut');
+  });
+
+  test('steam line break: high flow isolates after 3 s, the isolation valves close against it', () => {
+    for (const dt of [0.25, 1, 2]) {
+      const s = ratedP(), c = RATED_C(), k = K.init(c, s);
+      for (let t = 0; t < 10; t += dt) BS.step(s, K.update(k, s, c, dt), dt);
+      const M0 = s.M, pool0 = s.pool.M; BS.fail(s, 'icb', true);
+      let wb = 0, lost = 0, ti = 0, te = 0;
+      for (let t = 0; t < 60; t += dt) {
+        BS.step(s, K.update(k, s, c, dt), dt); const f = s.f.ic; wb = Math.max(wb, f.wb); lost += f.wb * dt;
+        if (!ti && s.f.trip.rci) ti = t + dt; if (ti && !te && f.wb === 0) te = t + dt;
+      }
+      near(wb, 75, 10, `dt ${dt}: about 75 kg/s through the break`);
+      assert.ok(ti >= 3 && ti <= 3 + 2 * dt + 1, `dt ${dt}: isolated after ${ti} s`);
+      assert.ok(te > ti + 10 && te < ti + IC.MOVT + 2 * dt, `dt ${dt}: break flow stops ${te - ti} s later`);
+      assert.ok(lost > 500 && lost < 1500, `dt ${dt}: ${lost.toFixed(0)} kg of steam lost`);
+      assert.equal(s.f.ic.ws, 0, 'none reaches the turbine');
+      assert.ok(Math.abs(s.pool.M - pool0) < 1, 'the break steam does not go to the pool');
+      assert.ok(s.rps.log.some(e => /RCIC steam line high flow/.test(e.text)), 'logged');
+      // the reset holds while the break is there: reopening the isolation valves isolates again
+      BS.reset(s); assert.ok(!s.rps.lat.icW, 'resets once the flow is gone');
+      BS.rcicSwitch(s, 'i1', true); BS.rcicSwitch(s, 'i2', true);
+      for (let t = 0; t < 40; t += dt) BS.step(s, K.update(k, s, c, dt), dt);
+      assert.ok(s.rps.lat.icW && !s.ic.sw.i1, `dt ${dt}: isolated again`);
+    }
+  });
+
+  test('protection: the high flow trip waits 3 s; overspeed and low suction trip the trip and throttle valve', () => {
+    const OK = { P: 7e6, lin: 35, aprm: 0, ms: 1, sv: 1, fsp: 0, spd: 0, plu: false, Pl: 6.7e6, Pc: 7e3, wst: 0 };
+    const r = R.rpsInit('run');
+    assert.equal(R.rpsCheck(r, { ...OK, icw: 3.5 }, 10).rci, false, 'not at once');
+    assert.equal(R.rpsCheck(r, { ...OK, icw: 3.5 }, 12).rci, false, 'not after 2 s');
+    assert.equal(R.rpsCheck(r, { ...OK, icw: 0.5 }, 12.5).rci, false, 'the flow drops back');
+    assert.equal(R.rpsCheck(r, { ...OK, icw: 3.5 }, 13).rci, false, 'and comes back: the delay starts again');
+    assert.equal(R.rpsCheck(r, { ...OK, icw: 3.5 }, 16).rci, true, 'trips after 3 s');
+    const q = R.rpsInit('run');
+    assert.equal(R.rpsCheck(q, { ...OK, icot: true }, 1).rtt, true, 'overspeed');
+    assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, ics: true }, 1).rtt, true, 'low suction');
+    const ic = IC.icInit(true); IC.protect(ic, { init: false, trip: false, iso: false, tt: true });
+    assert.ok(!ic.sw.tt && ic.tr, 'the turbine trip shuts the trip and throttle valve');
+    IC.rcicSwitch(ic, 'tt', true); assert.ok(ic.sw.tt && !ic.tr, 'the operator opens it again');
   });
 });

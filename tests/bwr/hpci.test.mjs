@@ -91,4 +91,23 @@ describe('bwr: hpci', () => {
       assert.ok(tail.every(v => v[1] < 0.5), `dt ${dt}: min-flow shut`);
     }
   });
+
+  test('overspeed and steam line break: the same trips as RCIC, at HPCI size', () => {
+    for (const dt of [0.25, 2]) {
+      let s = ratedP(), c = RATED_C(), k = K.init(c, s);
+      for (const key of ['ss', 'inj']) BS.hpciSwitch(s, key, true);
+      for (let t = 0; t < 120; t += dt) BS.step(s, K.update(k, s, c, dt), dt);
+      assert.ok(s.f.hp.n > 0.8 && !s.f.hp.tr, 'running');
+      BS.fail(s, 'hpg', true); let nmax = 0;
+      for (let t = 0; t < 30; t += dt) { BS.step(s, K.update(k, s, c, dt), dt); nmax = Math.max(nmax, s.f.hp.n); }
+      assert.ok(nmax > S.OVS && nmax < 1.35 && s.f.hp.x.tt === 0, `dt ${dt}: overspeed trip at ${(nmax * 100).toFixed(0)} %`);
+      assert.ok(s.f.trip.htt && s.rps.log.some(e => /HPCI turbine overspeed/.test(e.text)), 'logged');
+      s = ratedP(); c = RATED_C(); k = K.init(c, s); BS.fail(s, 'hpb', true);
+      let wb = 0, lost = 0;
+      for (let t = 0; t < 60; t += dt) { BS.step(s, K.update(k, s, c, dt), dt); wb = Math.max(wb, s.f.hp.wb); lost += s.f.hp.wb * dt; }
+      near(wb, 490, 60, `dt ${dt}: about 490 kg/s through the break`);
+      assert.ok(s.f.trip.hpo && s.f.hp.wb === 0 && lost < 10000, `dt ${dt}: isolated, ${lost.toFixed(0)} kg lost`);
+      assert.ok(s.rps.log.some(e => /HPCI steam line high flow/.test(e.text)), 'logged');
+    }
+  });
 });
