@@ -90,9 +90,9 @@ type Ric={sw:Sw,x:Record<SwKey,number>,xm:number,n:number,lo:boolean,g:number,r:
 // pd discharge pressure, ps suction pressure, src suction 'cst' | 'pool' | '', Pp shaft power, Ti injected
 // water temperature, hx exhaust enthalpy, x valve positions, xm, sw switches, g governor valve, wb steam out of
 // the break, wl steam line flow through the flow element (ws + wb), ot the overspeed trip acted this step, tr
-// the trip and throttle valve tripped
+// the trip and throttle valve tripped, nx the highest speed within the step
 type RicF={n:number,rpm:number,ws:number,dh:number,wp:number,wi:number,wm:number,pd:number,ps:number,src:string,
-  Pp:number,Ti:number,hx:number,x:Record<SwKey,number>,xm:number,sw:Sw,g:number,wb:number,wl:number,ot:boolean,tr:boolean};
+  Pp:number,Ti:number,hx:number,x:Record<SwKey,number>,xm:number,sw:Sw,g:number,wb:number,wl:number,ot:boolean,tr:boolean,nx:number};
 // standby line-up: isolation valves open (shut when the dome is below the isolation pressure), trip and
 // throttle valve and CST suction open, steam supply, injection and pool suction shut; the governor valve
 // open on its spring (RCIC) or shut (HPCI)
@@ -128,36 +128,38 @@ const protect=(ic:Ric,o:{init:boolean,trip:boolean,iso:boolean,tt?:boolean})=>{
 // (gov governor valve failed open, brk steam line break). Returns the readings.
 const tdStep=(sp:Spec,ic:Ric,dem0:number|undefined,mf:number|undefined,P:number,Mcst:number,Tcst:number,Tpool:number,dt:number,fl:{gov?:boolean,brk?:boolean}={}):RicF=>{
   const r=dt/sp.MOVT;
-  for(const k of KEYS)ic.x[k]+=clamp((ic.sw[k]?1:0)-ic.x[k],-(k==='tt'&&ic.tr?dt/TTC:r),r);
+  // (a tripped trip and throttle valve closes in the sub-steps below)
+  for(const k of KEYS)if(!(k==='tt'&&ic.tr))ic.x[k]+=clamp((ic.sw[k]?1:0)-ic.x[k],-r,r);
   ic.xm+=clamp(clamp(mf||0,0,1)-ic.xm,-r,r);
-  const x=ic.x,sc=suction(x,Mcst),xi=Math.min(x.i1,x.i2),xs=Math.min(xi,x.ss,x.tt),dh=drop(P,sp.ETA);
+  const x=ic.x,sc=suction(x,Mcst),xi=Math.min(x.i1,x.i2),dh=drop(P,sp.ETA);
   // the break: critical flow out of the severed line, throttled by the isolation valves; the turbine gets none
   const wb=fl.brk&&P>PATM?CN*P*sp.AL*xi:0;
   // governor valve fully open: the steam it can pass
   const wcap=fl.brk||!(dh>0)?0:sp.KG*P*subF(P,PEX),Pr=sp.P.P;
   const at=(n:number)=>{if(!sc.src)return {wp:0,wi:0,wm:0,pd:0,Pp:DRY*Pr*n**3};const f=flows(n,P,sc.ps,x.inj,ic.xm,sp);return {...f,Pp:shaft(sp.P,n,f.wp,Math.max(0,f.pd-sc.ps))}};
   const dem=clamp(dem0||0,0,1),m=Math.max(1,Math.ceil(dt/SUB-1e-9)),h=dt/m,ag=1-Math.exp(-h/TGV);
-  let n=ic.n,g=ic.g,ws=0,Ws=0,ot=false,c3=0;
+  let n=ic.n,g=ic.g,ws=0,Ws=0,ot=false,c3=0,nx=n;
   for(let i=0;i<m;i++){
     // the pump's power ∝ n³ about the speed at the last refit (every PFIT seconds)
     if(i%Math.max(1,Math.round(PFIT/h))===0){const nr=Math.max(n,0.3);c3=at(nr).Pp/nr**3}
     // the governor: reference ramp (restarting from the speed with no steam path), PI on the speed error
+    const xs=Math.min(xi,x.ss,x.tt);
     if(xs<1e-3||wcap<=0)ic.r=n;else ic.r+=clamp(dem-ic.r,-sp.DEC*h,sp.ACC*h);
     const e=ic.r-n,v=KGV*e+ic.gi;if(!(v>1&&e>0||v<0&&e<0))ic.gi=clamp(ic.gi+KGV/TIG*e*h,0,1);
     const oil=sp.NOIL>0?clamp(n/sp.NOIL,0,1):1,gc=clamp(KGV*e+ic.gi,0,1);
     g+=((fl.gov?1:oil*gc+(1-oil))-g)*ag;
     // steam and shaft
     const w=wcap*Math.min(xs,g),ts=w*dh*(NRUN-n)/((NRUN-1)*Pr),tp=c3*n*n/Pr;
-    n=Math.max(0,n+h*(ts-tp-(n>0?TF:0))/(2*sp.H));ws+=w*h;Ws+=w*dh*n*(NRUN-n)/(NRUN-1)*h;
+    ws+=w*h;Ws+=ts*Pr*n*h;n=Math.max(0,n+h*(ts-tp-(n>0?TF:0))/(2*sp.H));
     // the mechanical overspeed trip
-    if(n>sp.OVS&&!ic.tr){ic.sw.tt=false;ic.tr=true;ot=true}
+    nx=Math.max(nx,n);if(n>sp.OVS&&!ic.tr){ic.sw.tt=false;ic.tr=true;ot=true}
     if(ic.tr)x.tt=Math.max(0,x.tt-h/TTC);
   }
   if(n<1e-4)n=0;ic.n=n;ic.g=g;ws/=dt;Ws/=dt;
   const f=at(n),Ts=sc.src==='pool'?Tpool:Tcst;
   const Ti=f.wp>0?Ts+rise(f.Pp,f.wp,Math.max(0,f.pd-sc.ps),Ts,sc.ps,0.05*sp.W):Ts;
   return {n,rpm:n*sp.NR,ws,dh,wp:f.wp,wi:f.wi,wm:f.wm,pd:f.pd,ps:sc.ps,src:sc.src,Pp:f.Pp,Ti,hx:sat(Tsat(P)).hg-(ws>0?Ws/ws:0),x:{...x},xm:ic.xm,sw:{...ic.sw},
-    g,wb,wl:ws+wb,ot,tr:ic.tr}};
+    g,wb,wl:ws+wb,ot,tr:ic.tr,nx}};
 // RCIC: u ric speed demand 0-1, rmf min-flow demand 0-1
 const icStep=(ic:Ric,u:{ric?:number,rmf?:number},P:number,Mcst:number,Tcst:number,Tpool:number,dt:number,fl:{gov?:boolean,brk?:boolean}={}):RicF=>tdStep(RCIC,ic,u.ric,u.rmf,P,Mcst,Tcst,Tpool,dt,fl);
 // enthalpy of the injected water at the vessel pressure
@@ -165,6 +167,6 @@ const hInj=(f:RicF,P:number)=>hLiq(f.Ti,P),uInj=(f:RicF,P:number)=>hLiq(f.Ti,P)-
 // the operator's switch: open or shut one valve (the protection may hold it shut; see protect)
 // (opening the trip and throttle valve resets its trip latch)
 const rcicSwitch=(ic:Ric,k:SwKey,open:boolean)=>{if(KEYS.includes(k))ic.sw[k]=!!open;if(k==='tt'&&open)ic.tr=false};
-const icReadings=(ic:Ric,sp:Spec=RCIC):RicF=>({n:ic.n,rpm:ic.n*sp.NR,ws:0,dh:0,wp:0,wi:0,wm:0,pd:0,ps:0,src:'',Pp:0,Ti:0,hx:0,x:{...ic.x},xm:ic.xm,sw:{...ic.sw},g:ic.g,wb:0,wl:0,ot:false,tr:ic.tr});
+const icReadings=(ic:Ric,sp:Spec=RCIC):RicF=>({n:ic.n,rpm:ic.n*sp.NR,ws:0,dh:0,wp:0,wi:0,wm:0,pd:0,ps:0,src:'',Pp:0,Ti:0,hx:0,x:{...ic.x},xm:ic.xm,sw:{...ic.sw},g:ic.g,wb:0,wl:0,ot:false,tr:ic.tr,nx:ic.n});
 export type {Ric,RicF,Sw,SwKey,Spec};
 export {NRUN,TF,H,PFIT,KGV,TIG,TGV,NOIL,OVS,TTC,DRY,SUB,CN,AL,WIC,H0,DPR,KQ,KI,KM,ETA,KG,PEX,NR,ACC,DEC,MOVT,ZCST,ZP,ICP,RCIC,KEYS,icInit,drop,flows,suction,protect,tdStep,icStep,hInj,uInj,rcicSwitch,icReadings};

@@ -131,7 +131,7 @@ describe('bwr: rcic', () => {
       assert.ok(s.f.ic.n > 0.8 && !s.f.ic.tr, 'running');
       BS.fail(s, 'icg', true);
       let nmax = 0, t1 = 0;
-      for (let t = 0; t < 60; t += dt) { BS.step(s, K.update(k, s, c, dt), dt); nmax = Math.max(nmax, s.f.ic.n); if (!t1 && s.f.ic.tr) t1 = t + dt; }
+      for (let t = 0; t < 60; t += dt) { BS.step(s, K.update(k, s, c, dt), dt); nmax = Math.max(nmax, s.f.ic.nx); if (!t1 && s.f.ic.tr) t1 = t + dt; }
       assert.ok(t1 > 0 && t1 <= 3, `dt ${dt}: tripped after ${t1} s`);
       assert.ok(nmax > IC.OVS && nmax < 1.35, `dt ${dt}: speed peaks at ${(nmax * 100).toFixed(0)} %`);
       assert.ok(s.f.ic.x.tt === 0 && s.f.ic.ws === 0 && s.f.ic.n < 0.1, `dt ${dt}: no steam, coasting down`);
@@ -149,7 +149,7 @@ describe('bwr: rcic', () => {
     const dt = 0.25, { s, c, k } = running(BS.rcicSwitch, dt);
     BS.rcicSwitch(s, 'cst', false);
     let nmax = 0;
-    for (let t = 0; t < 40; t += dt) { BS.step(s, K.update(k, s, c, dt), dt); nmax = Math.max(nmax, s.f.ic.n); }
+    for (let t = 0; t < 40; t += dt) { BS.step(s, K.update(k, s, c, dt), dt); nmax = Math.max(nmax, s.f.ic.nx); }
     assert.ok(nmax < IC.OVS, `speed peaks at ${(nmax * 100).toFixed(0)} %`);
     assert.ok(s.f.trip.rtt && s.rps.lat.icS && !s.rps.lat.icO, 'low suction pressure trip, no overspeed');
     assert.equal(s.f.ic.x.tt, 0, 'trip and throttle valve shut');

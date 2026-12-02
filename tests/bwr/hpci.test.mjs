@@ -11,7 +11,7 @@ import { B, K, near, P0, W0, FV0, CV0, RATED_C, RATED_U } from './helpers.mjs';
 describe('bwr: hpci', () => {
   const S = HP.HPCI;
   const ratedP = () => BS.init({ P: P0, L: 14.3, gen: W0, cv: CV0, fv: FV0, n: 1, tfw: 216 });
-  const run = (sw, P, n = 120) => { const hp = IC.icInit(true); Object.assign(hp.sw, sw); let f; for (let t = 0; t < n; t++) f = IC.tdStep(S, hp, 1, 0, P, 1e6, 300, 305, 1); return { hp, f }; };
+  const run = (sw, P, n = 120) => { const hp = IC.icInit(true, S); Object.assign(hp.sw, sw); let f; for (let t = 0; t < n; t++) f = IC.tdStep(S, hp, 1, 0, P, 1e6, 300, 305, 1); return { hp, f }; };
 
   test('pump and turbine: 5000 gpm near rated pressure, on about 15 kg/s of steam; still injecting at 150 psig', () => {
     const ps = 0.15e6, at = P => IC.flows(1, P, ps, 1, 0, S).wi;
@@ -39,7 +39,7 @@ describe('bwr: hpci', () => {
     assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, cst: 0.04 }, 6).hpx, true, 'transfer on a low CST level');
     assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, Lp: 0.2 }, 6).hpx, true, 'transfer on a high pool level');
     // the plant: the transfer opens the pool suction, then shuts the CST suction once the pool's is open
-    const hp = IC.icInit(true), o = { init: false, trip: false, iso: false, xfer: true };
+    const hp = IC.icInit(true, S), o = { init: false, trip: false, iso: false, xfer: true };
     HP.hpProtect(hp, o); assert.ok(hp.sw.pool && hp.sw.cst, 'pool suction opening, CST suction still open');
     for (let t = 0; t < 30; t++) { IC.tdStep(S, hp, 0, 0, 7e6, 1e6, 300, 305, 1); HP.hpProtect(hp, o); }
     assert.ok(hp.sw.pool && !hp.sw.cst, 'then the CST suction shuts');
@@ -99,7 +99,7 @@ describe('bwr: hpci', () => {
       for (let t = 0; t < 120; t += dt) BS.step(s, K.update(k, s, c, dt), dt);
       assert.ok(s.f.hp.n > 0.8 && !s.f.hp.tr, 'running');
       BS.fail(s, 'hpg', true); let nmax = 0;
-      for (let t = 0; t < 30; t += dt) { BS.step(s, K.update(k, s, c, dt), dt); nmax = Math.max(nmax, s.f.hp.n); }
+      for (let t = 0; t < 30; t += dt) { BS.step(s, K.update(k, s, c, dt), dt); nmax = Math.max(nmax, s.f.hp.nx); }
       assert.ok(nmax > S.OVS && nmax < 1.35 && s.f.hp.x.tt === 0, `dt ${dt}: overspeed trip at ${(nmax * 100).toFixed(0)} %`);
       assert.ok(s.f.trip.htt && s.rps.log.some(e => /HPCI turbine overspeed/.test(e.text)), 'logged');
       s = ratedP(); c = RATED_C(); k = K.init(c, s); BS.fail(s, 'hpb', true);
