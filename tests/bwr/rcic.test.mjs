@@ -10,9 +10,10 @@ import { B, K, near, P0, W0, FV0, CV0, RATED_C, RATED_U } from './helpers.mjs';
 describe('bwr: rcic', () => {
   const PS = 0.15e6;
   const ratedP = () => BS.init({ P: P0, L: 14.3, gen: W0, cv: CV0, fv: FV0, n: 1, tfw: 216 });
-  // rated, then both MSIVs shut; on(s, t) each step
+  // rated, then both MSIVs shut; on(s, t) each step. HPCI is taken out of service (its inboard isolation valve
+  // shut), so RCIC alone holds the level (tests/bwr/hpci.test.mjs has the two together)
   const isolate = (seconds, dt = 1, on) => {
-    const s = ratedP(), c = RATED_C(), k = K.init(c, s);
+    const s = ratedP(), c = RATED_C(), k = K.init(c, s); BS.hpciSwitch(s, 'i1', false);
     for (let i = 0; i < 10 / dt; i++) BS.step(s, K.update(k, s, c, dt), dt);
     c.ms1 = false; c.ms2 = false;
     for (let i = 0; i < Math.round(seconds / dt); i++) {
