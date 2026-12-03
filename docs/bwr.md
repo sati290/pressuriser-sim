@@ -581,7 +581,7 @@ Validation (tests/bwr/cs.test.mjs): rated flow at 105 psid, none above shutoff, 
 double-ended suction break at rated: the core uncovers in a few seconds; core spray initiates on drywell
 pressure as the vessel depressurises and injects within a minute; with LPCI the vessel refloods to the jet
 pumps within 5 minutes and stays there, two-thirds of the core covered, the top third cooled by the spray and
-the steam; peak cladding about 380 °C (300–600 °C at dt 0.5 and 1 s). The same break without core spray: the
+the steam; peak cladding about 360 °C (300–600 °C at dt 0.5 and 1 s). The same break without core spray: the
 top of the core passes 1204 °C after about 10 minutes and the model stops. A 3 in break: LPCI initiates on
 drywell pressure, core spray does not. A 6 in break with HPCI failed: core spray starts at L1 and runs on
 min-flow with the injection valve shut until the operator opens five SRVs; it injects below 450 psig and the
@@ -595,7 +595,8 @@ is left out). The part of a node below the two-phase level is covered: its heat 
 stored comes out within `TQ` 10 s (the quench). The part above is uncovered: its heat goes into E, less what
 the coolant takes:
 
-- steam rising from the water below (the vessel's steaming), marching up: each node gives
+- steam rising from the water below (the vessel's steaming, less what the heat-up itself returned to the water
+  last step: that heat is the steam's superheat, not new steam), marching up: each node gives
   `HST`·A·(T − Tsteam), 25 W/m²/K over its share of `AH` 6700 m², no more than heats the steam (cp 2500 J/kg/K)
   to the node's temperature;
 - core spray marching down from the top: `HSP`·A·(T − Tsat), 60 W/m²/K, no more than boiling the spray
@@ -660,7 +661,7 @@ downcomer, `d.Tm` the mean, `d.E` the downcomer's deficit below saturation. Mass
 
 Air balance each step (`airStep`): dMa/dt = w_in − V_r·Ma/VC with w_in (leakage, radiolytic, breaker) and V_r (SJAE + vacuum pump, their capacity factors at the start-of-step Pc) held over the step, integrated exactly: Ma' = Me + (Ma − Me)·e^(−V_r·dt/VC), Me = w_in·VC/V_r. `s.f.wain` and `s.f.waout` are the air flows in and out; their integral closes the air mass exactly.
 
-`fault(s)`: `'clad'` cladding past 1204 °C ("Fuel heat-up"), `'flooded'` level at the steam nozzle, `'critical'` above
+`fault(s)`: `'clad'` cladding past 1204 °C ("Fuel heat-up"), `'dry'` level below 1 m (the bottom head), `'flooded'` level at the steam nozzle, `'critical'` above
 21.5 MPa, `'hotwell'` hotwell over capacity (condenser flooding), `'range'` if the solve fails.
 
 Command `u` = {rods array of 4 group positions 0–1, withdrawn fraction (undefined, or an undefined entry:

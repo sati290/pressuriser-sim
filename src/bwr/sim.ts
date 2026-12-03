@@ -100,6 +100,8 @@ const DRATE=0.1;
 // recirculation suction break: the level band above the jet pump suction inlets over which the break's flow turns from
 // water to steam (m), the spill time (s) and the break's elevation (m, the suction nozzle below the core); illustrative
 const DZB=0.5,TSPL=2,ZBK=4;
+// the level (m) below which the vessel is taken as dry: the model stops (fault 'dry')
+const ZDRY=1.0;
 // Scram: the rods go in and core heat falls to the fission tail plus decay heat, a fraction of the
 // power at the scram P0 after t seconds. Fission (93.5 % of steady power): prompt drop as the rods
 // insert, then the delayed-neutron tail (a 10 s and an 80 s group). Decay heat 6.5 % at the scram,
@@ -349,7 +351,7 @@ const step=(s:State,u:Command,dt:number)=>{
   const Q=hq,Qrp=rpHeat(rc,lpc.rd);
   // fuel heat-up (heatup.ts): the uncovered part of the core keeps its heat, less what the rising steam and the
   // spray take; Qw is what reaches the water and steam
-  const hu=huStep(s.hu,{q:Q,s:k.s,L:d.level,Ts:d.T,wst:Math.max(0,s.f.gen||0),wsp:wci,dhs:wci>0?hg-hci:0},dt),Qw=hu.Qf;
+  const hu=huStep(s.hu,{q:Q,s:k.s,L:d.level,Ts:d.T,wst:Math.max(0,(s.f.gen||0)-((s.f.hu?.Qst||0)+(s.f.hu?.Qsp||0))/(hg-hf)),wsp:wci,dhs:wci>0?hg-hci:0},dt),Qw=hu.Qf;
   // downcomer: the feed and the separator return (core-region water) mix into it and the core flow draws
   // it off (exact for the step; when the core flow is below the feed flow the surplus feed spills over
   // into the core region)
@@ -416,7 +418,7 @@ const step=(s:State,u:Command,dt:number)=>{
   // pushes through the break's area), which is what holds the level at Z.JP against the injection.
   const fsb=s.lb>0?clamp((Z.JP+DZB-d.level)/DZB,0,1):0,wab=Math.max(0,d.level-Z.JP)*A*d.rl*(d.level>0?d.collapsed/d.level:0);
   const wsp=s.lb>0?Math.min(wab*(1-Math.exp(-dt/TSPL))/dt,s.lb*d.rl*Math.sqrt(2*9.81*Math.max(0,d.level-ZBK))):0;
-  const wlb=Math.min(Math.max(breakFlow(s.lb,P,d.Tdc,dwP(s.dw))*(1-fsb),wsp),0.5*Md/dt,wab/dt),hlb=wlb>0?hLiq(d.Tdc,P):0;
+  const wlb=Math.min(Math.max(breakFlow(s.lb,P,d.Tdc,dwP(s.dw)),wsp)*(1-fsb),0.5*Md/dt,wab/dt),hlb=wlb>0?hLiq(d.Tdc,P):0;
   const wbs=fsb>0?steamBreak(s.lb,P,rg,dwP(s.dw))*fsb:0;
   // flows at the start-of-step pressure: steam leaves at h″, feedwater joins the water, heat into the water
   // RCIC and HPCI steam line breaks: their steam leaves at the dome enthalpy, lost to the room
@@ -521,6 +523,7 @@ const fault=(s:State)=>{
   if(s.core&&s.core.pc)return 'prompt';
   if(d.err)return 'range';
   if(s.f.hu&&s.f.hu.pct>TCL)return 'clad';
+  if(d.level<ZDRY)return 'dry';
   if(d.level>=Z.MSL)return 'flooded';
   if(d.P>21.5e6)return 'critical';
   if(s.Mh>HWM)return 'hotwell';
