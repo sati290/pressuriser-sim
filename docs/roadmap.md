@@ -17,7 +17,8 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 - Controls realistic but simple: the operator moves valve positions, pump and breaker switches and speeds,
   not flows or heat rates; one lever where the plant has a system of them.
 - Emergency core cooling: RCIC, HPCI, RHR and LPCI (as an RHR mode, with pool and shutdown cooling) done
-  (Attila, 2026-12-02: in that order, one PR each); core spray and ADS stay deferred.
+  (Attila, 2026-12-02: in that order, one PR each); core spray done on the reference plant (Attila, 2026-12-03),
+  ADS next as its own step, then revising RCIC, HPCI and RHR/LPCI to the reference plant as a separate step.
   No isolation condenser: a BWR/4 has none (BWR/2–3 only).
 - RCIC starts on its own at L2 and trips at L8 (Attila, 2026-12-01). HPCI the same.
 
@@ -43,6 +44,7 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 | 19 | RHR: one pump and heat exchanger with service water; pool cooling, shutdown cooling (135 psig interlock, L3 isolation), LPCI (L1 start, 450 psig permissive) | `src/bwr/rhr.ts` |
 | 20 | RCIC and HPCI turbine dynamics: shaft inertia, governor valve and trip and throttle valve; overspeed and steam line high flow trips; governor failure and steam line break events | `src/bwr/rcic.ts`, `src/bwr/rps.ts` |
 | 21 | Containment: drywell, vents, wetwell air space; high drywell pressure scram and HPCI/LPCI start; recirculation line break (3 in, 6 in, double-ended) and main steam line break events | `src/bwr/containment.ts`, `src/bwr/steam.ts` |
+| 22 | Core spray (Peach Bottom based): one pump from the pool to the sparger, L1 or drywell plus low-pressure initiation, 450 psig permissive, min-flow; the jet pumps' two-thirds-core reflood limit; fuel and cladding heat-up of the uncovered core, stopping at 1204 °C | `src/bwr/cs.ts`, `src/bwr/heatup.ts`, `src/bwr/sim.ts` |
 | 15 | Turbine and generator, basic: HP and LP turbines with Stodola stages, pass-through MSR, shaft, breaker, EHC speed/load channel | `src/bwr/turbine.ts` |
 
 Outside the numbered steps: startup feed valve with its own single-element level controller, pump heat
@@ -69,9 +71,13 @@ Gland seal steam and its condenser, main steam drains to the condenser (warm-up)
 (recombiner, delay beds, stack: mostly radiological, a flow path here), extraction non-return valves.
 Each small, picked as scenarios need them.
 
-### Deferred: emergency cooling
-Core spray and ADS (both BWR/4 ECCS; the isolation condenser is not on a BWR/4, see docs/design-basis.md). Large-break recovery needs core spray and LPCI together, the jet pumps' two-thirds-core reflood and fuel
-temperatures (the model stops at the top of the fuel); ADS needs its timer on L1 plus high drywell pressure and the SRVs it opens. Protection, the CST and the suppression pool exist for them to start on and pump from.
+### 23. ADS (next)
+Automatic depressurisation (BWR/4 ECCS; the isolation condenser is not on a BWR/4, see docs/design-basis.md):
+its timer on L1 plus high drywell pressure (and a low-pressure ECCS pump running) opens the SRVs it owns, so
+core spray and LPCI get in when HPCI is lost (today the operator opens the SRVs by hand).
+
+### 24. Revise RCIC, HPCI and RHR/LPCI to the reference plant
+A separate step after core spray and ADS (Attila, 2026-12-03).
 
 ## Still open
 

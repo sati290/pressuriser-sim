@@ -150,7 +150,7 @@ describe('bwr: plant', () => {
     assert.equal(B.fault(s2), '');
   });
 
-  test('MSIV closure at rated heat, no scram: pressure climbs past the feed pump shutoff head, feed stops, core uncovers', () => {
+  test('MSIV closure at rated heat, no scram: pressure climbs past the feed pump shutoff head, feed stops, core uncovers, the fuel overheats', () => {
     for (const dt of [0.25, 2]) {
       const s = rated(), k = K.init(), c = { ...RATED_C(), auto: { fv: true, cv: true, bp: true, mk: true } };
       run(s, k, c, 10, dt); Object.assign(c, ISO);
@@ -159,7 +159,8 @@ describe('bwr: plant', () => {
       assert.ok(tStop > 0, `pressure passed the shutoff head dt=${dt}`);
       assert.ok(fvMax > 0.99, `the feed valve opened fully, in vain: ${fvMax} dt=${dt}`);
       assert.equal(s.f.fw, 0, `no feed flow dt=${dt}`);
-      assert.equal(B.fault(s), 'uncovered', `dt=${dt}`);
+      assert.equal(B.fault(s), 'clad', `dt=${dt}: the uncovered fuel heats to 1204 °C`);
+      assert.ok(s.d.level < B.Z.TAF, `dt=${dt}: core uncovered`);
     }
   });
 
@@ -323,10 +324,11 @@ describe('bwr: plant', () => {
     assert.ok(s.d.P > 0.45e6, `pressurised: ${MPa(s.d.P)}`);
   });
 
-  test('faults: core uncovered without feedwater, steam lines flooded with too much', () => {
+  test('faults: fuel overheated once the core uncovers without feedwater, steam lines flooded with too much', () => {
     const s = rated();
     runPlant(s, { ...RATED_U, fv: 0 }, 2000, 1);
-    assert.equal(B.fault(s), 'uncovered');
+    assert.equal(B.fault(s), 'clad');
+    assert.ok(s.d.level < B.Z.TAF, 'core uncovered');
     const s2 = B.init({ P: 7e6, L: 14.3 });
     runPlant(s2, { heat: 20e6, n: 1, fv: 0.5, ext: 0, mk: 0, bp: 0.04, srv: [] }, 2000, 1);
     assert.equal(B.fault(s2), 'flooded');

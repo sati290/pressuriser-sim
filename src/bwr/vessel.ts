@@ -14,7 +14,9 @@ import {sat,Tsat,liqRho,Tuf,T0,THI} from '../common.ts';
 // geometry: free fluid volume V (m³) over height H (m), taken as a uniform free cross-section A.
 // Elevations above the inside bottom of the vessel (m): bottom and top of active fuel, top of the core
 // shroud (separator standpipes start there), feedwater sparger, normal water level, main steam nozzle.
-const V=600,H=21,A=V/H,Z={BAF:5.6,TAF:9.3,SHR:11.5,FW:13.0,NWL:14.3,MSL:16.5};
+// JP: the jet pump suction inlets, at two-thirds of the core height (the highest a recirculation suction break lets
+// the water inside the shroud refill to; see sim.ts, the break)
+const V=600,H=21,A=V/H,Z={BAF:5.6,TAF:9.3,SHR:11.5,FW:13.0,NWL:14.3,MSL:16.5,JP:5.6+(9.3-5.6)*2/3};
 // time constants (s), overridable per state as s.tau: subcooled water condenses steam (c); steam
 // bubbles rise out of the two-phase mixture (b); feedwater heater outlet temperature (h). Round illustrative values, not fitted to plant data.
 const TAU=Object.freeze({c:10,b:0.7,h:60});

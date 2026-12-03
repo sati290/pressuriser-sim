@@ -19,7 +19,7 @@ import {sat,Tsat,clamp,hLiq,cpL,liqRho} from '../common.ts';
 import {V,H,A,Z,TAU,VDC,solve,derive,dcMass,vesselInit,RAIR,KHV,vent} from './vessel.ts';
 import {CST,UAS,UAL,TDW,steelStep,INCH,IZ,LV,toIn,fromIn,TAUF,RWMAX} from './vessel.ts';
 import {SP,MODES,TRIPS,GROUP,inHgVac,rpsInit,rpsCheck,rpsReset,rpsMode,bpBlock,rpsActive,groups} from './rps.ts';
-import {MPOOL,APOOL,TP0,TSW,TPMAX,PLIM,poolStep,poolLevel,VDW,VWW,ZSUB,PDES,dwInit,dwStep,dwP,wwP,breakFlow,gSat,LOCA} from './containment.ts';
+import {MPOOL,APOOL,TP0,TSW,TPMAX,PLIM,poolStep,poolLevel,VDW,VWW,ZSUB,PDES,dwInit,dwStep,dwP,wwP,breakFlow,gSat,steamBreak,LOCA} from './containment.ts';
 import type {Dw} from './containment.ts';
 import {QR,QRP,PR,TFR,WR,SRV,NV,PB,BD,subF,wSRV,srvStep} from './steam.ts';
 import {DPL,PL0,VWO,KT,BPF,KB,fcv,fcvInv,MSRATE,SVCLOSE,SVOPEN,CVRATE,BPRATE,steamLine,cvPos,valveStep,KBK,mslbFlow} from './steam.ts';
@@ -36,6 +36,10 @@ import type {Ric,RicF,SwKey} from './rcic.ts';
 import {WIC,NR as NRIC,RCIC,icInit,protect,icStep,tdStep,uInj,hInj,rcicSwitch as icSwitch,icReadings} from './rcic.ts';
 import {WHP,HPCI,hpProtect} from './hpci.ts';
 import type {Rhr,RhrF,RhKey} from './rhr.ts';
+import type {Heatup,HeatupF} from './heatup.ts';
+import type {Cs,CsF,CsKey} from './cs.ts';
+import {WCS,csInit,csProtect,csStep,csSwitch as csSw,csReadings} from './cs.ts';
+import {TCL,huInit,huStep,huReadings} from './heatup.ts';
 import {WRH,PERM,SDP,UAX,WSW,rhInit,rhProtect,rhStep,rhrSwitch as rhSwitch,rhReadings} from './rhr.ts';
 import {NZ,STGT,GZ,RATED,steady,localFb,peak,fuelT,TREF,QC,WCR,BETA,LAMBDA,SRC,AV,AD,AM,MCF,RF,NG,NPOS,NOTCH,NROD,rodStep,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,DSUM,DL,DF,VCH,AF,LC,WMIN,voids,voidVol,cov,rodR,seq,rodsFor,coreInit,coreStep} from './core.ts';
 import {WDR,HPR,HS,KPP,MGRATE,NMIN,TCD,mgStep,loopStep,recircInit,ERP,RCP,rpHeat,rpHeatAt} from './recirc.ts';
@@ -57,7 +61,7 @@ type State={t:number,wcw:number,vb:number,ms:number[],sv:number,cv:number,bp:num
   Mcst:number,Tcst:number,xmu:number,xrj:number,Mh:number,spr:boolean[],scram:{t:number,P0:number}|null,
   tau:{c:number,b:number,h:number},rc:Loop,core:Core,Mb:number,Mfl:number,Mbf?:number,M:number,U:number,Mv:number,udc:number,
   d:Derived,Ma?:number,rps:Rps,Ts:number,pool:{M:number,T:number},Pfp:number,tg:Tg,Pl:number,cd:Shell,Thw:number,
-  Tsu:number,psh:number,psl:number,Ths:number,Tls:number,Th:number,ic:Ric,hp:Ric,rh:Rhr,dw:Dw,lb:number,dwh:boolean,f:Readings};
+  Tsu:number,psh:number,psl:number,Ths:number,Tls:number,Th:number,ic:Ric,hp:Ric,rh:Rhr,cs:Cs,hu:Heatup,dw:Dw,lb:number,dwh:boolean,f:Readings};
 // what step applied and the readings (s.f)
 type Readings={Q:number,fw:number,Tfw:number,hfw:number,hg:number,wst:number,wsrv:number,nsrv:number,open:boolean[],
   spr:boolean[],gen:number,cond:number,ms:number[],sv:number,cv:number,bp:number,Pl:number,wt:number,wb:number,
@@ -71,12 +75,12 @@ type Readings={Q:number,fw:number,Tfw:number,hfw:number,hg:number,wst:number,wsr
   fp:boolean,fpt:boolean,npsh:number,phi:number,cav:boolean,Tm:number,wdh:number,wd:number,wduh:number,wdul:number,
   wv?:number,LH:number,LL:number,aH:number,aL:number,xdh:number,xdl:number,hdp:boolean,hdvf:boolean,wmu:number,
   wrj:number,xmu:number,xrj:number,Mcst:number,cst:number,Tcst:number,crd:boolean,wcd:number,hv:boolean,
-  whva:number,whvs:number,wam:number,Qrp:number,Pfp:number,Pcp:number,Pdp:number,Pcrd:number,dTfp:number,
+  whva:number,whvs:number,wam:number,wba:number,Qrp:number,Pfp:number,Pcp:number,Pdp:number,Pcrd:number,dTfp:number,
   dTcp:number,dTdp:number,dTcd:number,Thi:number,wfd:number,hfd:number,fsl:boolean,p1:number,pX:number,pLi:number,
   spd:number,brk:boolean,lock:boolean,iv:number,plu:boolean,Pm:number,Pw:number,Php:number,Plp:number,Pth:number,
   nf:number,rho:number,per:number,Tf:number,ac:number,ae:number,xe:number,Wc:number,dhin:number,rods:number[],
-  pk:number,zpk:number,prompt:boolean,sh:number[],rp:boolean,ng:number,mg:number,Wd:number,ic:RicF,hp:RicF,rh:RhrF,
-  dw:DwF,wlb:number,wbk:number};
+  pk:number,zpk:number,prompt:boolean,sh:number[],rp:boolean,ng:number,mg:number,Wd:number,ic:RicF,hp:RicF,rh:RhrF,cs:CsF,hu:HeatupF,Qw:number,
+  dw:DwF,wlb:number,wbs:number,wbk:number};
 // drywell readings (s.f.dw): P drywell, Pw wetwell pressure (Pa abs), T gas, Ts structures (K), wv vent flow, wvs its steam,
 // wvb vacuum breaker flow, wl water drained to the pool (kg/s), Q heat to the structures (W)
 type DwF={P:number,Pw:number,T:number,Ts:number,wv:number,wvs:number,wvb:number,wl:number,Q:number};
@@ -90,9 +94,12 @@ type Command={rods?:(number|null|undefined)[],crd?:boolean,heat?:number,n?:numbe
   cp?:boolean,fp?:boolean,rv?:number,hdv?:number,ldv?:number,hdp?:boolean,mu?:number,rj?:number,ms1?:boolean,ms2?:boolean,sv?:boolean,
   cv?:number,bp?:number,trip?:{turbine?:boolean,msiv?:boolean,bypass?:boolean},srv?:boolean[],cwp?:boolean,cwv?:number,tcw?:number,
   sj?:boolean,vp?:boolean,vb?:boolean,rw?:number,rp?:boolean,mg?:number,hv?:boolean,ric?:number,rmf?:number,
-  hpc?:number,hmf?:number,rhm?:number,rsw?:number};
+  hpc?:number,hmf?:number,rhm?:number,rsw?:number,csm?:number};
 // heater drain valves (HP drain valve, LP drain pump discharge valve) travel at most DRATE per second
 const DRATE=0.1;
+// recirculation suction break: the level band above the jet pump suction inlets over which the break's flow turns from
+// water to steam (m), the spill time (s) and the break's elevation (m, the suction nozzle below the core); illustrative
+const DZB=0.5,TSPL=2,ZBK=4;
 // Scram: the rods go in and core heat falls to the fission tail plus decay heat, a fraction of the
 // power at the scram P0 after t seconds. Fission (93.5 % of steady power): prompt drop as the rods
 // insert, then the delayed-neutron tail (a 10 s and an 80 s group). Decay heat 6.5 % at the scram,
@@ -156,7 +163,7 @@ const init=(o:InitOpts)=>{
   s.ic=icInit(dI.P>=SP.icP);s.hp=icInit(dI.P>=SP.hpP,HPCI);s.rh=rhInit();
   s.Ts=o.ts!=null?o.ts+273.15:(UAS*dI.Tl+UAL*TDW)/(UAS+UAL);s.pool={M:MPOOL,T:o.tpool!=null?o.tpool+273.15:TP0};
   // drywell and wetwell at rest, no break
-  s.dw=dwInit(s.pool.T);s.lb=0;s.dwh=false;
+  s.dw=dwInit(s.pool.T);s.lb=0;s.dwh=false;s.hu=huInit();s.cs=csInit();
   // condenser and hotwell start steady for the initial steam flow (turbine exhaust; the heater drains are
   // pumped forward)
   // the feed pump's shaft power on the initial train (pumps running, rated condenser and hotwell), and the
@@ -198,9 +205,9 @@ const init=(o:InitOpts)=>{
     Ts:s.Ts,Qs:0,Ql:0,Tp:s.pool.T,Mp:s.pool.M,Lp:0,lin:toIn(dI.level),wrw:0,trip:groups(s.rps),
     exl:0,pel:0,psl:0,Tlp:Tc,Ps:Pc,Pcd:Pc,wp:0,wr:0,wcp:0,xr:s.xr,cp:false,fp:false,fpt:false,npsh:0,phi:1,cav:false,
     Tm:s.Tsu,wdh:0,wd:0,wduh:0,wdul:0,LH:s.Mhs/MHS,LL:s.Mls/MLS,aH:1,aL:1,xdh:s.xdh,xdl:s.xdl,hdp:false,hdvf:false,
-    wmu:0,wrj:0,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd:!!o.crd,wcd:o.crd?WCRD:0,hv:!!o.air,whva:0,whvs:0,wam:0,
-    Qrp:rpHeat(s.rc),Pfp:s.Pfp,Pcp:0,Pdp:0,Pcrd:0,dTfp:0,dTcp:0,dTdp:0,dTcd:0,Thi:s.Tsu,wfd:sl.wfd,hfd:0,fsl:false,...coreR(s.core,s.rc),ic:icReadings(s.ic),hp:icReadings(s.hp,HPCI),rh:rhReadings(s.rh,dI.P),
-    dw:{P:dwP(s.dw),Pw:wwP(s.dw,s.pool),T:s.dw.T,Ts:s.dw.Ts,wv:0,wvs:0,wvb:0,wl:0,Q:0},wlb:0,wbk:0};
+    wmu:0,wrj:0,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd:!!o.crd,wcd:o.crd?WCRD:0,hv:!!o.air,whva:0,whvs:0,wam:0,wba:0,
+    Qrp:rpHeat(s.rc),Pfp:s.Pfp,Pcp:0,Pdp:0,Pcrd:0,dTfp:0,dTcp:0,dTdp:0,dTcd:0,Thi:s.Tsu,wfd:sl.wfd,hfd:0,fsl:false,...coreR(s.core,s.rc),ic:icReadings(s.ic),hp:icReadings(s.hp,HPCI),rh:rhReadings(s.rh,dI.P),cs:csReadings(s.cs,dI.P,s.pool.T),hu:huReadings(dI.T,dI.level),Qw:0,
+    dw:{P:dwP(s.dw),Pw:wwP(s.dw,s.pool),T:s.dw.T,Ts:s.dw.Ts,wv:0,wvs:0,wvb:0,wl:0,Q:0},wlb:0,wbs:0,wbk:0};
   return s;
 };
 // turbine readings into s.f: stage pressures p1 first stage, pX HP exhaust, pLi LP inlet; spd shaft speed
@@ -274,6 +281,10 @@ const step=(s:State,u:Command,dt:number)=>{
   // its injection to the downcomer
   rhProtect(s.rh,{lpi:!s.rps.off&&pr.lpi,perm:s.rps.off||P<PERM,sdi:!s.rps.off&&(pr.rso||P>SDP)});
   const rh=rhStep(s.rh,u,P,d.Tdc,s.pool.T,dt),whr=rh.wi,wsd=rh.wsd,hfrh=whr>0?hLiq(rh.Tx,P):0,ufrh=whr>0?hfrh-P/liqRho(rh.Tx,P):0,hsd=wsd>0?hLiq(d.Tdc,P):0;
+  // core spray (cs.ts): initiation and the injection permissive on its valves, then the pump; its water enters the
+  // core region from the sparger above the fuel (not the downcomer), cooling any uncovered fuel on its way (heatup.ts)
+  csProtect(s.cs,{csi:!s.rps.off&&pr.csi,perm:s.rps.off||P<PERM});
+  const cs=csStep(s.cs,u,P,s.pool.T,dt),wci=cs.wi,hci=wci>0?hLiq(cs.Th,P):0;
   // SRVs: spring on pressure (with blowdown), or opened by hand
   const {open,wsrv,nsrv}=srvStep(s.spr,u.srv||[],P);
   // main steam line: header pressure and the turbine and bypass flows at the start-of-step pressures
@@ -336,6 +347,9 @@ const step=(s:State,u:Command,dt:number)=>{
   const hq=coreStep(k,{P,L:d.level,Tc:d.T,dh:k.dh,Tin,rods:u.rods,crd:u.crd===true,scram:!!s.scram,heat:fix?(s.scram?s.scram.P0*decayFrac(s.t-s.scram.t):u.heat):undefined},dt,
     (h:number,c:Core)=>{mgStep(rc,h);lpc.ac=c.ac;lpc.ae=c.ae;lpc.xe=c.xe;loopStep(rc,lpc,h);return rc.Wc});
   const Q=hq,Qrp=rpHeat(rc,lpc.rd);
+  // fuel heat-up (heatup.ts): the uncovered part of the core keeps its heat, less what the rising steam and the
+  // spray take; Qw is what reaches the water and steam
+  const hu=huStep(s.hu,{q:Q,s:k.s,L:d.level,Ts:d.T,wst:Math.max(0,s.f.gen||0),wsp:wci,dhs:wci>0?hg-hci:0},dt),Qw=hu.Qf;
   // downcomer: the feed and the separator return (core-region water) mix into it and the core flow draws
   // it off (exact for the step; when the core flow is below the feed flow the surplus feed spills over
   // into the core region)
@@ -390,23 +404,34 @@ const step=(s:State,u:Command,dt:number)=>{
   {const c=hotwellMix({M:s.Mcst,T:s.Tcst},[[nw.wrj,sat(Tcp).hf],[-wmu-wcd-wcs,0]],dt);s.Mcst=c.M;s.Tcst=c.T}
   const mk=wmu-nw.wrj;
   s.Mh=hw.M;s.Thw=hw.T;
+  // recirculation line break (event, s.lb m²) into the drywell; the drywell takes it, vents to the pool
+  // (containment.ts). The break is in the recirculation suction line, below the core: once the downcomer has
+  // drained to it, the water inside the shroud can only leave over the jet pump suction inlets (Z.JP, two-thirds of
+  // the core height), the lower plenum and core being a U-tube behind the jet pumps. So water (downcomer water, at
+  // its critical flow; at most half the downcomer's water in one step) leaves only while the level is above Z.JP,
+  // and no more than what is above it; as the level comes within DZB of Z.JP, and below it, steam takes its place (its
+  // critical flow, at the dome enthalpy), the drained downcomer's path. One level stands for both the downcomer
+  // and the shroud (uniform area), so the downcomer's own water below Z.JP stays in the vessel. Water above Z.JP
+  // also spills out by its weight whatever the pressures (within TSPL, at most what its head over the break at ZBK
+  // pushes through the break's area), which is what holds the level at Z.JP against the injection.
+  const fsb=s.lb>0?clamp((Z.JP+DZB-d.level)/DZB,0,1):0,wab=Math.max(0,d.level-Z.JP)*A*d.rl*(d.level>0?d.collapsed/d.level:0);
+  const wsp=s.lb>0?Math.min(wab*(1-Math.exp(-dt/TSPL))/dt,s.lb*d.rl*Math.sqrt(2*9.81*Math.max(0,d.level-ZBK))):0;
+  const wlb=Math.min(Math.max(breakFlow(s.lb,P,d.Tdc,dwP(s.dw))*(1-fsb),wsp),0.5*Md/dt,wab/dt),hlb=wlb>0?hLiq(d.Tdc,P):0;
+  const wbs=fsb>0?steamBreak(s.lb,P,rg,dwP(s.dw))*fsb:0;
   // flows at the start-of-step pressure: steam leaves at h″, feedwater joins the water, heat into the water
   // RCIC and HPCI steam line breaks: their steam leaves at the dome enthalpy, lost to the room
-  const wso=wst+wsrv+vn.ws+ic.ws+hp.ws+ic.wb+hp.wb,mo=Math.min(wso*dt,0.5*s.M),fmo=Math.min(1,mo/(wso*dt||1));
+  const wso=wst+wsrv+vn.ws+ic.ws+hp.ws+ic.wb+hp.wb+wbs,mo=Math.min(wso*dt,0.5*s.M),fmo=Math.min(1,mo/(wso*dt||1));
   // vessel steel: heat from (or to) the water, losses to the drywell
   const st=steelStep(s.Ts,d.Tl,dt);s.Ts=st.Ts;
-  // recirculation line break (event, s.lb m²): downcomer water leaves through the break at its critical flow
-  // into the drywell (at most half the downcomer's water in one step); the drywell takes it, vents to the
-  // pool (containment.ts)
-  const wlb=Math.min(breakFlow(s.lb,P,d.Tdc,dwP(s.dw)),0.5*Md/dt),hlb=wlb>0?hLiq(d.Tdc,P):0;
-  const dws=dwStep(s.dw,wlb,hlb,s.pool,dt);
+  const wbd=wbs*fmo,dws=dwStep(s.dw,wlb+wbd,wlb+wbd>0?(wlb*hlb+wbd*hg)/(wlb+wbd):0,s.pool,dt);
   // suppression pool: the SRV steam and the RCIC and HPCI turbines' exhaust condense in it; their min-flows
   // and RHR's min-flow and return line return to it, and their pool suctions draw from it
   const pl=poolStep(s.pool,[[wsrv*fmo,hg],[ic.ws*fmo,ic.hx],[ic.wm,hLiq(ic.Ti,PATM)],[ic.src==='pool'?-ic.wp:0,0],
     [hp.ws*fmo,hp.hx],[hp.wm,hLiq(hp.Ti,PATM)],[hp.src==='pool'?-hp.wp:0,0],
     [rh.wr,hLiq(rh.Tx,PATM)],[rh.wm,hLiq(rh.Th,PATM)],[rh.src==='pool'?-rh.wp:0,0],
+    [cs.wm,hLiq(cs.Th,PATM)],[-cs.wp,0],
     [dws.wvs,dws.hvs],[dws.wl,dws.hl]],dt);s.pool={M:pl.M,T:pl.T};
-  let M=s.M+(fw+wcd+wic+whp+whr-wsd-wrw-wlb)*dt-mo,U=s.U+fw*dt*hfw+wcd*dt*hcd+wic*dt*hfic+whp*dt*hfhp+(whr*hfrh-wsd*hsd-wlb*hlb)*dt-wrw*dt*hrw-mo*hg+(Q+Qrp+st.Qw)*dt,Mv=Math.max(0,s.Mv-mo);
+  let M=s.M+(fw+wcd+wic+whp+whr+wci-wsd-wrw-wlb)*dt-mo,U=s.U+fw*dt*hfw+wcd*dt*hcd+wic*dt*hfic+whp*dt*hfhp+(whr*hfrh+wci*hci-wsd*hsd-wlb*hlb)*dt-wrw*dt*hrw-mo*hg+(Qw+Qrp+st.Qw)*dt,Mv=Math.max(0,s.Mv-mo);
   // subcooled core-region water condenses steam, relaxing towards saturation at the start-of-step steam
   // temperature (the downcomer's subcooling is carried into the core first)
   let mc=0;{const Ml=M-Mv,ue=Math.min(s.udc,uf),D=(Ml-Md)*uf-(U-Mv*ug-Md*ue);
@@ -426,7 +451,16 @@ const step=(s:State,u:Command,dt:number)=>{
   Object.assign(s,{M,U,Mv:e.Mv});s.t+=dt;
   // dome air: out through the vent (in, below atmospheric) and with the steam; the steam line's share goes
   // to the condenser shell's air, the SRVs' to the pool (lost)
-  if(Ma0>0||vn.wa<0){s.Ma=Math.max(0,Ma0-(vn.wa+wam)*dt);if(s.Ma<1e-3)s.Ma=0;s.cd.Ma+=wam*dt*(wst>0?(wst-sl.wbk)/(wst+wsrv):0)}
+  // an uncovered recirculation suction break is an open path between the dome and the drywell for gas: while the
+  // drywell is above the vessel (cold injection condensing the steam) its gas flows back in, as air (its nitrogen
+  // share; the drywell vapour coming back is left out), at most what evens the two out within two steps; while
+  // steam leaves through the break the dome air goes with it, in the dome's proportion
+  let wba=0;
+  if(fsb>0){const dw=s.dw,Pd=dwP(dw),Vv=Math.max(1e-6,V-d.Vl);
+    if(Pd>P){const mg=dw.Ma+dw.Mv,ya=mg>0?dw.Ma/mg:0;wba=Math.min(s.lb*fsb*Math.sqrt(2*mg/VDW*(Pd-P))*ya,0.5*(Pd-P)*Vv/(RAIR*d.T)/dt,0.5*dw.Ma/dt)}
+    else if(Ma0>0&&wbs>0)wba=-Math.min(wbs*fmo*Ma0/Vv/rg,0.5*Ma0/dt);
+    dw.Ma-=wba*dt}
+  if(Ma0>0||vn.wa<0||wba>0){s.Ma=Math.max(0,Ma0-(vn.wa+wam-wba)*dt);if(s.Ma<1e-3)s.Ma=0;s.cd.Ma+=wam*dt*(wst>0?(wst-sl.wbk)/(wst+wsrv):0)}
   s.d=derive(s,e);
   s.f={Q,fw,Tfw,hfw,hg,wst,wsrv,nsrv,open,spr:s.spr.slice(),gen,cond:mc/dt,
     ms:s.ms.slice(),sv:s.sv,cv:s.cv,bp:s.bp,Pl:sl.Pl,wt,wb,
@@ -437,9 +471,9 @@ const step=(s:State,u:Command,dt:number)=>{
     Ts:s.Ts,Qs:st.Qw,Ql:st.Ql,Tp:pl.T,Mp:pl.M,Lp:poolLevel(pl.M),lin:toIn(s.d.level),wrw,hrw,trip:pr,
     exl,pel:lp.pe,psl:lp.ps,wsl,Tlp:lp.T,Ps:nw.Ps,Pcd:nw.Pcd,wp:nw.wp,wr:nw.wr,wcp:nw.wcp,xr:s.xr,cp,fp,fpt:s.fpt,npsh:nw.A,phi:nw.phi,cav:nw.cav,
     Tm,wdh,wd:nw.wd,wduh,wdul,wv,LH:s.Mhs/MHS,LL:s.Mls/MLS,aH,aL,xdh:s.xdh,xdl:s.xdl,hdp,hdvf:!!s.fail.hdv,
-    wmu,wrj:nw.wrj,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd,wcd,hv:!!hv,whva:vn.wa,whvs:vn.ws,wam,
-    Qrp,Pfp,Pcp,Pdp,Pcrd,dTfp,dTcp,dTdp,dTcd,Thi:Tp,wfd,hfd,fsl,...coreR(k,rc),ic,hp,rh,
-    dw:{P:dws.P,Pw:dws.Pw,T:dws.T,Ts:dws.Ts,wv:dws.wv,wvs:dws.wvs,wvb:dws.wvb,wl:dws.wl,Q:dws.Q},wlb,wbk:sl.wbk};
+    wmu,wrj:nw.wrj,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd,wcd,hv:!!hv,whva:vn.wa,whvs:vn.ws,wam,wba,
+    Qrp,Pfp,Pcp,Pdp,Pcrd,dTfp,dTcp,dTdp,dTcd,Thi:Tp,wfd,hfd,fsl,...coreR(k,rc),ic,hp,rh,cs,hu:hu.f,Qw,
+    dw:{P:dws.P,Pw:dws.Pw,T:dws.T,Ts:dws.Ts,wv:dws.wv,wvs:dws.wvs,wvb:dws.wvb,wl:dws.wl,Q:dws.Q},wlb,wbs,wbk:sl.wbk};
 };
 // scram from heat q (W; default the last applied net heat, taken as core power; none if not positive);
 // a second scram keeps the first; reset hands the heat back to the command
@@ -468,6 +502,8 @@ const hpciSwitch=(s:State,k:SwKey,open:boolean)=>icSwitch(s.hp,k,open);
 // the operator's RHR switches (rhr.ts): k 'pmp' (pump) | 'swp' (service water pump) | 'pool' | 'sdc' (shutdown
 // cooling suction) | 'inj' | 'ret' (return to the pool); the protection may hold a valve against it
 const rhrSwitch=(s:State,k:RhKey,on:boolean)=>rhSwitch(s.rh,k,on);
+// the operator's core spray switches (cs.ts): k 'pmp' (pump) | 'pool' (suction) | 'inj' (injection)
+const csSwitch=(s:State,k:CsKey,on:boolean)=>csSw(s.cs,k,on);
 // the operator's scram button: logged with the protection's events
 const manualScram=(s:State,q?:number)=>{if(!s.scram)s.rps.log.push({t:s.t,text:'Manual scram'});scram(s,q)};
 // equipment failures (events): fail(s, 'hdv', true) fails the HP heater drain valve shut (its actuator
@@ -484,7 +520,7 @@ const fault=(s:State)=>{
   // a prompt-critical excursion first: it is what throws the vessel out of range within the step
   if(s.core&&s.core.pc)return 'prompt';
   if(d.err)return 'range';
-  if(d.level<Z.TAF)return 'uncovered';
+  if(s.f.hu&&s.f.hu.pct>TCL)return 'clad';
   if(d.level>=Z.MSL)return 'flooded';
   if(d.P>21.5e6)return 'critical';
   if(s.Mh>HWM)return 'hotwell';
@@ -510,10 +546,10 @@ const settle=(s:State,cmd:(s:State,dt:number)=>Command,sec:number,dt=2)=>{const 
   recritical(s);s.t=0};
 // the condensate pump suction pressure the page reads for the shutoff-head message
 const PC=PCD;
-const API=22;
-export type {State,Readings,InitOpts,Command,DwF};
+const API=23;
+export type {State,Readings,InitOpts,Command,DwF,CsF,HeatupF};
 export {VDW,VWW,ZSUB,PDES,dwP,wwP,breakFlow,gSat,LOCA,loca,KBK,mslbFlow};
-export {WIC,NRIC,rcicSwitch,WHP,hpciSwitch,WRH,PERM,SDP,UAX,WSW,rhrSwitch};
+export {WIC,NRIC,rcicSwitch,WHP,hpciSwitch,WRH,PERM,SDP,UAX,WSW,rhrSwitch,WCS,csSwitch,TCL};
 const NHP=HPCI.NR;
 export {NHP};
 export {CST,UAS,UAL,TDW,INCH,IZ,LV,toIn,fromIn,TAUF,MPOOL,APOOL,TP0,TSW,TPMAX,PLIM,poolLevel};

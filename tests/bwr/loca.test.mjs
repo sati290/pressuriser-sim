@@ -72,13 +72,13 @@ describe('bwr: loca', () => {
     const td = at('Drywell high pressure'); assert.ok(td != null && td < 10, `drywell high pressure after ${td} s`);
   });
 
-  test('double-ended recirculation suction break: the core uncovers within seconds, the model stops', () => {
+  test('double-ended recirculation suction break: the core uncovers within seconds (reflood: cs.test.mjs)', () => {
     let pk = 0;
     const r = [0.25, 1].map(dt => {
-      let t1 = 0; const o = run(s => BS.loca(s, BS.LOCA[2]), 60, dt, (s, t) => { pk = Math.max(pk, s.f.dw.P); t1 = t; });
+      let t1 = null; const o = run(s => BS.loca(s, BS.LOCA[2]), 60, dt, (s, t) => { pk = Math.max(pk, s.f.dw.P); if (t1 == null && s.d.level < BS.Z.TAF) t1 = t; });
       return { ...o, t1 };
     });
-    for (const { fault, t1 } of r) { assert.equal(fault, 'uncovered'); assert.ok(t1 < 10, `in ${t1} s`); }
+    for (const { fault, t1 } of r) { assert.equal(fault, ''); assert.ok(t1 != null && t1 < 10, `in ${t1} s`); }
     assert.ok(psig(pk) > 20 && psig(pk) < 56, `drywell at ${psig(pk).toFixed(0)} psig, under the design pressure`);
   });
 

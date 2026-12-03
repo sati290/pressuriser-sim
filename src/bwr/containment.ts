@@ -104,8 +104,12 @@ const gSat=(P:number)=>{if(P<=GP[0])return GV[0]*P/GP[0];let i=0;while(i<GP.leng
 const breakFlow=(A:number,P:number,T:number,pb:number)=>{
   if(!(A>0)||!(P>pb))return 0;const ps=Math.min(P,sat(T).p),rho=liqRho(T,P);
   const G=Math.sqrt(gSat(ps)**2+2*rho*(P-ps));return A*Math.min(G,Math.sqrt(2*rho*(P-pb)))};
+// steam through a break of area A m² from P into pb (Pa), steam density rg: choked, the ideal-gas critical flux
+// 0.636·√(P·ρg) for saturated steam (γ ≈ 1.135), while pb is below the critical pressure ratio 0.577; above it
+// the subsonic √(2ρg(P − pb)), whichever is smaller
+const steamBreak=(A:number,P:number,rg:number,pb:number)=>!(A>0)||!(P>pb)?0:A*Math.min(0.636*Math.sqrt(P*rg),Math.sqrt(2*rg*(P-pb)));
 // break sizes on the page (m²): about a 3 in and a 6 in line, and the double-ended guillotine break of a
 // 28 in recirculation suction line (both ends, the design basis accident: 4.2 ft²)
 const LOCA=Object.freeze([0.0046,0.018,0.39]);
 export type {Dw};
-export {VDW,VWW,ZSUB,AVT,AVB,DPVB,HAS,CDS,PDES,dwInit,dwStep,dwP,wwP,wwV,gSat,breakFlow,LOCA};
+export {VDW,VWW,ZSUB,AVT,AVB,DPVB,HAS,CDS,PDES,dwInit,dwStep,dwP,wwP,wwV,gSat,breakFlow,steamBreak,LOCA};

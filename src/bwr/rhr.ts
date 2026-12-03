@@ -60,8 +60,12 @@ type RhrF={n:number,wp:number,wi:number,wr:number,wm:number,wsd:number,pd:number
 const rhInit=():Rhr=>({sw:{pmp:false,swp:false,pool:true,sdc:false,inj:false,ret:false},x:{pool:1,sdc:0,inj:0,ret:0},xm:0,xsw:0,n:0,lpi:false,inj:false});
 // suction: the shutdown cooling line (from the vessel at P) when open, else the pool (open past 5 %)
 const rhSuction=(x:Record<VKey,number>,P:number)=>x.sdc>0.05?{src:'sdc',ps:P+995*G*ZV}:x.pool>0.05?{src:'pool',ps:PSP}:{src:'',ps:0};
-// pump flows at speed n: suction ps, vessel P; injection xi, return xr, min-flow xm. Returns {wp, wi, wr, wm, pd}
-const rhFlows=(n:number,P:number,ps:number,xi:number,xr:number,xm:number)=>{
+// pump flows at speed n: suction ps, vessel P; injection xi, return xr, min-flow xm; c the pump curve and line
+// constants (default RHR's; core spray, cs.ts, passes its own). Returns {wp, wi, wr, wm, pd}
+type Curve={H0:number,KQ:number,KI:number,KR:number,KM:number};
+const RHC:Curve={H0,KQ,KI,KR,KM};
+const rhFlows=(n:number,P:number,ps:number,xi:number,xr:number,xm:number,c:Curve=RHC)=>{
+  const {H0,KQ,KI,KR,KM}=c;
   if(!(n>0))return {wp:0,wi:0,wr:0,wm:0,pd:ps};const top=ps+n*n*H0;
   const lines=(pd:number)=>({wi:xi>0&&pd>P?xi*Math.sqrt((pd-P)/KI):0,wr:xr>0&&pd>PATM?xr*Math.sqrt((pd-PATM)/KR):0,wm:xm>0&&pd>PATM?xm*KM*Math.sqrt(pd-PATM):0});
   const out=(pd:number)=>{const l=lines(pd);return l.wi+l.wr+l.wm},pq=(pd:number)=>Math.sqrt(Math.max(0,top-pd)/KQ);
