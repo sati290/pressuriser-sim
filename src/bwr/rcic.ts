@@ -84,8 +84,9 @@ type SwKey=keyof Sw;
 const KEYS:SwKey[]=['i1','i2','ss','tt','inj','cst','pool'];
 // RCIC state: sw switch positions, x valve positions 0-1, xm min-flow valve, n speed 0-1, lo level below L2
 // last step (initiation fires on the way down), g governor valve 0-1, r governor speed reference, gi its
-// integral, tr trip and throttle valve tripped (closing fast; cleared when the operator opens it)
-type Ric={sw:Sw,x:Record<SwKey,number>,xm:number,n:number,lo:boolean,g:number,r:number,gi:number,tr:boolean};
+// integral, tr trip and throttle valve tripped (closing fast; cleared when the operator opens it), l8 (HPCI) the
+// trip came from the L8 trip, so the next L2 initiation resets it
+type Ric={sw:Sw,x:Record<SwKey,number>,xm:number,n:number,lo:boolean,g:number,r:number,gi:number,tr:boolean,l8?:boolean};
 // RCIC readings (s.f.ic): n speed, rpm, ws steam kg/s, dh work per kg, wp pump flow, wi injection, wm min-flow,
 // pd discharge pressure, ps suction pressure, src suction 'cst' | 'pool' | '', Pp shaft power, Ti injected
 // water temperature, hx exhaust enthalpy, x valve positions, xm, sw switches, g governor valve, wb steam out of
@@ -118,11 +119,14 @@ const suction=(x:Record<SwKey,number>,Mcst:number)=>{
   return {src:'',ps:0}};
 // The protection's actions on the switches (sim.ts calls this before step): init true opens the steam
 // supply and injection valves (the level has just fallen through L2), trip holds the steam supply shut,
-// iso the isolation valves, tt (a turbine trip) trips the trip and throttle valve.
-const protect=(ic:Ric,o:{init:boolean,trip:boolean,iso:boolean,tt?:boolean})=>{
+// iso the isolation valves, tt (a turbine trip) trips the trip and throttle valve, xfer (the suction transfer
+// latched: CST low level, and for HPCI pool high level) opens the pool suction and, once that is fully open,
+// shuts the CST suction.
+const protect=(ic:Ric,o:{init:boolean,trip:boolean,iso:boolean,tt?:boolean,xfer?:boolean})=>{
   if(o.init){ic.sw.ss=true;ic.sw.inj=true}
   if(o.trip)ic.sw.ss=false;if(o.iso){ic.sw.i1=false;ic.sw.i2=false}
-  if(o.tt){ic.sw.tt=false;ic.tr=true}};
+  if(o.tt){ic.sw.tt=false;ic.tr=true}
+  if(o.xfer){ic.sw.pool=true;if(ic.x.pool>0.999)ic.sw.cst=false}};
 // One step at dome pressure P of the machine sp: valve travel, governor and shaft, pump. dem speed demand 0-1,
 // mf min-flow demand 0-1; Mcst the CST mass, Tcst, Tpool its water temperatures; fl the failures in force
 // (gov governor valve failed open, brk steam line break). Returns the readings.

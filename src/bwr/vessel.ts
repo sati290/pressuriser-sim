@@ -119,12 +119,13 @@ const steelStep=(Ts:number,Tl:number,dt:number)=>{
   // C dTs/dt = −UAS(Ts − Tl) − UAL(Ts − TDW): exponential towards the weighted temperature
   const U=UAS+UAL,Te=(UAS*Tl+UAL*TDW)/U,T1=Te+(Ts-Te)*Math.exp(-U*dt/CST),Tm=Te+(Ts-Te)*CST/(U*dt)*(1-Math.exp(-U*dt/CST));
   return {Ts:T1,Qw:UAS*(Tm-Tl),Ql:UAL*(Tm-TDW)}};
-// Level instruments (generic BWR/4, typical values; plants differ): levels are read in inches above
-// instrument zero IZ, 528 in (13.41 m) above the inside bottom (vessel zero). Top of active fuel is then
-// −162 in. Narrow range 0 … +60 in, wide range −150 … +60 in. Setpoints L8 high (turbine and feed pump
-// trip), L7 high alarm, L4 low alarm, L3 low (scram), L2 low-low (isolation, RCIC/HPCI start), L1
-// low-low-low (ECCS, ADS permissive).
-const INCH=0.0254,IZ=528*INCH,LV=Object.freeze({L8:54,L7:39,L4:27,L3:12.5,L2:-38,L1:-129});
+// Level instruments (Peach Bottom 2/3, the reference unit: docs/design-basis.md): levels are read in inches
+// above instrument zero IZ, 538 in (13.67 m) above the inside bottom (vessel zero). Top of active fuel is then
+// −172 in. Setpoints (Peach Bottom technical specification bases): L3 low 0 in (scram), L2 low-low −48 in
+// (isolation, RCIC/HPCI start), L1 low-low-low −160 in (ECCS, ADS permissive). L8 high (turbine and feed
+// pump trip), L7 high alarm and L4 low alarm keep their generic BWR/4 heights (582, 567 and 555 in above
+// vessel zero; not found for Peach Bottom): +44, +29 and +17 in on this zero.
+const INCH=0.0254,IZ=538*INCH,LV=Object.freeze({L8:44,L7:29,L4:17,L3:0,L2:-48,L1:-160});
 const toIn=(z:number)=>(z-IZ)/INCH,fromIn=(x:number)=>IZ+x*INCH;
 // time constant (s) for voids from bulk flashing to rise out (a depressurisation flashes water throughout
 // the downcomer and lower plenum, and those bubbles have further to go than the core's); illustrative

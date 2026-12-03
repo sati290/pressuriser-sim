@@ -20,9 +20,9 @@ describe('bwr: rps', () => {
   });
 
   test('each trip fires on its own signal, latches, and is logged once', () => {
-    const cases = [['P', { P: 7.4e6 }, 'scram'], ['L3', { lin: 10 }, 'scram'], ['aprm', { aprm: 1.25 }, 'scram'],
+    const cases = [['P', { P: 7.4e6 }, 'scram'], ['L3', { lin: -5 }, 'scram'], ['aprm', { aprm: 1.25 }, 'scram'],
       ['msc', { ms: 0.85 }, 'scram'], ['tsv', { sv: 0.5 }, 'scram'], ['vac', { Pc: 30e3 }, 'scram'],
-      ['L2', { lin: -40 }, 'iso'], ['plow', { Pl: 5.5e6 }, 'iso'], ['wHigh', { wst: 1.5 }, 'iso'],
+      ['L2', { lin: -50 }, 'iso'], ['plow', { Pl: 5.5e6 }, 'iso'], ['wHigh', { wst: 1.5 }, 'iso'],
       ['vacIso', { Pc: 80e3 }, 'iso'], ['L8', { lin: 60 }, 'turb'], ['vacT', { Pc: 26e3 }, 'turb'], ['L8f', { lin: 60 }, 'fwp']];
     for (const [k, sig, g] of cases) {
       const r = R.rpsInit('run');
@@ -50,8 +50,8 @@ describe('bwr: rps', () => {
 
   test('reset clears only the trips whose signal has cleared', () => {
     const r = R.rpsInit('run');
-    R.rpsCheck(r, { ...OK(), P: 7.5e6, lin: 5 }, 0);
-    let left = R.rpsReset(r, { ...OK(), lin: 5 }, 1);
+    R.rpsCheck(r, { ...OK(), P: 7.5e6, lin: -5 }, 0);
+    let left = R.rpsReset(r, { ...OK(), lin: -5 }, 1);
     assert.deepEqual(left, ['Reactor low level (L3)', 'Reactor low level (L3): shutdown cooling isolation'], 'level still low: L3 and its shutdown cooling isolation stay in');
     assert.ok(!r.lat.P && r.lat.L3, 'pressure trip reset');
     left = R.rpsReset(r, OK(), 2);

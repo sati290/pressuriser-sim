@@ -11,12 +11,12 @@ describe('bwr: rhr', () => {
   const ps = RH.PSP;
   const lineUp = (s, on, off = []) => { for (const k of on) B.rhrSwitch(s, k, true); for (const k of off) B.rhrSwitch(s, k, false); };
 
-  test('pump and lines: 10 000 gpm to the vessel at 20 psi over the drywell, nothing past shutoff, min-flow about 60 kg/s', () => {
+  test('pump and lines: 8600 gpm (Peach Bottom) to the vessel at 20 psi over the drywell, nothing past shutoff, min-flow about 60 kg/s', () => {
     near(RH.rhFlows(1, 0.25e6, ps, 1, 0, 0).wi, RH.WRH, 1, 'rated injection');
     near(RH.rhFlows(1, 7e6, ps, 0, 1, 0).wr, RH.WRH, 1, 'rated return to the pool');
     assert.equal(RH.rhFlows(1, ps + RH.RH0 + 0.05e6, ps, 1, 0, 0).wi, 0, 'no injection above shutoff');
     near(RH.rhFlows(1, 7e6, ps, 1, 0, 1).wm, 60, 2, 'min-flow at shutoff');
-    near(RH.WRH / 0.0630902, 10000, 50, 'gpm');
+    near(RH.WRH / 0.0630902 / 0.995, 8600, 50, 'gpm');
   });
 
   test('heat exchanger: effectiveness below 1, nothing without service water', () => {
@@ -28,9 +28,11 @@ describe('bwr: rhr', () => {
 
   test('protection: L1 starts LPCI, the injection valve opens only below its permissive; L3 isolates shutdown cooling', () => {
     const OK = { P: 7e6, lin: 35, aprm: 0, ms: 1, sv: 1, fsp: 0, spd: 0, plu: false, Pl: 6.7e6, Pc: 7e3, wst: 0 };
-    assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, lin: -130 }, 1).lpi, true, 'L1 initiation');
+    assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, lin: -165 }, 1).lpi, true, 'L1 initiation');
     assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, lin: -100 }, 1).lpi, false, 'not at L2');
-    assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, lin: 10 }, 1).rso, true, 'L3 isolates shutdown cooling');
+    assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, Pdw: 0.13e6 }, 1).lpi, false, 'high drywell pressure alone does not start it (Peach Bottom)');
+    assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, Pdw: 0.13e6, P: 2e6 }, 1).lpi, true, 'with the vessel below 450 psig it does');
+    assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, lin: -5 }, 1).rso, true, 'L3 isolates shutdown cooling');
     assert.equal(R.rpsCheck(R.rpsInit('run'), OK, 1).rso, false, 'not latched at power');
     const rh = RH.rhInit(); rh.sw.sdc = true; rh.sw.ret = true;
     RH.rhProtect(rh, { lpi: true, perm: false, sdi: false });
@@ -83,7 +85,7 @@ describe('bwr: rhr', () => {
     const s = B.init({ P: 7e6, L: 14.3, mg: 0.2, tpool: 45 }), c = { ...RATED_C(), rsw: 100 }, k = K.init(c, s);
     lineUp(s, ['pmp', 'swp', 'ret']);
     for (let i = 0; i < 120; i++) BS.step(s, { ...K.update(k, s, c, 1), heat: 0, ...NOFEED, cv: 0, srv: [] }, 1);
-    assert.ok(s.f.rh.wr > 600 && s.f.rh.xm < 0.01, `return ${s.f.rh.wr.toFixed(0)} kg/s, min-flow shut`);
+    assert.ok(s.f.rh.wr > 500 && s.f.rh.xm < 0.01, `return ${s.f.rh.wr.toFixed(0)} kg/s, min-flow shut`);
     assert.ok(s.f.rh.Q > 10e6, `pool cooling ${(s.f.rh.Q / 1e6).toFixed(1)} MW`);
     lineUp(s, [], ['ret']);
     for (let i = 0; i < 60; i++) BS.step(s, { ...K.update(k, s, c, 1), heat: 0, ...NOFEED, cv: 0, srv: [] }, 1);
