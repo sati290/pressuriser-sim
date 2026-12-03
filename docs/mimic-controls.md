@@ -28,7 +28,8 @@ The split into displays has its own approved canvas: https://claude.ai/artifact/
   above RCIC's, its isolation valve labels above the line); RHR solid under the vessel (the drywell and the
   vessel summary shortened for it): pool and shutdown cooling suction valves, pump, heat exchanger with the
   service water pump and valve above it, min-flow and return valves to the pool, injection valve into the
-  vessel; core spray a layout draft (dashed). The drywell is solid, with its pressure (psig) and temperature at
+  vessel; core spray solid between RCIC and HPCI (pool suction, pump, injection valve up to its tag, min-flow
+  valve to the pool), its riser and sparger ring on the Reactor display. The drywell is solid, with its pressure (psig) and temperature at
   its label, the vents a pipe from its floor into the pool (orange with the flow while they pass gas), the wetwell
   pressure at the pool's right. Break events: torn pipe ends in the accent colour with the flow beside them (the
   recirculation line break as a stub off the vessel's lower side here; on the Reactor display on the recirculation

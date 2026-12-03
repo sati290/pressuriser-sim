@@ -20,20 +20,22 @@ re-exports what the page and tests use (so they import `src/bwr/sim.ts` only):
 | `src/bwr/feed.ts` | Hotwell (`hotwellMix`), condensate pump (`suction`, `cpFlow`), polisher, LP and HP heaters (`stage`, `heaterL`, `heater`, `train`), heater drains (`tubes`, `dumpX`, drain pump `dpFlow`), feed pump, min-flow line, feed valve and startup feed valve; the train solve (`network`) | `Mh`, `Thw`, `n`, `fv`, `sfv`, `xr`, `fpt`, `tlo`, `Tsu`, `Th`, shells `Mhs`, `Mls`, `psh`, `psl`, `Ths`, `Tls`, drain valves `xdh`, `xdl`, failures `fail` |
 | `src/bwr/pumps.ts` | Pump heat: shaft power curves (`pump`, `shaft`), temperature rise of the pumped water (`rise`, `beta`), feed pump turbine drive steam (`fptDrop`, `fptCap`); used by src/bwr/feed.ts, src/bwr/recirc.ts and src/bwr/sim.ts | none (`Pfp`, the feed pump's last shaft power, is on the plant state) |
 | `src/bwr/vessel.ts` (end) | Vessel steel (`steelStep`), level instruments (`IZ`, `LV`, `toIn`, `fromIn`), bulk-flash void clearance `TAUF` | `Ts`, `Mbf` |
-| `src/bwr/containment.ts` | Suppression pool (`poolStep`, `poolLevel`, limits `PLIM`); drywell and wetwell (`dwInit`, `dwStep`, `dwP`, `wwP`); critical break flow (`breakFlow`, `gSat`, sizes `LOCA`) | `pool {M, T}`, `dw {Ma, Mv, T, Ts, Mw}`, break area `lb` |
+| `src/bwr/containment.ts` | Suppression pool (`poolStep`, `poolLevel`, limits `PLIM`); drywell and wetwell (`dwInit`, `dwStep`, `dwP`, `wwP`); critical break flow (`breakFlow`, `gSat`, sizes `LOCA`), steam through a break (`steamBreak`) | `pool {M, T}`, `dw {Ma, Mv, T, Ts, Mw}`, break area `lb` |
 | `src/bwr/rcic.ts` | Reactor core isolation cooling: turbine and governor (`drop`, `icStep`), pump (`flows`, `suction`), on/off valves (`rcicSwitch`, `protect`), injected water (`hInj`, `uInj`); the turbine-pump model takes a spec (`Spec`, `tdStep`), RCIC's by default | `ic {sw, x, xm, n, lo, g, r, gi, tr}` |
 | `src/bwr/hpci.ts` | High pressure coolant injection: its spec `HPCI` on the RCIC model, the suction transfer (`hpProtect`) | `hp {sw, x, xm, n, lo, g, r, gi, tr}` |
 | `src/bwr/rhr.ts` | Residual heat removal: pump and lines (`rhFlows`, `rhSuction`), heat exchanger (`hxQ`), switches (`rhrSwitch`, `rhProtect`), `rhStep` | `rh {sw, x, xm, xsw, n, lpi, inj}` |
+| `src/bwr/cs.ts` | Core spray: pump and lines (on `rhFlows` with its own curve), switches (`csSwitch`, `csProtect`), `csStep` | `cs {sw, x, xm, n, csi, inj}` |
+| `src/bwr/heatup.ts` | Fuel and cladding heat-up of an uncovered core, per axial node (`huStep`, `covF`), the cladding limit `TCL` | `hu {E[24]}` |
 | `src/bwr/rps.ts` | Reactor protection: trip list `TRIPS` with setpoints `SP`, mode switch (`rpsMode`), `rpsCheck` (latch and log), `rpsReset`, bypass valve interlock `bpBlock` | `rps {mode, lat, log, off}` |
 
 `step()` runs the systems in this order on the start-of-step state: generator breaker trips and the turbine's
-power–load unbalance (src/bwr/turbine.ts), reactor protection (src/bwr/rps.ts), RCIC and HPCI (their protection actions, valves, turbines and pumps; src/bwr/rcic.ts, src/bwr/hpci.ts), RHR (src/bwr/rhr.ts), valves
+power–load unbalance (src/bwr/turbine.ts), reactor protection (src/bwr/rps.ts), RCIC and HPCI (their protection actions, valves, turbines and pumps; src/bwr/rcic.ts, src/bwr/hpci.ts), RHR (src/bwr/rhr.ts), core spray (src/bwr/cs.ts), valves
 and SRVs, steam line (header pressure; turbine, bypass, air ejector and feed pump turbine flows), CST valves, pump switches and feed train
 valve travel, heater drain flows, the condensate/feed train solve (`network`) and the feed pump's
 low-suction trip, core and recirculation (substeps), downcomer mixing, circulating water and condenser air
 flows, turbine stage pressures (with the last step's extraction flows) and heaters, turbine work and the
-shaft (substeps), heater shell inventories, cleanup reject, condenser, hotwell and CST, steel
-and the break flow (recirculation line break) into the drywell, the drywell and vents, the suppression pool, then the vessel mass and energy and the pressure solve.
+shaft (substeps), heater shell inventories, cleanup reject, condenser, hotwell and CST, steel, the fuel heat-up
+(src/bwr/heatup.ts; the heat it returns to the water replaces the core's), the break flow (recirculation line break) into the drywell, the drywell and vents, the suppression pool, then the vessel mass and energy and the pressure solve.
 
 ## Geometry and constants
 
@@ -338,6 +340,8 @@ plant. Level setpoints are inches above instrument zero.
 | HPCI suction transfer | Pool high level | +0.18 m (7 in) above normal: the same | all |
 | LPCI initiation | Reactor low-low-low level | L1, −129 in: starts the RHR pump, opens the pool suction, shuts the shutdown cooling suction and the return valve; the injection valve opens once the vessel is below 450 psig (3.20 MPa abs) | all |
 | LPCI initiation | Drywell high pressure | 2 psig: the same | all |
+| Core spray initiation | Reactor low-low-low level | L1: starts the core spray pump, opens its pool suction; the injection valve opens once the vessel is below 450 psig | all |
+| Core spray initiation | Drywell high pressure and reactor low pressure | 2 psig with the vessel below 450 psig: the same | all |
 | Shutdown cooling isolation | Reactor low level | L3, +12.5 in: holds the shutdown cooling suction valve shut | all |
 | RHR interlocks | Reactor pressure | shutdown cooling suction held shut above 135 psig (1.03 MPa abs), injection valve above 450 psig (not latched) | all |
 | Bypass valves | Condenser low vacuum interlock | shut while below 7 inHg vacuum (not latched) | all |
@@ -485,7 +489,14 @@ steam tables (isentropic expansion, maximised over the throat pressure: 6.4, 18,
 subcooled water adds its Bernoulli term, G² = G_sat(p_sat(T))² + 2ρ(P − p_sat(T)); at most √(2ρ(P − p_b)). The
 recirculation line break (`loca(s, A)`, sizes `LOCA` 0.0046, 0.018, 0.39 m²: 3 in, 6 in, the 28 in
 double-ended suction line) takes downcomer water (at most half the downcomer in a step) into the drywell.
-The core flow is not changed by it.
+The core flow is not changed by it. The suction line leaves the downcomer below the jet pumps' suction inlets
+(`Z.JP`, two-thirds core height, 8.1 m): water above `Z.JP` drains out through it, but the jet pumps hold the
+water inside the shroud and in them up to `Z.JP`, so the vessel can be reflooded to there and no higher. As the
+level comes down to `Z.JP` (over `DZB` 0.5 m) the break passes steam instead (`steamBreak`: choked, 0.636·√(Pρ″)
+per m², or √(2ρ″Δp) below the choked ratio). Once the vessel is below the drywell the water above `Z.JP` still
+runs out under its own head over the break (`ZBK` 4 m), its height over `Z.JP` drained within `TSPL` 2 s, at
+most the break area's gravity flow; drywell gas (air) flows back into the vessel when it is below the drywell,
+and out with the break steam otherwise.
 
 Main steam line break (`fail(s, 'msb')`, src/bwr/steam.ts `mslbFlow`): a fifth outlet of the steam header,
 downstream of the outboard MSIV, choked into the steam tunnel at atmospheric pressure, `KBK·Pl` with `KBK` =
@@ -495,7 +506,7 @@ the line flow the high flow isolation reads. Steam only, lost.
 Validation (tests/bwr/loca.test.mjs): at rated, a 3 in break scrams on drywell pressure in about 5 s, HPCI
 refills the vessel to L8 and the drywell settles near 10 psig; a 6 in break falls to about −100 in (between L2 and L1), depressurises
 through the break, LPCI injects after about 6 minutes; the double-ended break uncovers the core in under 10 s
-with the drywell near 30 psig; a main steam line break (about 1.8× rated steam flow) isolates within 5 s.
+with the drywell near 30 psig (its reflood: "Core spray"); a main steam line break (about 1.8× rated steam flow) isolates within 5 s.
 
 ## RHR (src/bwr/rhr.ts)
 
@@ -537,6 +548,66 @@ Not modelled: the second loop and second pumps, LPCI loop selection (LPCI is tak
 containment and drywell spray, the heat exchanger bypass and the injection throttle valve (flow is set by the
 line-up only), steam condensing mode, keep-fill and water hammer, the pump's own suction and cavitation limits,
 shutdown cooling's flushing and warm-up, the service water pump's own curve (a fixed 500 kg/s).
+
+## Core spray (src/bwr/cs.ts)
+
+Low-pressure ECCS with LPCI. Reference Peach Bottom 2/3 (docs/design-basis.md; UFSAR 6.4): two loops of two
+50 % pumps, each loop 6250 gpm against 105 psid vessel to drywell, from the suppression pool to a sparger ring
+inside the shroud above the core, spraying into the tops of the fuel assemblies. One loop and one pump here
+(the ground rules: one of each).
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `WCS` | 392 kg/s (6250 gpm) | Rated flow, at `CPR` 105 psi over atmospheric (the drywell at rest) |
+| `CH0`, `CDPR` | 2.6, 1.86 MPa | Developed pressure at shutoff and at rated flow (shutoff illustrative: no injection above about 2.5 MPa) |
+| `CKI` | rated flow at 105 psid | Injection line: w = x·√((pd − P)/KI), none while the pump is below the vessel (check valve) |
+| `CKM` | about 40 kg/s fully open at shutoff | Min-flow line to the pool |
+| `CACC`, `CDEC` | 0.2, 0.1 /s | Pump speed ramps |
+| `CMOVT` | 20 s | On/off valve stroke |
+
+Pump heat as the other pumps (pumps.ts). Suction: the pool's head. The full-flow test line back to the pool is left out
+(no room for it on the display, and nothing to show that the min-flow line does not).
+
+Protection (rps.ts): initiation (latched) on L1, or high drywell pressure together with the vessel below 450 psig
+(so a small break that keeps the pressure up starts LPCI but not core spray); it starts the pump and opens the
+pool suction; the injection valve opens as the vessel comes below the 450 psig permissive and can't be opened
+above it. The min-flow valve has M/A (control.ts, "Core spray minimum flow"): open while the pump turns and the
+injection is below `CSMO` 60 kg/s, shut above `CSMS` 120 kg/s, held between.
+
+The spray reaches the uncovered fuel from the top (it takes heat node by node down the core, "Fuel heat-up")
+and the rest of it falls to the water; it enters the vessel's mass and energy like the other injections.
+
+Validation (tests/bwr/cs.test.mjs): rated flow at 105 psid, none above shutoff, 40 kg/s on min-flow. The 28 in
+double-ended suction break at rated: the core uncovers in a few seconds; core spray initiates on drywell
+pressure as the vessel depressurises and injects within a minute; with LPCI the vessel refloods to the jet
+pumps within 5 minutes and stays there, two-thirds of the core covered, the top third cooled by the spray and
+the steam; peak cladding about 360 °C (300–600 °C at dt 0.5 and 1 s). The same break without core spray: the
+top of the core passes 1204 °C after about 10 minutes and the model stops. A 3 in break: LPCI initiates on
+drywell pressure, core spray does not. A 6 in break with HPCI failed: core spray starts at L1 and runs on
+min-flow with the injection valve shut until the operator opens five SRVs; it injects below 450 psig and the
+vessel refloods above the fuel, the cladding below 600 °C.
+
+## Fuel heat-up (src/bwr/heatup.ts)
+
+The energy each of the core's 24 axial nodes stores above its covered state, `E` (J), one lumped fuel-and-cladding
+temperature T = Tsat + E/C (C = (fuel `MCF` + cladding `CZR` 2×10⁷ J/K)/24; the radial profile inside the rod
+is left out). The part of a node below the two-phase level is covered: its heat goes to the water and what it
+stored comes out within `TQ` 10 s (the quench). The part above is uncovered: its heat goes into E, less what
+the coolant takes:
+
+- steam rising from the water below (the vessel's steaming, less what the heat-up itself returned to the water
+  last step: that heat is the steam's superheat, not new steam), marching up: each node gives
+  `HST`·A·(T − Tsteam), 25 W/m²/K over its share of `AH` 6700 m², no more than heats the steam (cp 2500 J/kg/K)
+  to the node's temperature;
+- core spray marching down from the top: `HSP`·A·(T − Tsat), 60 W/m²/K, no more than boiling the spray
+  from its inlet enthalpy takes.
+
+The heat taken goes to the vessel's water and steam (the steam's superheat counts as steaming the water), so the
+vessel's energy balance stays exact. The model stops (fault `'clad'`) when a node passes `TCL` 1204 °C
+(2200 °F, 10 CFR 50.46). The page shades each uncovered node by its temperature and shows the peak. Left out:
+zircaloy–steam oxidation (its heat and the hydrogen), the hot rod and radial peaking, radiation to the channel
+boxes, the rewetting front and the counter-current flow limit at the upper tie plate. Coefficients and areas
+are illustrative (BWR/4 class: 764 assemblies of 8×8 rods).
 
 ## State and step
 
@@ -590,7 +661,7 @@ downcomer, `d.Tm` the mean, `d.E` the downcomer's deficit below saturation. Mass
 
 Air balance each step (`airStep`): dMa/dt = w_in − V_r·Ma/VC with w_in (leakage, radiolytic, breaker) and V_r (SJAE + vacuum pump, their capacity factors at the start-of-step Pc) held over the step, integrated exactly: Ma' = Me + (Ma − Me)·e^(−V_r·dt/VC), Me = w_in·VC/V_r. `s.f.wain` and `s.f.waout` are the air flows in and out; their integral closes the air mass exactly.
 
-`fault(s)`: `'uncovered'` level below TAF, `'flooded'` level at the steam nozzle, `'critical'` above
+`fault(s)`: `'clad'` cladding past 1204 °C ("Fuel heat-up"), `'dry'` level below 1 m (the bottom head), `'flooded'` level at the steam nozzle, `'critical'` above
 21.5 MPa, `'hotwell'` hotwell over capacity (condenser flooding), `'range'` if the solve fails.
 
 Command `u` = {rods array of 4 group positions 0–1, withdrawn fraction (undefined, or an undefined entry:
@@ -600,7 +671,7 @@ feed valve demand, ext 0–1 HP heater extraction, exl 0–1 LP heater extractio
 switches (absent: running), rv 0–1 min-flow valve demand, hdv, ldv 0–1 HP drain valve and drain pump valve
 demands (absent: 0.5), hdp drain pump run switch (absent: running), mu, rj 0–1 CST makeup and reject valve
 demands (they replace the old mk flow), ms1, ms2, sv booleans (MSIV and stop valve switches, true open;
-undefined holds), cv 0–1 control valve and bp 0–1 bypass demands, rw 0–1 cleanup reject, rhm 0–1 RHR min-flow valve, rsw 0–1 RHR service water valve,
+undefined holds), cv 0–1 control valve and bp 0–1 bypass demands, rw 0–1 cleanup reject, rhm 0–1 RHR min-flow valve, rsw 0–1 RHR service water valve, csm 0–1 core spray min-flow valve,
 trip {turbine, msiv, bypass} (extra protection hook; the protection's own trips act whatever it says), srv[],
 cwp CW pump on, cwv 0–1 CW valve, tcw K CW inlet, sj SJAE motive steam open, vp vacuum pump on, vb vacuum
 breaker open, hv reactor head vent open}. Absent cwp, cwv, tcw, sj mean the normal running line-up (on, open, 20 °C, in service); absent
@@ -854,8 +925,9 @@ use landscape). There is no separate phone layout. Solid parts are modelled; das
 Not on the layout yet, for the steam/feed circuit: MSR drain lines, the MSR/heater non-return
 valves, the off-gas train (recombiner, delay beds, stack), turbine gland
 seal steam and its condenser, circulating water pumps and the cooling tower or river, reactor water cleanup (RWCU), the CRD pump
-and hydraulic control units (modelled minimally, not drawn), main steam drains to the condenser, the generator's line to the grid (the breaker state is labelled). Core spray is drawn
-as a draft; RHR is drawn under the vessel on the ECCS and containment display (suctions from the pool and the
+and hydraulic control units (modelled minimally, not drawn), main steam drains to the condenser, the generator's line to the grid (the breaker state is labelled). Core spray is drawn on
+the ECCS and containment display between RCIC and HPCI (pool suction, pump, injection valve, min-flow to the pool),
+its riser and sparger ring on the Reactor display; RHR is drawn under the vessel on the ECCS and containment display (suctions from the pool and the
 vessel bottom, pump, heat exchanger with its service water, min-flow and return to the pool, injection into
 the vessel), with a small graphic on the overview; RCIC and HPCI are drawn on the ECCS and containment display (HPCI
 right of RCIC, its steam line above RCIC's), their steam branches and isolation valves on the Reactor display
@@ -872,7 +944,7 @@ no drive water pressure or flow control, no scram discharge volume), subcooled
 boiling, core bypass flow,
 separate recirculation loops and jet pumps, recirculation flow-control valves and limits, downcomer
 stratification and steam carry-under, protection beyond the trips listed (no
-core spray, no ADS, no end-of-cycle recirculation pump trip, single logic channel: no
+ADS, no end-of-cycle recirculation pump trip, single logic channel: no
 one-out-of-two-twice voting or channel tests), steam-line inventory and pressure waves (the header is
 algebraic), separate main steam lines (one line stands for four), several control/bypass valves (one each),
 steam superheat,
@@ -887,6 +959,6 @@ shell pressure follows the steam flow at once; one throttled extraction line per
 extraction lines have only isolation and non-return valves), redundant pumps (one condensate pump stands for
 the condensate and booster pumps, one feed pump for three), the feed pump turbine's crossaround steam supply, its minimum speed and own
 controls (it always runs on header steam), pump casings (no heat-up of a dead-headed pump), polisher chemistry, condensate and feed water inventory in
-the pipes, reactor water cleanup (only a pumped reject placeholder to the condenser), drywell coolers and sprays, hydrogen, pool swell and vent clearing loads, a second RHR loop and containment spray; after a break, the jet pumps' reflood to two-thirds core height, fuel heat-up (the model stops at the top of the fuel), two-phase water carried out of a steam line break. Level control: no automatic single/three-element transfer and no signal validation; the startup
+the pipes, reactor water cleanup (only a pumped reject placeholder to the condenser), drywell coolers and sprays, hydrogen, pool swell and vent clearing loads, a second RHR loop and containment spray, a second core spray loop and its full-flow test line; fuel heat-up beyond the lumped nodes ("Fuel heat-up"), two-phase water carried out of a steam line break. Level control: no automatic single/three-element transfer and no signal validation; the startup
 level controller's gains are illustrative, tuned on the 1 MPa case. Voids from bulk flashing beyond what the core boils rise out with one
 time constant (2 s, illustrative).

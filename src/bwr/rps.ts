@@ -41,12 +41,15 @@ const inHgVac=(x:number)=>101325-x*3386.39;
 //  the pool; the injection valve opens below its pressure permissive); shutdown cooling isolation (holds its
 //  suction valve shut) on low level L3. Both need a reset. Above 135 psig the shutdown cooling suction is
 //  held shut by an interlock (rhr.ts; not latched, as it is at power).
+//  Core spray (cs.ts): initiation on L1, or on high drywell pressure together with reactor pressure below 450 psig
+//  (Peach Bottom: the drywell signal alone does not start it); it starts the pump and lines it up from the pool, the
+//  injection valve opening below the permissive. Needs a reset.
 const SP=Object.freeze({dw:psig(2),icP:psig(60),hpP:psig(100),P:psig(1045),aprmRun:1.20,aprmSU:0.15,ms:0.9,sv:0.9,fsp:0.30,vacScram:inHgVac(23),
-  plow:psig(850),wHigh:1.40,vacIso:inHgVac(7),vacTurb:inHgVac(22.5),ovsp:1.10,vacBP:inHgVac(7),tdW:3,L3:LV.L3,L2:LV.L2,L1:LV.L1,L8:LV.L8});
+  plow:psig(850),wHigh:1.40,vacIso:inHgVac(7),vacTurb:inHgVac(22.5),ovsp:1.10,vacBP:inHgVac(7),tdW:3,L3:LV.L3,L2:LV.L2,L1:LV.L1,L8:LV.L8,csP:psig(450)});
 const MODES=['shutdown','startup','run'];
 // Trip list: key, group (scram | iso | turb | fwp), text for the log and the annunciator, the modes it is
 // active in (all if absent), and the test on the signals g.
-type Group='scram'|'iso'|'turb'|'fwp'|'ric'|'rct'|'rtt'|'rci'|'hpi'|'hpt'|'htt'|'hpo'|'hpx'|'lpi'|'rso';
+type Group='scram'|'iso'|'turb'|'fwp'|'ric'|'rct'|'rtt'|'rci'|'hpi'|'hpt'|'htt'|'hpo'|'hpx'|'lpi'|'rso'|'csi';
 // protection signals (sim.ts rpsSignals): dome pressure P, level lin (in), APRM fraction aprm, MSIV ms and stop valve sv
 // positions, first-stage pressure fraction fsp, shaft speed spd, power–load unbalance plu, header Pl and condenser Pc
 // pressures, steam flow fraction wst, ics, hps RCIC and HPCI pumps turning without suction, cst CST fraction full,
@@ -91,9 +94,11 @@ const TRIPS:Trip[]=[
   {k:'hpL',g:'hpx',t:'Pool high level: HPCI suction to the pool',f:(g:Signals)=>g.Lp!=null&&g.Lp>PXF},
   {k:'L1l',g:'lpi',t:'Reactor low-low-low level (L1): LPCI initiation',f:(g:Signals)=>g.lin<SP.L1},
   {k:'dwl',g:'lpi',t:'Drywell high pressure: LPCI initiation',f:(g:Signals)=>(g.Pdw||0)>SP.dw},
+  {k:'L1c',g:'csi',t:'Reactor low-low-low level (L1): core spray initiation',f:(g:Signals)=>g.lin<SP.L1},
+  {k:'dwc',g:'csi',t:'Drywell high pressure and reactor low pressure: core spray initiation',f:(g:Signals)=>(g.Pdw||0)>SP.dw&&g.P<SP.csP},
   {k:'sdL',g:'rso',t:'Reactor low level (L3): shutdown cooling isolation',f:(g:Signals)=>g.lin<SP.L3}];
 const GROUP:Record<Group,string>={scram:'Scram',iso:'MSIV isolation',turb:'Turbine trip',fwp:'Feed pump trip',ric:'RCIC initiation',rct:'RCIC trip',rtt:'RCIC turbine trip',rci:'RCIC isolation',
-  hpi:'HPCI initiation',hpt:'HPCI trip',htt:'HPCI turbine trip',hpo:'HPCI isolation',hpx:'HPCI suction transfer',lpi:'LPCI initiation',rso:'Shutdown cooling isolation'};
+  hpi:'HPCI initiation',hpt:'HPCI trip',htt:'HPCI turbine trip',hpo:'HPCI isolation',hpx:'HPCI suction transfer',lpi:'LPCI initiation',rso:'Shutdown cooling isolation',csi:'Core spray initiation'};
 const LOGN=60;
 // protection state: mode switch, latched trips by key, event log [{t, text}], off (tests only: no protection),
 // on the time each delayed trip's signal came in (by key)
@@ -101,8 +106,8 @@ type Rps={mode:string,lat:Record<string,boolean>,log:{t:number,text:string}[],of
 const rpsInit=(mode='run',off=false):Rps=>({mode,lat:{},log:[],off,on:{}});
 const on=(tr:Trip,g:Signals)=>!tr.m||tr.m.includes(g.mode as string);
 const log=(r:Rps,t:number,text:string)=>{r.log.push({t,text});if(r.log.length>LOGN)r.log.splice(0,r.log.length-LOGN)};
-// latched groups: {scram, iso, turb, fwp, ric, rct, rtt, rci, hpi, hpt, htt, hpo, hpx, lpi, rso} booleans
-const groups=(r:Rps)=>{const o:Record<Group,boolean>={scram:false,iso:false,turb:false,fwp:false,ric:false,rct:false,rtt:false,rci:false,hpi:false,hpt:false,htt:false,hpo:false,hpx:false,lpi:false,rso:false};for(const tr of TRIPS)if(r.lat[tr.k])o[tr.g]=true;return o};
+// latched groups: {scram, iso, turb, fwp, ric, rct, rtt, rci, hpi, hpt, htt, hpo, hpx, lpi, rso, csi} booleans
+const groups=(r:Rps)=>{const o:Record<Group,boolean>={scram:false,iso:false,turb:false,fwp:false,ric:false,rct:false,rtt:false,rci:false,hpi:false,hpt:false,htt:false,hpo:false,hpx:false,lpi:false,rso:false,csi:false};for(const tr of TRIPS)if(r.lat[tr.k])o[tr.g]=true;return o};
 // check every trip against the signals g (adds g.mode); latch and log the ones that fire. Returns groups().
 const rpsCheck=(r:Rps,g:Signals,t:number)=>{
   if(r.off)return groups(r);
