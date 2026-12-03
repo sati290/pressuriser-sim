@@ -41,6 +41,5 @@ docs/roadmap.md orders the BWR work; docs/bwr.md, "Not modelled", lists what is 
 (feed train, condenser, turbine and bypass valves, kinetics with feedback, recirculation, automatic scram,
 downcomer, suppression pool, vessel steel): see the roadmap's "Done" table. Left:
 
-B9. **Isolation condenser / RCIC** — decay-heat removal and makeup with the MSIVs shut (deferred with
-    emergency cooling).
+B9. ~~Isolation condenser / RCIC~~ — RCIC done; no isolation condenser on a BWR/4 (docs/design-basis.md).
 B11. **Level by real geometry** — vessel area varying with height instead of a uniform-area vessel.

@@ -8,14 +8,17 @@ numbers, what each guess is) is in docs/bwr.md; this file keeps only the order a
 
 ## Ground rules (Attila, 2026-11-28)
 
-- Generic BWR/4-class plant, not one named plant; numbers sourced from that class where possible,
-  placeholders labelled as such.
+- The plant is a GE BWR/4 with a Mark I containment (Attila, 2026-12-03; replaces "generic BWR/4-class"):
+  design questions are settled by how that plant type works. Suggested reference unit Peach Bottom 2/3
+  (Browns Ferry similar). Sources and what it means for each system: docs/design-basis.md. Numbers sourced
+  where possible, placeholders labelled as such.
 - One of each component (no redundant trains), but eventually every major component is represented.
 - Manual control is primary; every new actuator with a controller gets M/A and a demand notch.
 - Controls realistic but simple: the operator moves valve positions, pump and breaker switches and speeds,
   not flows or heat rates; one lever where the plant has a system of them.
 - Emergency core cooling: RCIC, HPCI, RHR and LPCI (as an RHR mode, with pool and shutdown cooling) done
-  (Attila, 2026-12-02: in that order, one PR each); core spray, ADS and the isolation condenser stay deferred.
+  (Attila, 2026-12-02: in that order, one PR each); core spray and ADS stay deferred.
+  No isolation condenser: a BWR/4 has none (BWR/2–3 only).
 - RCIC starts on its own at L2 and trips at L8 (Attila, 2026-12-01). HPCI the same.
 
 ## Done
@@ -67,7 +70,7 @@ Gland seal steam and its condenser, main steam drains to the condenser (warm-up)
 Each small, picked as scenarios need them.
 
 ### Deferred: emergency cooling
-Core spray, ADS, isolation condenser. Large-break recovery needs core spray and LPCI together, the jet pumps' two-thirds-core reflood and fuel
+Core spray and ADS (both BWR/4 ECCS; the isolation condenser is not on a BWR/4, see docs/design-basis.md). Large-break recovery needs core spray and LPCI together, the jet pumps' two-thirds-core reflood and fuel
 temperatures (the model stops at the top of the fuel); ADS needs its timer on L1 plus high drywell pressure and the SRVs it opens. Protection, the CST and the suppression pool exist for them to start on and pump from.
 
 ## Still open
