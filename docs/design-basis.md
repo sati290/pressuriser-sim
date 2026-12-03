@@ -27,6 +27,11 @@ Public material for this plant type, in order of use:
   loss of all AC and DC, containment venting.
 - Peach Bottom and Browns Ferry Updated Final Safety Analysis Reports (on NRC ADAMS) for unit numbers.
 
+Used so far: Peach Bottom UFSAR Chapter 6 (ADAMS ML23173A020: Table 6.3.1 ECCS flows, 6.4 HPCI, LPCI and core
+spray); Peach Bottom technical specification bases, Amendments 141/143 (ML011380123: level setpoints L3, L2, L1 and
+their instrument zero); BWR/4 standard technical specification bases B 3.3.5.1 (ML072120076: HPCI L8 trip and
+restart, suction transfer order, min-flow valve logic).
+
 ## What it means for the systems
 
 Already in line with a BWR/4 Mark I:
@@ -36,9 +41,10 @@ Already in line with a BWR/4 Mark I:
 | Recirculation | Two loops, jet pumps, MG-set speed control | One loop and one jet pump stand for two ✓ |
 | Rated power | 3293 MWt at Peach Bottom and Browns Ferry as licensed (both since uprated) | `QC` 3293 MW ✓ |
 | Feed | Turbine-driven feed pumps | One turbine-driven feed pump ✓ |
-| RCIC | Turbine-driven, 600 gpm, L2 start, L8 trip | ✓ (`src/bwr/rcic.ts`) |
-| HPCI | Turbine-driven, 5000 gpm, L2 or high drywell start, L8 trip, CST → pool transfer | ✓ (`src/bwr/hpci.ts`) |
-| LPCI | A mode of RHR (BWR/4; BWR/5 and later have a separate LPCI) | ✓ (`src/bwr/rhr.ts`) |
+| RCIC | Turbine-driven, 600 gpm, L2 start, L8 trip (steam supply valve) | ✓ (`src/bwr/rcic.ts`) |
+| HPCI | Turbine-driven, 5000 gpm from 1170 to 150 psig, L2 or high drywell start, L8 turbine trip (stop and injection valves) with restart at L2, CST → pool transfer | ✓ (`src/bwr/hpci.ts`) |
+| LPCI | A mode of RHR (BWR/4; BWR/5 and later have a separate LPCI); Peach Bottom: 8600 gpm per pump at 20 psid into the recirculation loops, through the jet pumps; L1, or high drywell with low reactor pressure | ✓ (`src/bwr/rhr.ts`) |
+| Level instruments | Peach Bottom: instrument zero 538 in above vessel zero; L3 0, L2 −48, L1 −160 in | ✓ (`src/bwr/vessel.ts`) |
 | Containment | Mark I: drywell, vents into a torus suppression pool | ✓ (`src/bwr/containment.ts`) |
 | SRVs | Spring safety mode, pneumatic relief mode, discharge to the pool | ✓ (no relief setpoints or low-low set) |
 

@@ -48,13 +48,14 @@ describe('bwr: loca', () => {
     assert.ok(r.Pw - r.P < C.DPVB + 500, 'held near their setting');
   });
 
-  test('3 in recirculation line break: drywell pressure scrams and starts HPCI and LPCI; HPCI refills the vessel', () => {
+  test('3 in recirculation line break: drywell pressure scrams and starts HPCI (not LPCI, the vessel at pressure); HPCI refills the vessel', () => {
     let pk = 0, lmin = 99;
     const { s, fault, at } = run(s => BS.loca(s, BS.LOCA[0]), 300, 1, s => { pk = Math.max(pk, s.f.dw.P); lmin = Math.min(lmin, s.f.lin); });
     assert.equal(fault, '', 'no fault');
     const t = at('Drywell high pressure');
     assert.ok(t != null && t < 15, `drywell high pressure after ${t} s`);
-    assert.ok(at('Drywell high pressure: HPCI initiation') === t && at('Drywell high pressure: LPCI initiation') === t, 'HPCI and LPCI initiation');
+    assert.ok(at('Drywell high pressure: HPCI initiation') === t, 'HPCI initiation');
+    assert.equal(at('Drywell high pressure and reactor low pressure: LPCI initiation'), null, 'no LPCI initiation at pressure');
     assert.ok(s.scram, 'scrammed');
     assert.ok(lmin > BS.LV.L2, `HPCI holds the level above L2 (lowest ${lmin.toFixed(0)} in)`);
     assert.ok(at('Reactor high level (L8): HPCI trip') != null, 'and refills it to L8');

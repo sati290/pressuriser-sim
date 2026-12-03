@@ -53,16 +53,19 @@ describe('bwr: rcic', () => {
   test('protection: L2 initiates, L8 trips and clears at L2, low steam pressure isolates', () => {
     const OK = { P: 7e6, lin: 35, aprm: 0, ms: 1, sv: 1, fsp: 0, spd: 0, plu: false, Pl: 6.7e6, Pc: 7e3, wst: 0 };
     const r = R.rpsInit('run');
-    assert.equal(R.rpsCheck(r, { ...OK, lin: -40 }, 1).ric, true, 'L2 initiation');
-    assert.equal(R.rpsCheck(r, { ...OK, lin: 60 }, 2).rct, true, 'L8 trip');
+    assert.equal(R.rpsCheck(r, { ...OK, lin: -50 }, 1).ric, true, 'L2 initiation');
+    assert.equal(R.rpsCheck(r, { ...OK, lin: 50 }, 2).rct, true, 'L8 trip');
     assert.equal(R.rpsCheck(r, { ...OK, lin: 30 }, 3).rct, true, 'the L8 trip stays in above L2');
-    assert.equal(R.rpsCheck(r, { ...OK, lin: -40 }, 4).rct, false, 'and clears at L2');
+    assert.equal(R.rpsCheck(r, { ...OK, lin: -50 }, 4).rct, false, 'and clears at L2');
     assert.equal(R.rpsCheck(r, { ...OK, P: 0.4e6 }, 5).rci, true, 'isolation below 60 psig');
     // the plant: valves move with the protection
     const ic = IC.icInit(true);
     IC.protect(ic, { init: true, trip: false, iso: false }); assert.ok(ic.sw.ss && ic.sw.inj, 'initiation opens steam supply and injection');
     IC.protect(ic, { init: false, trip: true, iso: false }); assert.equal(ic.sw.ss, false, 'trip shuts the steam supply');
     IC.protect(ic, { init: false, trip: false, iso: true }); assert.ok(!ic.sw.i1 && !ic.sw.i2, 'isolation shuts both isolation valves');
+    assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, cst: 0.04 }, 6).icx, true, 'suction transfer on a low CST level');
+    const ix = IC.icInit(true); IC.protect(ix, { init: false, trip: false, iso: false, xfer: true });
+    assert.ok(ix.sw.pool && ix.sw.cst, 'pool suction opening first');
     assert.ok(!BS.init({ P: 0.3e6, L: 14.3 }).ic.sw.i1, 'starts isolated below the isolation pressure');
   });
 

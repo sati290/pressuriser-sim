@@ -77,7 +77,7 @@ shaft (substeps), heater shell inventories, cleanup reject, condenser, hotwell a
 | `TAU.h` | 60 s | Feedwater heater outlet temperature (heater and piping holdup) |
 | `TAUF` | 2 s | Voids from bulk flashing (generation beyond what the heat makes: gen − (Q + Q_steel)/h_fg) rise out more slowly than core boiling voids; state `Mbf`, part of the level. Illustrative |
 | Vessel steel | `CST` 6×10⁸ J/K (≈1200 t at 500 J/kg/K), `UAS` 1 MW/K to the water, `UAL` 4200 W/K to the drywell at `TDW` 50 °C | One node, implicit exponential (`steelStep`), exact energy split: heat to the water Qs and loss Ql are the step means. About 1 MW lost at rated; lags the water ~10 K at 55 °C/h. Illustrative. Init: steady between water and drywell |
-| Level instruments | Instrument zero `IZ` 528 in (13.41 m) above vessel zero; `LV` L8 +54, L7 +39, L4 +27, L3 +12.5, L2 −38, L1 −129 in | Typical BWR/4 (TAF = −162 in, normal ≈ +35 in). `toIn(z)`, `fromIn(in)`. `s.f.lin` the level in inches. No reference-leg or density errors: the instrument reads the model level |
+| Level instruments | Instrument zero `IZ` 538 in (13.67 m) above vessel zero; `LV` L8 +44, L7 +29, L4 +17, L3 0, L2 −48, L1 −160 in | Peach Bottom 2/3 for the zero, L3, L2 and L1 (technical specification bases); L8, L7 and L4 keep typical BWR/4 heights (582, 567, 555 in above vessel zero). TAF = −172 in, normal ≈ +25 in. `toIn(z)`, `fromIn(in)`. `s.f.lin` the level in inches. No reference-leg or density errors: the instrument reads the model level |
 | Suppression pool | `MPOOL` 3.8×10⁶ kg at `TP0` 32 °C, surface `APOOL` 1100 m²; service water `TSW` 30 °C for the RHR heat exchanger; stop at `TPMAX` 100 °C | Mark I-type, generic. SRV steam condenses completely (mass and h″ into the pool). Limits `PLIM`: 35 °C normal, 43.3 °C (110 °F) scram, 48.9 °C (120 °F) depressurise (typical BWR/4 technical specifications); shown on the page, no automatic action. Pool cooling is RHR's (see RHR). Fault `'pool'` |
 
 ## Core (src/bwr/core.ts)
@@ -307,7 +307,7 @@ plant. Level setpoints are inches above instrument zero.
 | Group | Trip | Setpoint | Modes |
 |---|---|---|---|
 | Scram | Reactor high pressure | 1045 psig (7.31 MPa abs) | all |
-| Scram | Reactor low level | L3, +12.5 in | all |
+| Scram | Reactor low level | L3, 0 in | all |
 | Scram | APRM high flux | 120 % (the flow-biased trip's clamp) in Run, 15 % in Startup and Shutdown | all |
 | Scram | MSIV closure | either MSIV below 90 % open | Run |
 | Scram | Turbine stop valve closure | below 90 % open with first-stage pressure above 30 % of rated | all |
@@ -315,34 +315,34 @@ plant. Level setpoints are inches above instrument zero.
 | Scram | Condenser low vacuum | 23 inHg vacuum (23.4 kPa abs) | Run |
 | Scram | Mode switch in Shutdown | | Shutdown |
 | Scram | Drywell high pressure | 2 psig (0.115 MPa abs) | all |
-| MSIV isolation | Reactor low-low level | L2, −38 in (some BWR/4s use L1) | all |
+| MSIV isolation | Reactor low-low level | L2, −48 in (Peach Bottom isolates the MSIVs at L1) | all |
 | MSIV isolation | Main steam line low pressure | 850 psig at the header | Run |
 | MSIV isolation | Main steam line high flow | 140 % of rated | all |
 | MSIV isolation | Condenser low vacuum | 7 inHg vacuum (77.6 kPa abs) | Run (as with the startup bypass switch) |
-| Turbine trip | Reactor high level | L8, +54 in | all |
+| Turbine trip | Reactor high level | L8, +44 in | all |
 | Turbine trip | Condenser low vacuum | 22.5 inHg vacuum (25.1 kPa abs) | all |
 | Turbine trip | Turbine overspeed | 110 % of 1800 rpm | all |
-| Feed pump trip | Reactor high level | L8, +54 in | all |
-| RCIC initiation | Reactor low-low level | L2, −38 in: opens the RCIC steam supply and injection valves (on the way down) | all |
-| RCIC trip | Reactor high level | L8, +54 in: holds the RCIC steam supply valve shut; clears by itself at L2 (the initiation clears itself at L8, so each start is logged) | all |
+| Feed pump trip | Reactor high level | L8, +44 in | all |
+| RCIC initiation | Reactor low-low level | L2, −48 in: opens the RCIC steam supply and injection valves (on the way down) | all |
+| RCIC trip | Reactor high level | L8, +44 in: holds the RCIC steam supply valve shut; clears by itself at L2 (the initiation clears itself at L8, so each start is logged) | all |
 | RCIC turbine trip | RCIC turbine overspeed | 125 % (5625 rpm): the turbine's mechanical trip slams the trip and throttle valve shut itself (inside the step); the protection logs it and holds the valve shut until reset | all |
 | RCIC turbine trip | RCIC low pump suction pressure | pump turning with neither suction open (or the CST empty and the pool suction shut): trips the trip and throttle valve | all |
 | RCIC isolation | RCIC low steam pressure | 60 psig (0.52 MPa abs): holds both RCIC steam isolation valves shut | all |
 | RCIC isolation | RCIC steam line high flow | 300 % of rated steam flow (`WS` 2.4 kg/s) through the flow element for 3 s (time delay `d`; rides through a start): holds both isolation valves shut | all |
-| HPCI initiation | Reactor low-low level | L2, −38 in: opens the HPCI steam supply and injection valves (on the way down) | all |
+| HPCI initiation | Reactor low-low level | L2, −48 in: opens the HPCI steam supply and injection valves (on the way down) | all |
 | HPCI initiation | Drywell high pressure | 2 psig: the same, as the pressure rises through it | all |
-| HPCI trip | Reactor high level | L8, +54 in: holds the HPCI steam supply valve shut; clears by itself at L2, as RCIC's | all |
+| HPCI trip | Reactor high level | L8, +44 in: trips the turbine (stop valve) and shuts the injection valve; clears by itself at L2, where the initiation opens the stop valve again and HPCI restarts (BWR/4 STS bases B 3.3.5.1) | all |
 | HPCI turbine trip | HPCI turbine overspeed | 125 % (5000 rpm), as RCIC's, on its stop valve | all |
 | HPCI turbine trip | HPCI low pump suction pressure | pump turning with neither suction open: trips the stop valve | all |
 | HPCI isolation | HPCI low steam pressure | 100 psig (0.79 MPa abs): holds both HPCI steam isolation valves shut | all |
 | HPCI isolation | HPCI steam line high flow | 300 % of rated steam flow (`WS` 17 kg/s) for 3 s | all |
 | HPCI suction transfer | CST low level | below 5 % full: opens the pool suction, then shuts the CST suction once the pool's is open | all |
 | HPCI suction transfer | Pool high level | +0.18 m (7 in) above normal: the same | all |
-| LPCI initiation | Reactor low-low-low level | L1, −129 in: starts the RHR pump, opens the pool suction, shuts the shutdown cooling suction and the return valve; the injection valve opens once the vessel is below 450 psig (3.20 MPa abs) | all |
-| LPCI initiation | Drywell high pressure | 2 psig: the same | all |
+| LPCI initiation | Reactor low-low-low level | L1, −160 in: starts the RHR pump, opens the pool suction, shuts the shutdown cooling suction and the return valve; the injection valve opens once the vessel is below 450 psig (3.20 MPa abs) | all |
+| LPCI initiation | Drywell high pressure and reactor low pressure | 2 psig with the vessel below 450 psig: the same (Peach Bottom UFSAR 6.4, as core spray) | all |
 | Core spray initiation | Reactor low-low-low level | L1: starts the core spray pump, opens its pool suction; the injection valve opens once the vessel is below 450 psig | all |
 | Core spray initiation | Drywell high pressure and reactor low pressure | 2 psig with the vessel below 450 psig: the same | all |
-| Shutdown cooling isolation | Reactor low level | L3, +12.5 in: holds the shutdown cooling suction valve shut | all |
+| Shutdown cooling isolation | Reactor low level | L3, 0 in: holds the shutdown cooling suction valve shut | all |
 | RHR interlocks | Reactor pressure | shutdown cooling suction held shut above 135 psig (1.03 MPa abs), injection valve above 450 psig (not latched) | all |
 | Bypass valves | Condenser low vacuum interlock | shut while below 7 inHg vacuum (not latched) | all |
 
@@ -394,17 +394,20 @@ feed is lost. Generic BWR/4: 600 gpm (`WIC` 37.9 kg/s) against the vessel from a
   the suppression pool (pool suction valve); with both open the CST feeds it (a valve counts as open past 5 %, so a changeover leaves no gap). Injection through the injection
   valve into the feed line outside containment (0.3 MPa line loss at rated flow), joining the feed in the
   downcomer at the suction temperature plus the pump heat; min-flow line back to the pool (`KM`, about 8 kg/s
-  fully open, modulating valve `rmf`).
+  fully open, valve `rmf`).
 - Valves: isolation, steam supply, trip and throttle, injection and the two suctions are on/off motor-operated
   valves stroking in `MOVT` 15 s (the trip and throttle valve closes in `TTC` 0.5 s when tripped); their switch
   positions are plant state (`s.ic.sw`, `rcicSwitch(s, k, open)`), worked by the operator and by the protection
   (initiation opens steam supply and injection; the L8 trip shuts the steam supply; overspeed and low suction
-  pressure trip the trip and throttle valve; low steam pressure and high steam flow shut both isolation valves). Standby line-up:
+  pressure trip the trip and throttle valve; low steam pressure and high steam flow shut both isolation valves; a
+  low CST level, below 5 %, transfers the suction to the pool as HPCI's does, a generic BWR/4 feature not confirmed
+  for Peach Bottom). Standby line-up:
   isolation valves and CST suction open, the rest shut; started below 0.52 MPa it is isolated.
 - Control (control.ts, "RCIC flow control"): the speed demand from a proportional-integral on the injection flow (`icset`, 38 kg/s)
   gives the speed demand (gain `KR` 0.0015 per kg/s, integral 3 s; the integral does not run more than 10 %
   ahead of the actual speed, and tracks the speed while the steam supply valve is shut). The min-flow valve
-  opens as the injection falls below 9 kg/s, fully at 5 kg/s, while the turbine turns. Both have M/A.
+  is open/shut, as in the plant: it opens as the injection falls below 5 kg/s while the turbine turns and shuts
+  above 9 kg/s. Both have M/A.
 
 After a rated MSIV closure (tests/bwr/rcic.test.mjs) the level reaches L2 after about 10 min, RCIC starts and
 reaches about 38 kg/s within a minute, the level recovers to L8 (trip), falls back to L2 and RCIC starts
@@ -440,7 +443,8 @@ the steam can only turn it at about 52 % speed, which still passes more than rat
 pool: about 35 MW while it runs at rated pressure.
 
 Protection (rps.ts) works its switches as for RCIC: initiation at L2 (steam supply and injection valves open),
-the L8 trip (clears itself at L2; steam supply held shut), overspeed and low suction pressure (its stop valve,
+the L8 trip (unlike RCIC's: it trips the stop valve and shuts the injection valve, the steam supply staying open; it
+clears itself at L2, where the initiation opens the stop valve again and HPCI restarts), overspeed and low suction pressure (its stop valve,
 the model's trip and throttle valve, tripped), isolation below 100 psig and on high steam flow (both isolation
 valves held shut). Failures `hpg` (governor valve open) and `hpb` (steam line break, about 490 kg/s at 7 MPa;
 about 7 t lost before the isolation valves close in 3 + 20 s). Its suction transfers to the pool by itself on a low CST level
@@ -449,7 +453,7 @@ suction shuts; the transfer stays latched until reset.
 
 Control (control.ts, "HPCI flow control"): RCIC's controller with the gain scaled to the pump (`KRH` = KR × 37.85/315,
 the same speed change for the same fraction of rated flow), setpoint `hpset` (315 kg/s); the min-flow valve
-opens as the injection falls from 70 to 40 kg/s while the turbine turns. Both have M/A.
+opens (open/shut) as the injection falls below 40 kg/s while the turbine turns, and shuts above 70 kg/s. Both have M/A.
 
 After a rated MSIV closure with RCIC out of service (tests/bwr/hpci.test.mjs) the level reaches L2 after about
 10 minutes, HPCI reaches rated flow within about 30 s and refills the vessel to L8 in about 4 minutes. The
@@ -504,7 +508,7 @@ rated steam flow at the rated header pressure (one line's two ends through their
 the line flow the high flow isolation reads. Steam only, lost.
 
 Validation (tests/bwr/loca.test.mjs): at rated, a 3 in break scrams on drywell pressure in about 5 s, HPCI
-refills the vessel to L8 and the drywell settles near 10 psig; a 6 in break falls to about −100 in (between L2 and L1), depressurises
+refills the vessel to L8 and the drywell settles near 10 psig; a 6 in break falls to about −110 in (between L2 and L1), depressurises
 through the break, LPCI injects after about 6 minutes; the double-ended break uncovers the core in under 10 s
 with the drywell near 30 psig (its reflood: "Core spray"); a main steam line break (about 1.8× rated steam flow) isolates within 5 s.
 
@@ -512,14 +516,15 @@ with the drywell near 30 psig (its reflood: "Core spray"); a main steam line bre
 
 Residual heat removal: one loop (the plant has two, of two pumps each). A motor-driven pump takes water from
 the pool (pool suction valve) or from the recirculation loop (shutdown cooling suction valve: downcomer water at
-`d.Tdc`), through the heat exchanger to the vessel (injection valve, into the downcomer like the feed) or back
+`d.Tdc`), through the heat exchanger to the vessel (injection valve, into the recirculation discharge line, whence
+the jet pumps carry it into the lower plenum: it joins the core region, not the downcomer; Peach Bottom UFSAR 6.4) or back
 to the pool (return valve); a min-flow line from the pump discharge, upstream of the exchanger, returns to the
 pool. The line-up picks the mode: pool cooling (pool → pool), shutdown cooling (vessel → vessel), LPCI (pool →
 vessel).
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `WRH` | 630 kg/s (10 000 gpm) | Rated flow |
+| `WRH` | 540 kg/s (8600 gpm) | Rated flow (Peach Bottom UFSAR Table 6.3.1, per LPCI pump at 20 psid) |
 | `H0`, `DPR` | 2.2, 1.4 MPa | Developed pressure at shutoff and at rated flow: n²·H0 − KQ·w² |
 | `KI` | rated flow into the vessel at 0.25 MPa (20 psi over the drywell) | Injection line, exchanger included: w = x·√((pd − P)/KI) |
 | `KR` | rated flow from the pool | Return line: w = x·√((pd − PATM)/KR) |
@@ -535,16 +540,18 @@ Pump: 80 % efficient at rated, about 1.1 MW of shaft power, all of it heat in th
 flows at rated the exchanger's effectiveness is about 0.38 on the service water side: 0.79 MW per kelvin of
 inlet difference (about 13 MW cooling a 47 °C pool, about 100 MW on shutdown cooling at 160 °C). The
 service water valve is a hand valve (command `rsw`); throttling it is how the operator holds the cooldown
-rate. The min-flow valve has M/A (control.ts, "RHR minimum flow"): it opens as the flow through the exchanger
-falls from 120 to 60 kg/s while the pump turns.
+rate. The min-flow valve has M/A (control.ts, "RHR minimum flow"): open/shut, it opens once the flow through the
+exchanger has been below 60 kg/s for 10 s while the pump turns (the BWR/4 LPCI min-flow delay, so a shutdown
+cooling start does not draw down the vessel) and shuts above 120 kg/s.
 
-Protection (rps.ts): LPCI initiation at L1 (latched) starts the pump and lines it up from the pool; the
+Protection (rps.ts): LPCI initiation at L1, or on high drywell pressure with the vessel below 450 psig (Peach
+Bottom UFSAR 6.4; latched), starts the pump and lines it up from the pool; the
 injection valve opens as the vessel comes below the 450 psig permissive (the operator may shut it again) and
 can't be opened above it. The shutdown cooling suction can't be opened above 135 psig, and the L3 isolation
-holds it shut. From L1 at 0.5 MPa it injects about 600 kg/s and brings the level back to L3 in about two
-minutes, to L8 in about four (tests/bwr/rhr.test.mjs); it does not stop by itself at L8, as in the plant.
+holds it shut. From L1 at 0.5 MPa it injects about 560 kg/s and brings the level back to L3 in about two
+minutes, to L8 in about three (tests/bwr/rhr.test.mjs); it does not stop by itself at L8, as in the plant.
 
-Not modelled: the second loop and second pumps, LPCI loop selection (LPCI is taken to inject into the intact loop),
+Not modelled: the second loop and second pumps, LPCI loop selection (LPCI is taken to inject into the intact loop) and the recirculation discharge valve closure that keeps LPCI from bypassing the core,
 containment and drywell spray, the heat exchanger bypass and the injection throttle valve (flow is set by the
 line-up only), steam condensing mode, keep-fill and water hammer, the pump's own suction and cavitation limits,
 shutdown cooling's flushing and warm-up, the service water pump's own curve (a fixed 500 kg/s).

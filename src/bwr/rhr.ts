@@ -6,14 +6,14 @@
 // One loop (the plant has two, each with two pumps; redundancy is left out): the pump takes water from the
 // suppression pool (pool suction valve) or from the reactor's recirculation loop (shutdown cooling suction
 // valve, from the downcomer at its temperature), passes it through the heat exchanger, and sends it to the
-// vessel (injection valve, into the recirculation discharge and the downcomer) or back to the pool (return
+// vessel (injection valve, into the recirculation discharge, through the jet pumps into the lower plenum) or back to the pool (return
 // valve, the pool cooling and test line). A minimum-flow line from the pump discharge, upstream of the heat
 // exchanger, returns to the pool. Modes by line-up: pool cooling (pool suction, return), shutdown cooling
 // (shutdown cooling suction, injection), LPCI (pool suction, injection). Service water (its pump and a
 // throttling valve on the heat exchanger's outlet) carries the heat away.
 //
 // Pump: a motor-driven centrifugal pump, developed pressure n²·H0 − KQ·w² (2.2 MPa at shutoff, 1.4 MPa at
-// its rated 10 000 gpm, 630 kg/s); speed 0-1 ramps at ACC per second on a start and DEC on a stop (the motor
+// its rated 8600 gpm, 540 kg/s: Peach Bottom UFSAR Table 6.3.1, per LPCI pump at 20 psid); speed 0-1 ramps at ACC per second on a start and DEC on a stop (the motor
 // comes up to speed in seconds; the rotor coasts down). Shaft power and pump heat as the other pumps
 // (pumps.ts, 80 % efficient at rated). Suction pressure: the pool's head ZP, or the vessel pressure plus the
 // head of the water above the recirculation outlet ZV. Lines: injection x·√((pd − P)/KI) into the vessel
@@ -26,12 +26,13 @@
 // flow at the suction temperature plus the pump heat.
 //
 // On/off valves (motor operated, stroke MOVT) and the two pump switches are plant state (rhrSwitch); the
-// protection moves them too (rhProtect): LPCI initiation (low-low-low level L1) starts the pump, opens the
+// protection moves them too (rhProtect): LPCI initiation (low-low-low level L1, or high drywell pressure with
+// low reactor pressure) starts the pump, opens the
 // pool suction and shuts the shutdown cooling suction and the return valve, and opens the injection valve
 // once the vessel pressure is below the injection permissive PERM; the injection valve cannot be opened above
 // PERM (the low pressure piping is protected); the shutdown cooling suction cannot be opened above SDP
 // (an interlock) and the shutdown cooling isolation (low level L3, latched in rps.ts) holds it shut. The
-// min-flow valve is modulating (command rhm, with M/A in the controller); the service water valve is
+// min-flow valve (command rhm, with M/A in the controller) opens on low flow and shuts on high flow; the service water valve is
 // manual (command rsw). Sizes, efficiency, UA and stroke times illustrative (BWR/4 class).
 import {clamp,cpL} from '../common.ts';
 import {PATM} from './condenser.ts';
@@ -39,7 +40,7 @@ import {TSW} from './containment.ts';
 import {ZP} from './rcic.ts';
 import {pump,shaft,rise} from './pumps.ts';
 import {psig} from './steam.ts';
-const G=9.81,WRH=630,H0=2.2e6,DPR=1.4e6,KQ=(H0-DPR)/WRH**2,ZV=10,PSP=PATM+995*G*ZP;
+const G=9.81,WRH=540,H0=2.2e6,DPR=1.4e6,KQ=(H0-DPR)/WRH**2,ZV=10,PSP=PATM+995*G*ZP;
 const KI=(PSP+DPR-0.25e6)/WRH**2,KR=(PSP+DPR-PATM)/WRH**2,KM=60/Math.sqrt(H0);
 const ACC=0.2,DEC=0.1,MOVT=25,UAX=1.2e6,WSW=500,PERM=psig(450),SDP=psig(135);
 const RHP=pump(WRH,DPR,995,0.8);

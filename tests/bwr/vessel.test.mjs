@@ -16,9 +16,9 @@ describe('bwr: vessel', () => {
     assert.ok(h.f.Qs < -5e6, `steel absorbs heat: ${h.f.Qs / 1e6} MW`);
   });
 
-  test('level instruments: inches above instrument zero, BWR/4 setpoints in order', () => {
-    near(B.toIn(B.Z.TAF), -162, 0.5, 'top of fuel');
-    near(B.toIn(B.Z.NWL), 35, 1, 'normal level');
+  test('level instruments: inches above instrument zero, Peach Bottom setpoints in order', () => {
+    near(B.toIn(B.Z.TAF), -172, 0.5, 'top of fuel (Peach Bottom)');
+    near(B.toIn(B.Z.NWL), 25, 1, 'normal level');
     near(B.fromIn(0), B.IZ, 1e-12, 'round trip');
     const L = B.LV; assert.ok(L.L8 > L.L7 && L.L7 > L.L4 && L.L4 > L.L3 && L.L3 > L.L2 && L.L2 > L.L1 && B.fromIn(L.L1) > B.Z.TAF, 'ordered, L1 above the fuel');
     const s = rated(); near(s.f.lin, B.toIn(s.d.level), 1e-9, 'recorded');

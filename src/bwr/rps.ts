@@ -7,7 +7,8 @@
 // (seals in) and is logged; it stays in until the operator resets it and its signal has cleared. Some trips
 // are bypassed by the mode switch (Shutdown, Startup, Run) or by low power, as in the plant. Setpoints are
 // typical BWR/4 values from technical specifications and training material; plants differ, so they are
-// labelled typical, not those of one plant. Level setpoints are inches above instrument zero (vessel.ts).
+// labelled typical, not those of one plant, except where the reference unit's (Peach Bottom 2/3) are known:
+// the level setpoints L3, L2, L1 (inches above its instrument zero, vessel.ts) and the ECCS initiation logic.
 import {psig} from './steam.ts';
 import {LV} from './vessel.ts';
 import {CXF,PXF} from './hpci.ts';
@@ -30,26 +31,29 @@ const inHgVac=(x:number)=>101325-x*3386.39;
 //  pressure (the pump turning with no suction); isolation (holds both steam isolation valves shut) on low
 //  steam supply pressure 60 psig and on steam line high flow, 300 % of rated steam flow for 3 s (the delay
 //  rides through a start). The L8 trip clears by itself when the level falls back through L2, as in BWR/4
-//  logic, so RCIC restarts; the others need a reset.
-//  HPCI (hpci.ts): the same initiation, L8, turbine and high flow trips, the L8 trip self-clearing in the same
-//  way; isolation on low steam supply pressure 100 psig; suction transfer to the pool on a low CST level (5 %)
-//  or a high pool level (+0.18 m, 7 in), which opens the pool suction and then shuts the CST suction.
-//  High drywell pressure 2 psig (containment.ts; a break inside the drywell): scram, HPCI initiation and LPCI
-//  initiation (BWR/4: RCIC starts on level only; the drywell signal's other isolations are of systems not
-//  modelled). Not bypassed in any mode; it resets once the drywell is back below 2 psig.
-//  RHR (rhr.ts): LPCI initiation on low-low-low level L1 (starts the pump, lines it up to the vessel from
+//  logic, so RCIC restarts; the others need a reset. Suction transfer to the pool on a low CST level (5 %), as
+//  HPCI's (generic BWR/4).
+//  HPCI (hpci.ts): the same initiation, turbine and high flow trips; its L8 trip trips the turbine (the stop
+//  valve) and shuts the injection valve, and clears itself at L2 the same way, HPCI then restarting (BWR/4
+//  standard technical specification bases, B 3.3.5.1); isolation on low steam supply pressure 100 psig; suction
+//  transfer to the pool on a low CST level (5 %) or a high pool level (+0.18 m, 7 in), which opens the pool
+//  suction and then shuts the CST suction.
+//  High drywell pressure 2 psig (containment.ts; a break inside the drywell): scram and HPCI initiation
+//  (BWR/4: RCIC starts on level only; the drywell signal's other isolations are of systems not modelled). Not
+//  bypassed in any mode; it resets once the drywell is back below 2 psig.
+//  RHR (rhr.ts): LPCI initiation on low-low-low level L1, or high drywell pressure together with reactor
+//  pressure below 450 psig (Peach Bottom UFSAR 6.4: as core spray) (starts the pump, lines it up to the vessel from
 //  the pool; the injection valve opens below its pressure permissive); shutdown cooling isolation (holds its
 //  suction valve shut) on low level L3. Both need a reset. Above 135 psig the shutdown cooling suction is
 //  held shut by an interlock (rhr.ts; not latched, as it is at power).
-//  Core spray (cs.ts): initiation on L1, or on high drywell pressure together with reactor pressure below 450 psig
-//  (Peach Bottom: the drywell signal alone does not start it); it starts the pump and lines it up from the pool, the
+//  Core spray (cs.ts): initiation on L1, or on high drywell pressure together with reactor pressure below 450 psig; it starts the pump and lines it up from the pool, the
 //  injection valve opening below the permissive. Needs a reset.
 const SP=Object.freeze({dw:psig(2),icP:psig(60),hpP:psig(100),P:psig(1045),aprmRun:1.20,aprmSU:0.15,ms:0.9,sv:0.9,fsp:0.30,vacScram:inHgVac(23),
   plow:psig(850),wHigh:1.40,vacIso:inHgVac(7),vacTurb:inHgVac(22.5),ovsp:1.10,vacBP:inHgVac(7),tdW:3,L3:LV.L3,L2:LV.L2,L1:LV.L1,L8:LV.L8,csP:psig(450)});
 const MODES=['shutdown','startup','run'];
 // Trip list: key, group (scram | iso | turb | fwp), text for the log and the annunciator, the modes it is
 // active in (all if absent), and the test on the signals g.
-type Group='scram'|'iso'|'turb'|'fwp'|'ric'|'rct'|'rtt'|'rci'|'hpi'|'hpt'|'htt'|'hpo'|'hpx'|'lpi'|'rso'|'csi';
+type Group='scram'|'iso'|'turb'|'fwp'|'ric'|'rct'|'rtt'|'rci'|'icx'|'hpi'|'hpt'|'htt'|'hpo'|'hpx'|'lpi'|'rso'|'csi';
 // protection signals (sim.ts rpsSignals): dome pressure P, level lin (in), APRM fraction aprm, MSIV ms and stop valve sv
 // positions, first-stage pressure fraction fsp, shaft speed spd, power–load unbalance plu, header Pl and condenser Pc
 // pressures, steam flow fraction wst, ics, hps RCIC and HPCI pumps turning without suction, cst CST fraction full,
@@ -81,6 +85,7 @@ const TRIPS:Trip[]=[
   {k:'L8r',g:'rct',t:'Reactor high level (L8): RCIC trip',f:(g:Signals)=>g.lin>SP.L8},
   {k:'icO',g:'rtt',t:'RCIC turbine overspeed',f:(g:Signals)=>!!g.icot},
   {k:'icS',g:'rtt',t:'RCIC low pump suction pressure',f:(g:Signals)=>!!g.ics},
+  {k:'icC',g:'icx',t:'CST low level: RCIC suction to the pool',f:(g:Signals)=>g.cst!=null&&g.cst<CXF},
   {k:'icP',g:'rci',t:'RCIC low steam pressure: isolation',f:(g:Signals)=>g.P<SP.icP},
   {k:'icW',g:'rci',t:'RCIC steam line high flow: isolation',d:3,f:(g:Signals)=>(g.icw||0)>SP.tdW},
   {k:'L2h',g:'hpi',t:'Reactor low-low level (L2): HPCI initiation',f:(g:Signals)=>g.lin<SP.L2},
@@ -93,11 +98,11 @@ const TRIPS:Trip[]=[
   {k:'hpC',g:'hpx',t:'CST low level: HPCI suction to the pool',f:(g:Signals)=>g.cst!=null&&g.cst<CXF},
   {k:'hpL',g:'hpx',t:'Pool high level: HPCI suction to the pool',f:(g:Signals)=>g.Lp!=null&&g.Lp>PXF},
   {k:'L1l',g:'lpi',t:'Reactor low-low-low level (L1): LPCI initiation',f:(g:Signals)=>g.lin<SP.L1},
-  {k:'dwl',g:'lpi',t:'Drywell high pressure: LPCI initiation',f:(g:Signals)=>(g.Pdw||0)>SP.dw},
+  {k:'dwl',g:'lpi',t:'Drywell high pressure and reactor low pressure: LPCI initiation',f:(g:Signals)=>(g.Pdw||0)>SP.dw&&g.P<SP.csP},
   {k:'L1c',g:'csi',t:'Reactor low-low-low level (L1): core spray initiation',f:(g:Signals)=>g.lin<SP.L1},
   {k:'dwc',g:'csi',t:'Drywell high pressure and reactor low pressure: core spray initiation',f:(g:Signals)=>(g.Pdw||0)>SP.dw&&g.P<SP.csP},
   {k:'sdL',g:'rso',t:'Reactor low level (L3): shutdown cooling isolation',f:(g:Signals)=>g.lin<SP.L3}];
-const GROUP:Record<Group,string>={scram:'Scram',iso:'MSIV isolation',turb:'Turbine trip',fwp:'Feed pump trip',ric:'RCIC initiation',rct:'RCIC trip',rtt:'RCIC turbine trip',rci:'RCIC isolation',
+const GROUP:Record<Group,string>={scram:'Scram',iso:'MSIV isolation',turb:'Turbine trip',fwp:'Feed pump trip',ric:'RCIC initiation',rct:'RCIC trip',rtt:'RCIC turbine trip',rci:'RCIC isolation',icx:'RCIC suction transfer',
   hpi:'HPCI initiation',hpt:'HPCI trip',htt:'HPCI turbine trip',hpo:'HPCI isolation',hpx:'HPCI suction transfer',lpi:'LPCI initiation',rso:'Shutdown cooling isolation',csi:'Core spray initiation'};
 const LOGN=60;
 // protection state: mode switch, latched trips by key, event log [{t, text}], off (tests only: no protection),
@@ -106,8 +111,8 @@ type Rps={mode:string,lat:Record<string,boolean>,log:{t:number,text:string}[],of
 const rpsInit=(mode='run',off=false):Rps=>({mode,lat:{},log:[],off,on:{}});
 const on=(tr:Trip,g:Signals)=>!tr.m||tr.m.includes(g.mode as string);
 const log=(r:Rps,t:number,text:string)=>{r.log.push({t,text});if(r.log.length>LOGN)r.log.splice(0,r.log.length-LOGN)};
-// latched groups: {scram, iso, turb, fwp, ric, rct, rtt, rci, hpi, hpt, htt, hpo, hpx, lpi, rso, csi} booleans
-const groups=(r:Rps)=>{const o:Record<Group,boolean>={scram:false,iso:false,turb:false,fwp:false,ric:false,rct:false,rtt:false,rci:false,hpi:false,hpt:false,htt:false,hpo:false,hpx:false,lpi:false,rso:false,csi:false};for(const tr of TRIPS)if(r.lat[tr.k])o[tr.g]=true;return o};
+// latched groups: {scram, iso, turb, fwp, ric, rct, rtt, rci, icx, hpi, hpt, htt, hpo, hpx, lpi, rso, csi} booleans
+const groups=(r:Rps)=>{const o:Record<Group,boolean>={scram:false,iso:false,turb:false,fwp:false,ric:false,rct:false,rtt:false,rci:false,icx:false,hpi:false,hpt:false,htt:false,hpo:false,hpx:false,lpi:false,rso:false,csi:false};for(const tr of TRIPS)if(r.lat[tr.k])o[tr.g]=true;return o};
 // check every trip against the signals g (adds g.mode); latch and log the ones that fire. Returns groups().
 const rpsCheck=(r:Rps,g:Signals,t:number)=>{
   if(r.off)return groups(r);

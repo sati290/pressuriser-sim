@@ -30,10 +30,10 @@ describe('bwr: hpci', () => {
   test('protection: L2 initiates, L8 trips and clears at L2, low steam pressure isolates, low CST level transfers the suction', () => {
     const OK = { P: 7e6, lin: 35, aprm: 0, ms: 1, sv: 1, fsp: 0, spd: 0, plu: false, Pl: 6.7e6, Pc: 7e3, wst: 0, cst: 0.7, Lp: 0 };
     const r = R.rpsInit('run');
-    assert.equal(R.rpsCheck(r, { ...OK, lin: -40 }, 1).hpi, true, 'L2 initiation');
-    assert.equal(R.rpsCheck(r, { ...OK, lin: 60 }, 2).hpt, true, 'L8 trip');
+    assert.equal(R.rpsCheck(r, { ...OK, lin: -50 }, 1).hpi, true, 'L2 initiation');
+    assert.equal(R.rpsCheck(r, { ...OK, lin: 50 }, 2).hpt, true, 'L8 trip');
     assert.equal(R.rpsCheck(r, { ...OK, lin: 30 }, 3).hpt, true, 'the L8 trip stays in above L2');
-    assert.equal(R.rpsCheck(r, { ...OK, lin: -40 }, 4).hpt, false, 'and clears at L2');
+    assert.equal(R.rpsCheck(r, { ...OK, lin: -50 }, 4).hpt, false, 'and clears at L2');
     assert.equal(R.rpsCheck(r, { ...OK, P: 0.7e6 }, 5).hpo, true, 'isolation below 100 psig');
     assert.equal(R.rpsCheck(r, { ...OK, P: 0.7e6 }, 5).rci, false, 'RCIC still in service there (60 psig)');
     assert.equal(R.rpsCheck(R.rpsInit('run'), { ...OK, cst: 0.04 }, 6).hpx, true, 'transfer on a low CST level');
@@ -43,6 +43,14 @@ describe('bwr: hpci', () => {
     HP.hpProtect(hp, o); assert.ok(hp.sw.pool && hp.sw.cst, 'pool suction opening, CST suction still open');
     for (let t = 0; t < 30; t++) { IC.tdStep(S, hp, 0, 0, 7e6, 1e6, 300, 305, 1); HP.hpProtect(hp, o); }
     assert.ok(hp.sw.pool && !hp.sw.cst, 'then the CST suction shuts');
+    // the L8 trip trips the stop valve and shuts the injection valve (steam supply stays open); the next L2
+    // initiation opens the stop valve again
+    const h8 = IC.icInit(true, S), q = { init: false, trip: false, iso: false, xfer: false };
+    HP.hpProtect(h8, { ...q, init: true }); HP.hpProtect(h8, { ...q, trip: true });
+    assert.ok(h8.sw.ss && !h8.sw.tt && h8.tr && !h8.sw.inj, 'L8: stop valve tripped, injection shut, steam supply open');
+    HP.hpProtect(h8, { ...q, init: true }); assert.ok(h8.sw.tt && !h8.tr && h8.sw.inj, 'L2: restarts');
+    const ho = IC.icInit(true, S); ho.sw.tt = false; ho.tr = true;
+    HP.hpProtect(ho, { ...q, init: true }); assert.ok(!ho.sw.tt && ho.tr, 'an overspeed trip is not reset by an initiation');
     assert.ok(!BS.init({ P: 0.7e6, L: 14.3 }).hp.sw.i1 && BS.init({ P: 0.7e6, L: 14.3 }).ic.sw.i1, 'started at 0.7 MPa: HPCI isolated, RCIC not');
   });
 

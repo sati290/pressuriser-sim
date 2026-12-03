@@ -272,17 +272,18 @@ const step=(s:State,u:Command,dt:number)=>{
   // valve travel, governor and pump at the start-of-step pressure; its steam leaves the vessel upstream of
   // the MSIVs, its water joins the feed
   // (HPCI also starts as the drywell pressure rises through its high setpoint; RCIC does not)
-  {const lo=toIn(d.level)<SP.L2,dh=(sg.Pdw||0)>SP.dw;protect(s.ic,{init:!s.rps.off&&lo&&!s.ic.lo,trip:pr.rct,iso:pr.rci,tt:pr.rtt});s.ic.lo=lo;
+  {const lo=toIn(d.level)<SP.L2,dh=(sg.Pdw||0)>SP.dw;protect(s.ic,{init:!s.rps.off&&lo&&!s.ic.lo,trip:pr.rct,iso:pr.rci,tt:pr.rtt,xfer:pr.icx});s.ic.lo=lo;
    hpProtect(s.hp,{init:!s.rps.off&&(lo&&!s.hp.lo||dh&&!s.dwh),trip:pr.hpt,iso:pr.hpo,tt:pr.htt,xfer:pr.hpx});s.hp.lo=lo;s.dwh=dh}
   const ic=icStep(s.ic,u,P,s.Mcst,s.Tcst,s.pool.T,dt,{gov:s.fail.icg,brk:s.fail.icb}),wic=ic.wi,ufic=wic>0?uInj(ic,P):0,hfic=wic>0?hInj(ic,P):0;
   // HPCI (hpci.ts): the same, on the CST that RCIC has left it
   const hp=tdStep(HPCI,s.hp,u.hpc,u.hmf,P,s.Mcst-(ic.src==='cst'?ic.wp*dt:0),s.Tcst,s.pool.T,dt,{gov:s.fail.hpg,brk:s.fail.hpb}),whp=hp.wi,ufhp=whp>0?uInj(hp,P):0,hfhp=whp>0?hInj(hp,P):0;
   const wcs=(ic.src==='cst'?ic.wp:0)+(hp.src==='cst'?hp.wp:0);
   // RHR (rhr.ts): LPCI initiation, the injection permissive and the shutdown cooling isolation and interlock
-  // on its valves, then the pump and heat exchanger; it draws downcomer water (shutdown cooling) and returns
-  // its injection to the downcomer
+  // on its valves, then the pump and heat exchanger; it draws downcomer water (shutdown cooling) and injects
+  // into the recirculation discharge, whence the jet pumps carry it into the lower plenum: into the core region,
+  // not the downcomer (Peach Bottom UFSAR 6.4: LPCI enters through the jet pumps)
   rhProtect(s.rh,{lpi:!s.rps.off&&pr.lpi,perm:s.rps.off||P<PERM,sdi:!s.rps.off&&(pr.rso||P>SDP)});
-  const rh=rhStep(s.rh,u,P,d.Tdc,s.pool.T,dt),whr=rh.wi,wsd=rh.wsd,hfrh=whr>0?hLiq(rh.Tx,P):0,ufrh=whr>0?hfrh-P/liqRho(rh.Tx,P):0,hsd=wsd>0?hLiq(d.Tdc,P):0;
+  const rh=rhStep(s.rh,u,P,d.Tdc,s.pool.T,dt),whr=rh.wi,wsd=rh.wsd,hfrh=whr>0?hLiq(rh.Tx,P):0,hsd=wsd>0?hLiq(d.Tdc,P):0;
   // core spray (cs.ts): initiation and the injection permissive on its valves, then the pump; its water enters the
   // core region from the sparger above the fuel (not the downcomer), cooling any uncovered fuel on its way (heatup.ts)
   csProtect(s.cs,{csi:!s.rps.off&&pr.csi,perm:s.rps.off||P<PERM});
@@ -361,8 +362,8 @@ const step=(s:State,u:Command,dt:number)=>{
   const crd=u.crd===true,wcd=crd?Math.min(WCRD,s.Mcst/dt):0,dcd=P+1e6-PATM,Pcrd=wcd>0?shaft(CRDP,1,wcd,dcd):0;
   const dTcd=rise(Pcrd,wcd,dcd,s.Tcst,PATM),hcd=hLiq(s.Tcst+dTcd,P),ucd=hcd-P/liqRho(s.Tcst+dTcd,P);
   const Md=dcMass(d.Tdc,P,d.Ml);
-  {const W=Math.max(0,(W0+k.W)/2),fi=fw+wcd+wic+whp+whr,Wi=Math.max(W,fi),ufw=hfw-P/liqRho(Tfw,P),ur=sat(d.Tl).uf;
-   if(Wi>0){const ut=(fw*ufw+wcd*ucd+wic*ufic+whp*ufhp+whr*ufrh+Math.max(0,W-fi)*ur+Qrp)/Wi;s.udc=ut+(s.udc-ut)*Math.exp(-Wi*dt/Md)}}
+  {const W=Math.max(0,(W0+k.W)/2),fi=fw+wcd+wic+whp,Wi=Math.max(W,fi),ufw=hfw-P/liqRho(Tfw,P),ur=sat(d.Tl).uf;
+   if(Wi>0){const ut=(fw*ufw+wcd*ucd+wic*ufic+whp*ufhp+Math.max(0,W-fi)*ur+Qrp)/Wi;s.udc=ut+(s.udc-ut)*Math.exp(-Wi*dt/Md)}}
   // circulating water (flow lags the pump and valve) and condenser air: in-leakage, radiolytic gas with the
   // main steam, vacuum breaker; removal by the SJAE and the mechanical vacuum pump. The SJAE motive steam is
   // tapped off the steam header (downstream of the MSIVs, so isolated with them, upstream of the stop and
@@ -549,7 +550,7 @@ const settle=(s:State,cmd:(s:State,dt:number)=>Command,sec:number,dt=2)=>{const 
   recritical(s);s.t=0};
 // the condensate pump suction pressure the page reads for the shutoff-head message
 const PC=PCD;
-const API=23;
+const API=24;
 export type {State,Readings,InitOpts,Command,DwF,CsF,HeatupF};
 export {VDW,VWW,ZSUB,PDES,dwP,wwP,breakFlow,gSat,LOCA,loca,KBK,mslbFlow};
 export {WIC,NRIC,rcicSwitch,WHP,hpciSwitch,WRH,PERM,SDP,UAX,WSW,rhrSwitch,WCS,csSwitch,TCL};

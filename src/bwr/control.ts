@@ -140,20 +140,27 @@ const KD=4,TID=30,LSH=0.5;
 // output the turbine speed demand; 1 kg/s low raises it 0.15 %, integral time 3 s. While the turbine has no
 // steam (steam supply switch shut) the integral tracks its actual speed, and it stops rising while the
 // demand is more than 10 % above the speed (the turbine can't follow: the valves still stroking, or short of
-// steam). The plant's governor ramps the speed at most 5 %/s. Min-flow valve: opens as the injection flow
-// falls from ICMF+ICMB to ICMF kg/s while the pump turns (proportional). Must match rcic.ts: WIC.
-const KR=0.0015,TIR=3,WIC=37.85,ICMF=5,ICMB=4;
+// steam). The plant's governor ramps the speed at most 5 %/s. Min-flow valve (open/shut, as in the plant: opens
+// on low flow, shuts on high flow, Peach Bottom UFSAR 6.4 and the BWR/4 standard technical specification bases):
+// opens while the pump turns and the injection flow is below ICMO kg/s, shuts above ICMS. Must match rcic.ts: WIC.
+const KR=0.0015,TIR=3,WIC=37.85,ICMO=5,ICMS=9;
 // HPCI flow controller: the same, its gain scaled to the larger pump (the same speed change for the same
-// fraction of rated flow); min-flow from HPMF+HPMB down to HPMF kg/s. Must match hpci.ts: WHP.
-const WHP=315,KRH=KR*WIC/WHP,HPMF=40,HPMB=30,RHMF=60,RHMB=60,CSMO=60,CSMS=120;
+// fraction of rated flow); min-flow opens below HPMO kg/s, shuts above HPMS. Must match hpci.ts: WHP.
+// RHR min-flow: opens below RHMO kg/s through the heat exchanger after RHMD s (the BWR/4 LPCI min-flow valve's
+// opening delay, so a shutdown cooling start does not draw water from the vessel), shuts above RHMS.
+const WHP=315,KRH=KR*WIC/WHP,HPMO=40,HPMS=70,RHMO=60,RHMS=120,RHMD=10,CSMO=60,CSMS=120;
+// an open/shut min-flow valve: run the pump turning, w the flow it watches, prev the last demand; open below wo,
+// shut above ws, held between; shut with the pump stopped
+const mfv=(run:boolean,w:number,prev:number,wo:number,ws:number)=>run?(w<wo?1:w>ws?0:prev):0;
 // one turbine-driven pump's flow controller (RCIC or HPCI): f its readings, set the flow setpoint, kA the M/A key,
-// man the operator's speed (0-1), iK the integrator, kp the gain, wmf, wmb the min-flow band. Returns [speed, min-flow].
-const tdCtl=(k:Mem,A:Auto,f:State['f']['ic']|undefined,set:number,kA:AutoKey,man:number,iK:'iR'|'iHP',kp:number,wmf:number,wmb:number,dt:number)=>{
+// man the operator's speed (0-1), iK the integrator, kp the gain, wo, ws the min-flow valve's opening and shutting
+// flows, prev its last demand. Returns [speed, min-flow].
+const tdCtl=(k:Mem,A:Auto,f:State['f']['ic']|undefined,set:number,kA:AutoKey,man:number,iK:'iR'|'iHP',kp:number,wo:number,ws:number,prev:number,dt:number)=>{
   const n=f?f.n:0,wi=f?f.wi:0,e=set-wi,a=autoD(A,kA),on=!!(f&&f.sw.ss);
   if(!a)k[iK]=man;else if(!on)k[iK]=n;
   else{const I=k[iK]+kp/TIR*e*dt,v=kp*e+I;if(!((v>1||v>n+0.1)&&e>0||v<0&&e<0))k[iK]=I}
   k[iK]=clamp(k[iK],0,1);const sp=a&&!on?k[iK]:clamp(kp*e+k[iK],0,1);
-  return [sp,n>0.05?clamp((wmf+wmb-wi)/wmb,0,1):0]};
+  return [sp,mfv(n>0.05,wi,prev,wo,ws)]};
 // controller memory: iP, iF, iX, iH, iN, iW integrators (steam flow demand as a fraction of rated, feed flow kg/s, feed valve
 // fraction, makeup kg/s); dem the latest demand for every automatic actuator (SI; fw is the flow demand
 // the level controller passes to the flow controller, ls the level setpoint in use after any scram setdown)
@@ -167,7 +174,7 @@ const init=(c?:Settings|null,p?:State|null):Mem=>{const w0=p?.f?.gen||0,x=p?.fv|
 // the drain level loops are in A unless c.auto says otherwise
 // controller memory (see init)
 type Mem={iR:number,iHP:number,iS:number,iXS:number,lm:boolean,Lr:number|null,nr:number|null,iL:number,iP:number,iF:number,iX:number,iH:number,
-  iN:number,iW:number,iDH:number,iDL:number,dem:Dem,sdt?:number|null};
+  iN:number,iW:number,iDH:number,iDL:number,dem:Dem,sdt?:number|null,rlo?:number};
 const autoD=(A:Auto,k:AutoKey)=>A[k]??true;
 // the makeup and reject valves follow the old makeup switch when their own keys are absent; the operator's
 // openings (%, read as kg/s of net makeup) likewise follow mk
@@ -263,16 +270,17 @@ const demands=(k:Mem,s:State,c:Settings,dt:number)=>{
   const hdv=lvl('hdv','iDH',f.LH,(c.hdv??50)/100),ldv=lvl('ldv','iDL',f.LL,(c.ldv??50)/100);
   const mu=clamp(mk/MKMAX,0,1),rj=clamp(-mk/MKMAX,0,1);
   // RCIC flow on the turbine speed, and its min-flow valve
-  const [ric,rmf]=tdCtl(k,A,f.ic,c.icset??WIC,'ric',(c.ric||0)/100,'iR',KR,ICMF,ICMB,dt);
+  const [ric,rmf]=tdCtl(k,A,f.ic,c.icset??WIC,'ric',(c.ric||0)/100,'iR',KR,ICMO,ICMS,k.dem.rmf,dt);
   // HPCI flow on its turbine speed, and its min-flow valve
-  const [hpc,hmf]=tdCtl(k,A,f.hp,c.hpset??WHP,'hpc',(c.hpc||0)/100,'iHP',KRH,HPMF,HPMB,dt);
-  // RHR min-flow valve: opens as the flow through the heat exchanger (injection and return) falls from RHMF+RHMB
-  // to RHMF kg/s while the pump turns (proportional)
-  const rh=f.rh,rhm=rh&&rh.n>0.05?clamp((RHMF+RHMB-rh.wi-rh.wr)/RHMB,0,1):0;
+  const [hpc,hmf]=tdCtl(k,A,f.hp,c.hpset??WHP,'hpc',(c.hpc||0)/100,'iHP',KRH,HPMO,HPMS,k.dem.hmf,dt);
+  // RHR min-flow valve on the flow through the heat exchanger (injection and return): opens once it has been
+  // below RHMO for RHMD s while the pump turns, shuts above RHMS
+  const rh=f.rh,rq=rh?rh.wi+rh.wr:0,rrun=!!rh&&rh.n>0.05;k.rlo=rrun&&rq<RHMO?(k.rlo??0)+dt:0;
+  const rhm=mfv(rrun,rq<RHMO&&k.rlo<RHMD?RHMO:rq,k.dem.rhm,RHMO,RHMS);
   // core spray min-flow valve (Peach Bottom: opens on low flow, shuts on high flow): open while the pump turns and the
   // injection flow is below CSMO kg/s, shut again above CSMS (hysteresis
   // on the last demand); shut with the pump stopped
-  const cf=f.cs,cq=cf?cf.wi:0,csm=cf&&cf.n>0.05?(cq<CSMO?1:cq>CSMS?0:k.dem.csm):0;
+  const cf=f.cs,csm=mfv(!!cf&&cf.n>0.05,cf?cf.wi:0,k.dem.csm,CSMO,CSMS);
   k.dem={D,SL,Lr:k.Lr,nr:k.nr,cv,bp,ls:lset,fw,fv,fws,sfv,mk,n,rw,mg,rv,hdv,ldv,mu,rj,ric,rmf,hpc,hmf,rhm,csm};
 };
 // final command: the demand for actuators in A, the operator's value for those in M, in SI
@@ -300,4 +308,4 @@ const command=(k:Mem,c:Settings)=>{
 // Call it before every plant step, with the same dt.
 const update=(k:Mem,s:State,c:Settings,dt:number)=>{demands(k,s,c,dt);return command(k,c)};
 export type {Settings,Mem,Dem,AutoKey,Auto};
-export {KR,TIR,ICMF,ICMB,WHP,KRH,HPMF,HPMB,RHMF,RHMB,CSMO,CSMS,KLS,TILS,WSMAX,RSU,KXSU,NR,HIN,MWR,LRATE,TIMW,DROOP,ACC,init,demands,command,update,WCR,KW,TIW,KP,TIP,WR,PL0,KT,BPF,cvFlow,cvLift,KL,TIL,KX,TIX,HSET,KH,TIH,KN,TIN,KXS,RDB,RBAND,SDL,SDT,SDR,setdown,WMIN,KD,TID,LSH};
+export {KR,TIR,ICMO,ICMS,WHP,KRH,HPMO,HPMS,RHMO,RHMS,RHMD,CSMO,CSMS,KLS,TILS,WSMAX,RSU,KXSU,NR,HIN,MWR,LRATE,TIMW,DROOP,ACC,init,demands,command,update,WCR,KW,TIW,KP,TIP,WR,PL0,KT,BPF,cvFlow,cvLift,KL,TIL,KX,TIX,HSET,KH,TIH,KN,TIN,KXS,RDB,RBAND,SDL,SDT,SDR,setdown,WMIN,KD,TID,LSH};

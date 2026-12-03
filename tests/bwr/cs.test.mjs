@@ -56,9 +56,9 @@ describe('bwr: core spray', () => {
     assert.ok(r.f.Qsp > 0 && r.f.T[BS.NZ - 1] < r.f.T[0] + 1e-9, 'spray cools from the top');
   });
 
-  test('3 in break: drywell high pressure at full reactor pressure does not start core spray (it does LPCI)', () => {
+  test('3 in break: drywell high pressure at full reactor pressure starts neither core spray nor LPCI (Peach Bottom)', () => {
     const { s, at } = run(s => BS.loca(s, BS.LOCA[0]), 120);
-    assert.ok(at('Drywell high pressure: LPCI initiation') != null, 'LPCI initiated on the drywell alone');
+    assert.equal(at('Drywell high pressure and reactor low pressure: LPCI initiation'), null, 'LPCI not');
     assert.equal(at('Drywell high pressure and reactor low pressure: core spray initiation'), null, 'core spray not');
     assert.ok(!s.f.trip.csi && s.f.cs.n === 0, 'pump stopped');
   });
