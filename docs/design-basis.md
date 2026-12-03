@@ -30,7 +30,8 @@ Public material for this plant type, in order of use:
 Used so far: Peach Bottom UFSAR Chapter 6 (ADAMS ML23173A020: Table 6.3.1 ECCS flows, 6.4 HPCI, LPCI and core
 spray); Peach Bottom technical specification bases, Amendments 141/143 (ML011380123: level setpoints L3, L2, L1 and
 their instrument zero); BWR/4 standard technical specification bases B 3.3.5.1 (ML072120076: HPCI L8 trip and
-restart, suction transfer order, min-flow valve logic).
+restart, suction transfer order, min-flow valve logic; ADS logic, seal-ins, inhibit and timer reset); TSTF-592 (ML23178A184: generic
+BWR/4 ADS timer and pump permissive values).
 
 ## What it means for the systems
 
@@ -47,13 +48,12 @@ Already in line with a BWR/4 Mark I:
 | Level instruments | Peach Bottom: instrument zero 538 in above vessel zero; L3 0, L2 −48, L1 −160 in | ✓ (`src/bwr/vessel.ts`) |
 | Containment | Mark I: drywell, vents into a torus suppression pool | ✓ (`src/bwr/containment.ts`) |
 | SRVs | Spring safety mode, pneumatic relief mode, discharge to the pool | ✓ (no relief setpoints or low-low set) |
+| ADS | Peach Bottom: five SRVs; L1, confirmatory L3, high drywell (bypassed after a time on low level), a low-pressure pump's discharge pressure, then a timer; inhibit and reset | ✓ (`src/bwr/ads.ts`; STS timer and permissive values) |
 
 Still to do, and what the plant type fixes:
 
 - **Core spray:** part of BWR/4 ECCS (two loops, motor-driven, from the pool or CST to a sparger above the
   core). One loop here, per the ground rules.
-- **ADS:** part of BWR/4 ECCS: a set of the SRVs opened on low level plus high drywell pressure after a timer,
-  with a low-pressure ECCS pump running.
 - **Isolation condenser:** not on a BWR/4 (BWR/2 and BWR/3 only; RCIC takes its place). Dropped from the
   deferred list.
 - Anything new (RWCU, turbine island, auxiliaries) follows the BWR/4 line-up in the Technology Manual.

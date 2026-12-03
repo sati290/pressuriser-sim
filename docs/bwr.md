@@ -25,11 +25,12 @@ re-exports what the page and tests use (so they import `src/bwr/sim.ts` only):
 | `src/bwr/hpci.ts` | High pressure coolant injection: its spec `HPCI` on the RCIC model, the suction transfer (`hpProtect`) | `hp {sw, x, xm, n, lo, g, r, gi, tr}` |
 | `src/bwr/rhr.ts` | Residual heat removal: pump and lines (`rhFlows`, `rhSuction`), heat exchanger (`hxQ`), switches (`rhrSwitch`, `rhProtect`), `rhStep` | `rh {sw, x, xm, xsw, n, lpi, inj}` |
 | `src/bwr/cs.ts` | Core spray: pump and lines (on `rhFlows` with its own curve), switches (`csSwitch`, `csProtect`), `csStep` | `cs {sw, x, xm, n, csi, inj}` |
+| `src/bwr/ads.ts` | ADS: the valves it owns (`ADSV`), its logic and timers (`adsStep`), the operator's inhibit and reset | `ads {inh, dw, ti, tb, by, on}` |
 | `src/bwr/heatup.ts` | Fuel and cladding heat-up of an uncovered core, per axial node (`huStep`, `covF`), the cladding limit `TCL` | `hu {E[24]}` |
 | `src/bwr/rps.ts` | Reactor protection: trip list `TRIPS` with setpoints `SP`, mode switch (`rpsMode`), `rpsCheck` (latch and log), `rpsReset`, bypass valve interlock `bpBlock` | `rps {mode, lat, log, off}` |
 
 `step()` runs the systems in this order on the start-of-step state: generator breaker trips and the turbine's
-power–load unbalance (src/bwr/turbine.ts), reactor protection (src/bwr/rps.ts), RCIC and HPCI (their protection actions, valves, turbines and pumps; src/bwr/rcic.ts, src/bwr/hpci.ts), RHR (src/bwr/rhr.ts), core spray (src/bwr/cs.ts), valves
+power–load unbalance (src/bwr/turbine.ts), reactor protection (src/bwr/rps.ts), RCIC and HPCI (their protection actions, valves, turbines and pumps; src/bwr/rcic.ts, src/bwr/hpci.ts), RHR (src/bwr/rhr.ts), core spray (src/bwr/cs.ts), ADS (src/bwr/ads.ts), valves
 and SRVs, steam line (header pressure; turbine, bypass, air ejector and feed pump turbine flows), CST valves, pump switches and feed train
 valve travel, heater drain flows, the condensate/feed train solve (`network`) and the feed pump's
 low-suction trip, core and recirculation (substeps), downcomer mixing, circulating water and condenser air
@@ -48,7 +49,7 @@ shaft (substeps), heater shell inventories, cleanup reject, condenser, hotwell a
 | Turbine stop + control valves | w_t = `KT`·sv·fcv(cv)·Pl·ψ(Pc/Pl)/ψ*; fcv(x) = 1 − (1 − x)^1.5; `KT` so that valves wide open pass 105 % of rated (`VWO`) at 7.0 MPa dome | Choked ∝ Pl, subsonic factor near the condenser pressure (κ = 1.3). Control valve 84 % open at rated (`cvPos(w, P)` the lift for a flow). The characteristic is an illustrative shape, flattening near full open as a set of sequentially opened valves does. Stop valve: open/shut switch `u.sv`, trips shut in 0.2 s (`SVCLOSE`), opens in 5 s (`SVOPEN`). Control valve strokes in 5 s (`CVRATE`) |
 | Bypass valve | w_b = `KB`·bp·Pl·ψ, `KB` = 0.25·WR/PL0 (`BPF` 25 % of rated at the rated throttle pressure, decided), linear; strokes in 0.5 s (`BPRATE`) | From the header straight to the condenser upper shell, throttled at constant enthalpy, so it arrives superheated (h of the dome steam); `condense()` takes any enthalpy. Stroke time illustrative (fast opening on a trip) |
 | MSIVs | Two in series, open/shut switches `u.ms1`, `u.ms2`; 4 s stroke each way (`MSRATE`) | Closure 3–5 s is the usual specification. Undefined switch commands hold the valve. Protection hook: `u.trip = {turbine, msiv}` shuts the stop valve / both MSIVs whatever the switches |
-| SRVs | `SRV` = 11 valves `{p, w}`: 4 × 1090 psig (7.617 MPa abs) rated 800,000 lb/h (100.8 kg/s), 4 × 1100 psig (7.686 MPa) 808,000 lb/h (101.8 kg/s), 3 × 1110 psig (7.755 MPa) 815,000 lb/h (102.7 kg/s); flow w·P/p × subsonic factor to the pool at 0.1 MPa | From a GE BWR/4 training lesson plan (NRC-hosted; group counts partly illegible in the OCR, read so that capacity ∝ set pressure, which it is for one valve model). Each valve: spring opens it fully above p, recloses below p − `BD` (0.25 MPa, illustrative; not in the source), latch `s.spr[i]`; or opened by hand, `u.srv[i]` true. Open = spring or hand. No automatic relief logic, low-low set or ADS |
+| SRVs | `SRV` = 11 valves `{p, w}`: 4 × 1090 psig (7.617 MPa abs) rated 800,000 lb/h (100.8 kg/s), 4 × 1100 psig (7.686 MPa) 808,000 lb/h (101.8 kg/s), 3 × 1110 psig (7.755 MPa) 815,000 lb/h (102.7 kg/s); flow w·P/p × subsonic factor to the pool at 0.1 MPa | From a GE BWR/4 training lesson plan (NRC-hosted; group counts partly illegible in the OCR, read so that capacity ∝ set pressure, which it is for one valve model). Each valve: spring opens it fully above p, recloses below p − `BD` (0.25 MPa, illustrative; not in the source), latch `s.spr[i]`; or opened by hand, `u.srv[i]` true, or by ADS (valves 5–9, `ADSV`; see "ADS"). Open = spring, hand or ADS. No automatic relief logic or low-low set |
 | Turbine stages | Throttle (header, Pl, h of the dome steam) → stop and control valves (isenthalpic) → first stage p1 → HP turbine, HP heater extraction at peH → HP exhaust pX → MSR and crossover (pressure drop `DMSR`·(w/w_R)², 0.055 MPa at rated; pass-through: no moisture separation or reheat) → LP inlet pLi → LP turbine, LP heater extraction at peL → condenser Pc. Rated (illustrative): p1 `P1R` 5.90 MPa (88 % of PL0), peH 2.40, pX `PXR` 1.38, pLi `PLIR` 1.325, peL 0.28 MPa | Stodola's cone law for each of the four stage groups, w = K·√((p_in² − p_out²)/(p_in·v_in)), with p·v at the inlet held at its rated value, so p_in = √(p_out² + (w/K)²) solved back from Pc (`stagePs(TK, wt, wsH, wsL, Pc, Pl)`; groups carry wt, wt − wsH, wt − wsH, wt − wsH − wsL; p1 ≤ Pl). K from the rated point (`calib`, `TK` in src/bwr/feed.ts: the rated extraction flows come from the heater design). The step uses the last step's extraction flows. 75 % flow: p1 4.42, peH 1.79, peL 0.21 MPa; 25 %: 1.47, 0.59, 0.07 MPa; at no flow every stage is at Pc. The control valves stay choked ∝ Pl whatever p1 |
 | Turbine expansion | `ETAH` 0.83 HP from (p1, h0), `ETAL` 0.87 LP from (pLi, hX) | `expansion(p0, h0, η)` → h(p) = h0 − η·(h0 − h_s(p)), h_s from the inlet entropy (`satS` in common.ts). `turbineLine(ps, h0)` the whole line, carrying the stage pressures `.ps`; extraction leaves at h(pe), the rest exhausts wet at h(Pc) plus the windage heat. `work(wt, h0, line, wsH, wsL, hx)` → {hp, lp} W. Rated: hX 2553, exhaust 1941 kJ/kg; about 1090 MWe gross with the feed pump turbine's steam taken off the header (`PGR` 1102 MWe at the design condenser pressure; 1110 before). Efficiencies chosen for that output with the pass-through MSR |
 | Shaft, generator, grid | One shaft at `NR` 1800 rpm; inertia constant `HIN` 5 s on PGR (E = HIN·PGR·ω²); generator `ETAG` 0.985; windage `PW0F`·PGR·ω³ (0.5 %); LP power lags its steam with `TRH` 5 s (MSR and crossover steam) behind the intercept valves iv | `tgStep(tg, hp, lp, PGR, dt)` in substeps of ≤ 0.05 s. Breaker closed: ω = 1 (infinite 60 Hz grid), Pe = ETAG·(hp + iv·PL − windage). Open: dE/dt = hp + iv·PL − windage. Intercept valves shut at once on a turbine trip (stop valve < 90 %) and on the fast closure; breaker open they are governed, open below 102 % and shut above 105 % speed; reopen at `IVRATE` 10 %/s. All illustrative |
@@ -594,6 +595,39 @@ drywell pressure, core spray does not. A 6 in break with HPCI failed: core spray
 min-flow with the injection valve shut until the operator opens five SRVs; it injects below 450 psig and the
 vessel refloods above the fuel, the cladding below 600 °C.
 
+## ADS (src/bwr/ads.ts)
+
+The automatic depressurisation system opens five of the SRVs to blow the vessel down to the suppression pool when
+the level is low and the high-pressure injection has not held it, so that LPCI and core spray can inject. Peach
+Bottom 2/3 (UFSAR ch. 6.4.2 and Table 6.3.1, ADAMS ML23173A020): five ADS valves of 800,000 lb/h, opened on
+coincident low water level, high drywell pressure and the discharge pressure of a low-pressure ECCS pump, after a
+time delay; the drywell signal is bypassed an extended time after the low level signal. The plant's timer values
+and pump permissives are not in the public UFSAR, so the generic BWR/4 values are used (NUREG-1433 Table
+3.3.5.1-1, as quoted in TSTF-592, ML23178A184); the logic follows the BWR/4 standard technical specification bases
+B 3.3.5.1 (ML072120076). A Peach Bottom operator exam (ML083540178) confirms that stopping the low-pressure pumps
+ends a blowdown.
+
+| Item | Value | Note |
+|---|---|---|
+| ADS valves | `ADSV` = SRVs 5–9 (indices 4–8): the four at 1100 psig and one at 1110 psig, about 100 kg/s each at their set pressure | Peach Bottom has five; which of ours is a choice. Their springs and hand switches act as before |
+| Initiation | L1 and L3 (confirmatory) and high drywell pressure (2 psig, the protection's setpoint) | the drywell signal seals in |
+| Drywell bypass | `ADS_TB` 13 min of L1 without the drywell signal | low water level actuation timer (STS ≤ 13 min); seals in. For a break outside the drywell or a stuck-open relief path |
+| Initiation timer | `ADS_TI` 120 s | STS ≤ 120 s; long enough for HPCI to recover the level. Resets if a signal clears before it times out; seals in when it does |
+| Pump permissive | core spray discharge above `ADS_PCS` 137 psig or LPCI above `ADS_PLP` 112 psig | STS values; not sealed in, so stopping both pumps closes the valves. A pump on min-flow is enough |
+| Inhibit | `adsInhibit(s, on)` | the timer does not run and the valves stay shut while inhibited |
+| Reset | `adsReset(s)` | clears the seal-ins and timers; signals still in start them again (how an operator delays a blowdown) |
+
+State `s.ads {inh, dw, ti, tb, by, on}` (switch, drywell seal-in, timers in s run, bypass and initiation seal-ins);
+readings `s.f.ads {l1, l3, dw, by, perm, ti, tb, on, open, inh}`, the timers as time left. The events (timer started,
+timed out, bypass, inhibit, reset) go to the protection's log. With `init({rps:false})` ADS does nothing.
+
+Validation (tests/bwr/ads.test.mjs): the logic step by step (timer, seal-ins, pump permissive, confirmatory L3,
+bypass, reset, inhibit). A 3 in recirculation line break at rated with HPCI's steam isolated: RCIC cannot keep up,
+L1 at about 18 minutes, ADS opens the five valves 120 s later, core spray and LPCI inject within about 2 minutes
+of the blowdown and refill the vessel (the core uncovers for a few minutes, the cladding below 1000 °C). The same
+with ADS inhibited: the vessel stays above 450 psig, nothing low-pressure injects and the cladding passes 900 °C
+within the hour.
+
 ## Fuel heat-up (src/bwr/heatup.ts)
 
 The energy each of the core's 24 axial nodes stores above its covered state, `E` (J), one lumped fuel-and-cladding
@@ -625,7 +659,7 @@ pressure `Pl`, SRV spring latches `spr[]`, protection `rps {mode, lat, log}`; fe
 position `fv`, heater outlet temperature `Th`, hotwell mass `Mh`.
 
 Each step (`step(s, u, dt)`):
-1. Each main steam valve moves toward its demand at its stroke rate (`valveStep`); `steamLine` gives the header pressure and the turbine and bypass flows; each SRV spring latch from P; an SRV is open if its spring or `u.srv[i]` holds it.
+1. Each main steam valve moves toward its demand at its stroke rate (`valveStep`); `steamLine` gives the header pressure and the turbine and bypass flows; each SRV spring latch from P; an SRV is open if its spring, `u.srv[i]` or ADS holds it (ADS runs after the low-pressure pumps, on their discharge pressures).
 2. Flows at the start-of-step pressure: steam out (main steam + SRVs) at h″, feedwater in at h(T_fw, P)
    with T_fw the heater outlet `Th` and the flow from `fwFlow` (pump speed, feed valve position after its
    travel, hotwell), heat Q. `M` and `U` updated; `Mv` loses the steam that left. Hotwell: Mh += (return
@@ -950,9 +984,9 @@ worth through the voids, see "Control rods"), CRD hydraulics beyond the pump flo
 no drive water pressure or flow control, no scram discharge volume), subcooled
 boiling, core bypass flow,
 separate recirculation loops and jet pumps, recirculation flow-control valves and limits, downcomer
-stratification and steam carry-under, protection beyond the trips listed (no
-ADS, no end-of-cycle recirculation pump trip, single logic channel: no
-one-out-of-two-twice voting or channel tests), steam-line inventory and pressure waves (the header is
+stratification and steam carry-under, protection beyond the trips listed (no end-of-cycle recirculation pump trip, single logic channel: no
+one-out-of-two-twice voting or channel tests; ADS on one trip system, no manual initiation push buttons, its nitrogen
+accumulators always charged), steam-line inventory and pressure waves (the header is
 algebraic), separate main steam lines (one line stands for four), several control/bypass valves (one each),
 steam superheat,
 air dissolved in the water (dome air is modelled, see "State and step"), separate vessel and internals temperatures
