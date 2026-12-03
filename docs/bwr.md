@@ -80,7 +80,7 @@ and the break flow (recirculation line break) into the drywell, the drywell and 
 
 ## Core (src/bwr/core.ts)
 
-All numbers generic BWR/4 class; illustrative unless stated.
+All numbers BWR/4 class (the plant type, docs/design-basis.md); illustrative unless stated.
 
 | Symbol | Value | Meaning |
 |---|---|---|

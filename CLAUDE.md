@@ -28,6 +28,7 @@ Pages are at the repo root; the TypeScript sources are under `src/`, tests under
 | `tests/pwr/physics.test.mjs` | PWR regression tests (node:test, no deps), one `describe('pwr: physics')` group. |
 | `tests/bwr/*.test.mjs` | BWR regression tests, one file per system, each one `describe('bwr: <system>')` group (`plant.test.mjs` the vessel and whole plant; `helpers.mjs` holds the shared runners and rated state). |
 | `docs/physics.md` | PWR model equations, state variables, controllers, constants, validation numbers. |
+| `docs/design-basis.md` | The BWR is a GE BWR/4 with a Mark I containment (owner's decision): suggested reference unit, public sources, what it means for each system. Settle BWR design questions by that plant type. |
 | `docs/bwr.md` | BWR model equations, constants, controllers, validation numbers, what is not modelled. |
 | `docs/mimic-controls.md` | BWR mimic faceplates and symbols: short spec and the link to the approved design canvas. |
 | `docs/roadmap.md` | BWR roadmap: what is done (one line each) and the steps left, with the owner's decisions. |
