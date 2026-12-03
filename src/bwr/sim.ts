@@ -18,7 +18,7 @@
 import {sat,Tsat,clamp,hLiq,cpL,liqRho} from '../common.ts';
 import {V,H,A,Z,TAU,VDC,solve,derive,dcMass,vesselInit,RAIR,KHV,vent} from './vessel.ts';
 import {CST,UAS,UAL,TDW,steelStep,INCH,IZ,LV,toIn,fromIn,TAUF,RWMAX} from './vessel.ts';
-import {SP,MODES,TRIPS,GROUP,inHgVac,rpsInit,rpsCheck,rpsReset,rpsMode,bpBlock,rpsActive,groups} from './rps.ts';
+import {rpsLog,SP,MODES,TRIPS,GROUP,inHgVac,rpsInit,rpsCheck,rpsReset,rpsMode,bpBlock,rpsActive,groups} from './rps.ts';
 import {MPOOL,APOOL,TP0,TSW,TPMAX,PLIM,poolStep,poolLevel,VDW,VWW,ZSUB,PDES,dwInit,dwStep,dwP,wwP,breakFlow,gSat,steamBreak,LOCA} from './containment.ts';
 import type {Dw} from './containment.ts';
 import {QR,QRP,PR,TFR,WR,SRV,NV,PB,BD,subF,wSRV,srvStep} from './steam.ts';
@@ -40,6 +40,8 @@ import type {Heatup,HeatupF} from './heatup.ts';
 import type {Cs,CsF,CsKey} from './cs.ts';
 import {WCS,csInit,csProtect,csStep,csSwitch as csSw,csReadings} from './cs.ts';
 import {TCL,huInit,huStep,huReadings} from './heatup.ts';
+import type {Ads,AdsF} from './ads.ts';
+import {ADSV,ADS_TI,ADS_TB,ADS_PCS,ADS_PLP,adsInit,adsStep,adsReset,adsInhibit,adsReadings} from './ads.ts';
 import {WRH,PERM,SDP,UAX,WSW,rhInit,rhProtect,rhStep,rhrSwitch as rhSwitch,rhReadings} from './rhr.ts';
 import {NZ,STGT,GZ,RATED,steady,localFb,peak,fuelT,TREF,QC,WCR,BETA,LAMBDA,SRC,AV,AD,AM,MCF,RF,NG,NPOS,NOTCH,NROD,rodStep,GW,XRATED,RODRATE,TSD,VSC,TSCRAM,WCRD,DSUM,DL,DF,VCH,AF,LC,WMIN,voids,voidVol,cov,rodR,seq,rodsFor,coreInit,coreStep} from './core.ts';
 import {WDR,HPR,HS,KPP,MGRATE,NMIN,TCD,mgStep,loopStep,recircInit,ERP,RCP,rpHeat,rpHeatAt} from './recirc.ts';
@@ -61,7 +63,7 @@ type State={t:number,wcw:number,vb:number,ms:number[],sv:number,cv:number,bp:num
   Mcst:number,Tcst:number,xmu:number,xrj:number,Mh:number,spr:boolean[],scram:{t:number,P0:number}|null,
   tau:{c:number,b:number,h:number},rc:Loop,core:Core,Mb:number,Mfl:number,Mbf?:number,M:number,U:number,Mv:number,udc:number,
   d:Derived,Ma?:number,rps:Rps,Ts:number,pool:{M:number,T:number},Pfp:number,tg:Tg,Pl:number,cd:Shell,Thw:number,
-  Tsu:number,psh:number,psl:number,Ths:number,Tls:number,Th:number,ic:Ric,hp:Ric,rh:Rhr,cs:Cs,hu:Heatup,dw:Dw,lb:number,dwh:boolean,f:Readings};
+  Tsu:number,psh:number,psl:number,Ths:number,Tls:number,Th:number,ic:Ric,hp:Ric,rh:Rhr,cs:Cs,hu:Heatup,dw:Dw,lb:number,dwh:boolean,ads:Ads,f:Readings};
 // what step applied and the readings (s.f)
 type Readings={Q:number,fw:number,Tfw:number,hfw:number,hg:number,wst:number,wsrv:number,nsrv:number,open:boolean[],
   spr:boolean[],gen:number,cond:number,ms:number[],sv:number,cv:number,bp:number,Pl:number,wt:number,wb:number,
@@ -79,7 +81,7 @@ type Readings={Q:number,fw:number,Tfw:number,hfw:number,hg:number,wst:number,wsr
   dTcp:number,dTdp:number,dTcd:number,Thi:number,wfd:number,hfd:number,fsl:boolean,p1:number,pX:number,pLi:number,
   spd:number,brk:boolean,lock:boolean,iv:number,plu:boolean,Pm:number,Pw:number,Php:number,Plp:number,Pth:number,
   nf:number,rho:number,per:number,Tf:number,ac:number,ae:number,xe:number,Wc:number,dhin:number,rods:number[],
-  pk:number,zpk:number,prompt:boolean,sh:number[],rp:boolean,ng:number,mg:number,Wd:number,ic:RicF,hp:RicF,rh:RhrF,cs:CsF,hu:HeatupF,Qw:number,
+  pk:number,zpk:number,prompt:boolean,sh:number[],rp:boolean,ng:number,mg:number,Wd:number,ic:RicF,hp:RicF,rh:RhrF,cs:CsF,hu:HeatupF,Qw:number,ads:AdsF,
   dw:DwF,wlb:number,wbs:number,wbk:number};
 // drywell readings (s.f.dw): P drywell, Pw wetwell pressure (Pa abs), T gas, Ts structures (K), wv vent flow, wvs its steam,
 // wvb vacuum breaker flow, wl water drained to the pool (kg/s), Q heat to the structures (W)
@@ -165,7 +167,7 @@ const init=(o:InitOpts)=>{
   s.ic=icInit(dI.P>=SP.icP);s.hp=icInit(dI.P>=SP.hpP,HPCI);s.rh=rhInit();
   s.Ts=o.ts!=null?o.ts+273.15:(UAS*dI.Tl+UAL*TDW)/(UAS+UAL);s.pool={M:MPOOL,T:o.tpool!=null?o.tpool+273.15:TP0};
   // drywell and wetwell at rest, no break
-  s.dw=dwInit(s.pool.T);s.lb=0;s.dwh=false;s.hu=huInit();s.cs=csInit();
+  s.dw=dwInit(s.pool.T);s.lb=0;s.dwh=false;s.hu=huInit();s.cs=csInit();s.ads=adsInit();
   // condenser and hotwell start steady for the initial steam flow (turbine exhaust; the heater drains are
   // pumped forward)
   // the feed pump's shaft power on the initial train (pumps running, rated condenser and hotwell), and the
@@ -208,7 +210,7 @@ const init=(o:InitOpts)=>{
     exl:0,pel:0,psl:0,Tlp:Tc,Ps:Pc,Pcd:Pc,wp:0,wr:0,wcp:0,xr:s.xr,cp:false,fp:false,fpt:false,npsh:0,phi:1,cav:false,
     Tm:s.Tsu,wdh:0,wd:0,wduh:0,wdul:0,LH:s.Mhs/MHS,LL:s.Mls/MLS,aH:1,aL:1,xdh:s.xdh,xdl:s.xdl,hdp:false,hdvf:false,
     wmu:0,wrj:0,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd:!!o.crd,wcd:o.crd?WCRD:0,hv:!!o.air,whva:0,whvs:0,wam:0,wba:0,
-    Qrp:rpHeat(s.rc),Pfp:s.Pfp,Pcp:0,Pdp:0,Pcrd:0,dTfp:0,dTcp:0,dTdp:0,dTcd:0,Thi:s.Tsu,wfd:sl.wfd,hfd:0,fsl:false,...coreR(s.core,s.rc),ic:icReadings(s.ic),hp:icReadings(s.hp,HPCI),rh:rhReadings(s.rh,dI.P),cs:csReadings(s.cs,dI.P,s.pool.T),hu:huReadings(dI.T,dI.level),Qw:0,
+    Qrp:rpHeat(s.rc),Pfp:s.Pfp,Pcp:0,Pdp:0,Pcrd:0,dTfp:0,dTcp:0,dTdp:0,dTcd:0,Thi:s.Tsu,wfd:sl.wfd,hfd:0,fsl:false,...coreR(s.core,s.rc),ic:icReadings(s.ic),hp:icReadings(s.hp,HPCI),rh:rhReadings(s.rh,dI.P),cs:csReadings(s.cs,dI.P,s.pool.T),hu:huReadings(dI.T,dI.level),Qw:0,ads:adsReadings(s.ads),
     dw:{P:dwP(s.dw),Pw:wwP(s.dw,s.pool),T:s.dw.T,Ts:s.dw.Ts,wv:0,wvs:0,wvb:0,wl:0,Q:0},wlb:0,wbs:0,wbk:0};
   return s;
 };
@@ -288,8 +290,12 @@ const step=(s:State,u:Command,dt:number)=>{
   // core region from the sparger above the fuel (not the downcomer), cooling any uncovered fuel on its way (heatup.ts)
   csProtect(s.cs,{csi:!s.rps.off&&pr.csi,perm:s.rps.off||P<PERM});
   const cs=csStep(s.cs,u,P,s.pool.T,dt),wci=cs.wi,hci=wci>0?hLiq(cs.Th,P):0;
-  // SRVs: spring on pressure (with blowdown), or opened by hand
-  const {open,wsrv,nsrv}=srvStep(s.spr,u.srv||[],P);
+  // ADS (ads.ts): its logic on the start-of-step level and drywell pressure and this step's low-pressure pump
+  // discharge pressures; it opens its SRVs on their pneumatic side, as the operator's switches do
+  const ads=s.rps.off?adsReadings(s.ads):adsStep(s.ads,{lin:sg.lin,L1:SP.L1,L3:SP.L3,dwh:(sg.Pdw||0)>SP.dw,pcs:cs.pd,plp:rh.pd},dt,text=>rpsLog(s.rps,s.t,text));
+  const man=SRV.map((_,i)=>!!(u.srv&&u.srv[i])||ads.open&&ADSV.includes(i));
+  // SRVs: spring on pressure (with blowdown), or opened by hand or by ADS
+  const {open,wsrv,nsrv}=srvStep(s.spr,man,P);
   // main steam line: header pressure and the turbine and bypass flows at the start-of-step pressures
   // the SJAE's motive steam is tapped off the header (downstream of the MSIVs, upstream of the stop and
   // bypass valves): a third outlet of the header, so it has steam whenever the MSIVs are open
@@ -475,7 +481,7 @@ const step=(s:State,u:Command,dt:number)=>{
     exl,pel:lp.pe,psl:lp.ps,wsl,Tlp:lp.T,Ps:nw.Ps,Pcd:nw.Pcd,wp:nw.wp,wr:nw.wr,wcp:nw.wcp,xr:s.xr,cp,fp,fpt:s.fpt,npsh:nw.A,phi:nw.phi,cav:nw.cav,
     Tm,wdh,wd:nw.wd,wduh,wdul,wv,LH:s.Mhs/MHS,LL:s.Mls/MLS,aH,aL,xdh:s.xdh,xdl:s.xdl,hdp,hdvf:!!s.fail.hdv,
     wmu,wrj:nw.wrj,xmu:s.xmu,xrj:s.xrj,Mcst:s.Mcst,cst:s.Mcst/CSTM,Tcst:s.Tcst,crd,wcd,hv:!!hv,whva:vn.wa,whvs:vn.ws,wam,wba,
-    Qrp,Pfp,Pcp,Pdp,Pcrd,dTfp,dTcp,dTdp,dTcd,Thi:Tp,wfd,hfd,fsl,...coreR(k,rc),ic,hp,rh,cs,hu:hu.f,Qw,
+    Qrp,Pfp,Pcp,Pdp,Pcrd,dTfp,dTcp,dTdp,dTcd,Thi:Tp,wfd,hfd,fsl,...coreR(k,rc),ic,hp,rh,cs,hu:hu.f,Qw,ads,
     dw:{P:dws.P,Pw:dws.Pw,T:dws.T,Ts:dws.Ts,wv:dws.wv,wvs:dws.wvs,wvb:dws.wvb,wl:dws.wl,Q:dws.Q},wlb,wbs,wbk:sl.wbk};
 };
 // scram from heat q (W; default the last applied net heat, taken as core power; none if not positive);
@@ -507,6 +513,10 @@ const hpciSwitch=(s:State,k:SwKey,open:boolean)=>icSwitch(s.hp,k,open);
 const rhrSwitch=(s:State,k:RhKey,on:boolean)=>rhSwitch(s.rh,k,on);
 // the operator's core spray switches (cs.ts): k 'pmp' (pump) | 'pool' (suction) | 'inj' (injection)
 const csSwitch=(s:State,k:CsKey,on:boolean)=>csSw(s.cs,k,on);
+// the operator's ADS controls (ads.ts): the inhibit switch, and the reset (clears the seal-ins and restarts the
+// timers if the signals are still in); both logged
+const adsInhibitSw=(s:State,on:boolean)=>{if(s.ads.inh!==!!on)rpsLog(s.rps,s.t,on?'ADS inhibited':'ADS inhibit off');adsInhibit(s.ads,on)};
+const adsResetSw=(s:State)=>{adsReset(s.ads);rpsLog(s.rps,s.t,'ADS reset')};
 // the operator's scram button: logged with the protection's events
 const manualScram=(s:State,q?:number)=>{if(!s.scram)s.rps.log.push({t:s.t,text:'Manual scram'});scram(s,q)};
 // equipment failures (events): fail(s, 'hdv', true) fails the HP heater drain valve shut (its actuator
@@ -550,9 +560,10 @@ const settle=(s:State,cmd:(s:State,dt:number)=>Command,sec:number,dt=2)=>{const 
   recritical(s);s.t=0};
 // the condensate pump suction pressure the page reads for the shutoff-head message
 const PC=PCD;
-const API=24;
+const API=25;
 export type {State,Readings,InitOpts,Command,DwF,CsF,HeatupF};
 export {VDW,VWW,ZSUB,PDES,dwP,wwP,breakFlow,gSat,LOCA,loca,KBK,mslbFlow};
+export {ADSV,ADS_TI,ADS_TB,ADS_PCS,ADS_PLP,adsInhibitSw as adsInhibit,adsResetSw as adsReset};
 export {WIC,NRIC,rcicSwitch,WHP,hpciSwitch,WRH,PERM,SDP,UAX,WSW,rhrSwitch,WCS,csSwitch,TCL};
 const NHP=HPCI.NR;
 export {NHP};

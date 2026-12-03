@@ -148,4 +148,4 @@ const bpBlock=(r:Rps,Pc:number)=>!r.off&&Pc>SP.vacBP;
 // latched trips with their text, for the page
 const rpsActive=(r:Rps)=>TRIPS.filter(tr=>r.lat[tr.k]).map(tr=>({k:tr.k,g:tr.g,t:tr.t}));
 export type {Rps,Signals,Group,Trip};
-export {SP,MODES,TRIPS,GROUP,inHgVac,rpsInit,rpsCheck,rpsReset,rpsMode,bpBlock,rpsActive,groups};
+export {log as rpsLog,SP,MODES,TRIPS,GROUP,inHgVac,rpsInit,rpsCheck,rpsReset,rpsMode,bpBlock,rpsActive,groups};
