@@ -18,7 +18,7 @@
 import {sat,Tsat,clamp,hLiq,cpL,liqRho} from '../common.ts';
 import {V,H,A,Z,TAU,VDC,solve,derive,dcMass,vesselInit,RAIR,KHV,vent} from './vessel.ts';
 import {CST,UAS,UAL,TDW,steelStep,INCH,IZ,LV,toIn,fromIn,TAUF,RWMAX} from './vessel.ts';
-import {SP,MODES,TRIPS,GROUP,inHgVac,rpsInit,rpsCheck,rpsReset,rpsMode,bpBlock,rpsActive,groups} from './rps.ts';
+import {rpsLog,SP,MODES,TRIPS,GROUP,inHgVac,rpsInit,rpsCheck,rpsReset,rpsMode,bpBlock,rpsActive,groups} from './rps.ts';
 import {MPOOL,APOOL,TP0,TSW,TPMAX,PLIM,poolStep,poolLevel,VDW,VWW,ZSUB,PDES,dwInit,dwStep,dwP,wwP,breakFlow,gSat,steamBreak,LOCA} from './containment.ts';
 import type {Dw} from './containment.ts';
 import {QR,QRP,PR,TFR,WR,SRV,NV,PB,BD,subF,wSRV,srvStep} from './steam.ts';
@@ -292,7 +292,7 @@ const step=(s:State,u:Command,dt:number)=>{
   const cs=csStep(s.cs,u,P,s.pool.T,dt),wci=cs.wi,hci=wci>0?hLiq(cs.Th,P):0;
   // ADS (ads.ts): its logic on the start-of-step level and drywell pressure and this step's low-pressure pump
   // discharge pressures; it opens its SRVs on their pneumatic side, as the operator's switches do
-  const ads=s.rps.off?adsReadings(s.ads):adsStep(s.ads,{lin:sg.lin,L1:SP.L1,L3:SP.L3,dwh:(sg.Pdw||0)>SP.dw,pcs:cs.pd,plp:rh.pd},dt,text=>s.rps.log.push({t:s.t,text}));
+  const ads=s.rps.off?adsReadings(s.ads):adsStep(s.ads,{lin:sg.lin,L1:SP.L1,L3:SP.L3,dwh:(sg.Pdw||0)>SP.dw,pcs:cs.pd,plp:rh.pd},dt,text=>rpsLog(s.rps,s.t,text));
   const man=SRV.map((_,i)=>!!(u.srv&&u.srv[i])||ads.open&&ADSV.includes(i));
   // SRVs: spring on pressure (with blowdown), or opened by hand or by ADS
   const {open,wsrv,nsrv}=srvStep(s.spr,man,P);
@@ -515,8 +515,8 @@ const rhrSwitch=(s:State,k:RhKey,on:boolean)=>rhSwitch(s.rh,k,on);
 const csSwitch=(s:State,k:CsKey,on:boolean)=>csSw(s.cs,k,on);
 // the operator's ADS controls (ads.ts): the inhibit switch, and the reset (clears the seal-ins and restarts the
 // timers if the signals are still in); both logged
-const adsInhibitSw=(s:State,on:boolean)=>{if(s.ads.inh!==!!on)s.rps.log.push({t:s.t,text:on?'ADS inhibited':'ADS inhibit off'});adsInhibit(s.ads,on)};
-const adsResetSw=(s:State)=>{adsReset(s.ads);s.rps.log.push({t:s.t,text:'ADS reset'})};
+const adsInhibitSw=(s:State,on:boolean)=>{if(s.ads.inh!==!!on)rpsLog(s.rps,s.t,on?'ADS inhibited':'ADS inhibit off');adsInhibit(s.ads,on)};
+const adsResetSw=(s:State)=>{adsReset(s.ads);rpsLog(s.rps,s.t,'ADS reset')};
 // the operator's scram button: logged with the protection's events
 const manualScram=(s:State,q?:number)=>{if(!s.scram)s.rps.log.push({t:s.t,text:'Manual scram'});scram(s,q)};
 // equipment failures (events): fail(s, 'hdv', true) fails the HP heater drain valve shut (its actuator
