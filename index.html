@@ -111,7 +111,7 @@ input[type=range]:disabled{opacity:.45;cursor:not-allowed}
 .notes p,.notes li{font-size:15px;margin:0 0 8px;color:var(--mute);max-width:65ch}
 .notes ol,.notes ul{padding-left:20px;margin:0}
 code{font-size:14px;overflow-wrap:anywhere}
-footer.ver{padding-top:0;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+h1 .ver{font-size:13px;font-weight:500;letter-spacing:0;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:.6em;margin-left:4px}
 a.nav{color:var(--ink);font-weight:500;white-space:nowrap}
 @media(max-width:1100px){.main{grid-template-columns:minmax(0,1fr);grid-template-areas:"gauges" "vessel" "controls" "lower";grid-template-rows:none}.controls{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}.grp{border:0;padding:0}.lower{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lower .stats{grid-column:1/-1}}
 @media(max-width:760px){.gauges{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -216,7 +216,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <body>
 <header class="band"><div class="wrap">
   <div>
-    <h1>BWR reactor vessel simulator</h1>
+    <h1>BWR reactor vessel simulator <small class="ver"><span id="ver">not loaded</span></small></h1>
     <p>A boiling-water reactor with its steam line, turbine and generator, condenser and feed train, a core with axial kinetics and reactor protection. <a class="nav" href="pwr.html">PWR pressuriser simulator</a></p>
   </div>
   <div class="bar">
@@ -448,8 +448,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
       </ul></div>
   </div>
 </section>
-
-<footer class="band wrap ver">Version <span id="ver">not loaded</span></footer>
 
 <script>
 // The model is ES modules, so a failed import (opened from file://, a missing or stale file) stops the
@@ -1785,7 +1783,7 @@ readCtl();$('scHot').click();
 const ro=new ResizeObserver(()=>drawRec());ro.observe(rec);
 $('win').addEventListener('change',drawRec);
 requestAnimationFrame(frame);
-$('ver').textContent=VERSION;
+$('ver').textContent='v'+VERSION;
 // info tooltips: shown as fixed boxes placed by the icon and kept inside the viewport (the control
 // columns would otherwise clip them or spill them into the next column)
 for(const ic of document.querySelectorAll('.info')){const tb=ic.querySelector('.tipbox');if(!tb)continue;
