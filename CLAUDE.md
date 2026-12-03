@@ -17,7 +17,7 @@ Pages are at the repo root; the TypeScript sources are under `src/`, tests under
 | `index.html` | BWR page (the main page): reactor vessel with core kinetics and recirculation, main steam line (MSIVs, stop, control and bypass valves), safety/relief valves, suppression pool, HP and LP turbines and generator with its grid breaker, condenser with circulating water and air removal, condensate and feed train (hotwell, condensate pump, polisher, LP heater, feed pump, HP heater, heater drains, storage tank, feed valve and startup feed valve), reactor protection with an event log. The mimic draws the whole plant on five tabbed displays (overview, reactor, turbine, condensate and feed, ECCS and containment) joined by off-page connector tags: modelled parts solid, layout-only parts dashed grey (docs/bwr.md, "Plant layout"; docs/mimic-controls.md, "Displays"). The mimic spans the full width with the controls in three columns under it; the canvas is at least 1180 px wide, scrolling sideways on small screens (no phone layout; phones use landscape). Module page script importing `./src/common.ts`, `./src/bwr/sim.ts`, `./src/bwr/control.ts`, `./src/version.ts`. Same stylesheet as `pwr.html` (copied; keep the two in step) plus a few BWR rules at its end. |
 | `pwr.html` | PWR page. Presentation: CSS, markup, UI wiring, renderers. Its page script is a `<script type="module">` importing `./src/common.ts`, `./src/pwr/sim.ts`, `./src/pwr/control.ts`, `./src/version.ts`; nothing else external except Google Fonts. Needs `npm run serve` (or the build), not `file://`. |
 | `src/common.ts` | What both plants and controllers need: steam tables, liquid properties (`kap`, `liqRho`, `hLiq`, `cpL`, `Tuf`, `inv`), `clamp`, PWR actuator limits `LIM`. ES module, no imports. |
-| `src/version.ts` | `VERSION` ('0.1.x'), shown in the footer of both pages so the owner can tell whether the browser has the latest. ES module, no imports. |
+| `src/version.ts` | `VERSION` ('0.1.x'), shown next to the title of both pages so the owner can tell whether the browser has the latest. ES module, no imports. |
 | `src/pwr/sim.ts` | PWR plant: pure physics, no DOM, no automatic control. Imports `../common.ts`. |
 | `src/pwr/control.ts` | PWR automatic control: demands and the final command for the plant. Imports `../common.ts`, not `sim.ts` (only its types, with `import type`). |
 | `src/bwr/sim.ts` | BWR plant: pure physics. Composes the per-system modules below and re-exports what the page and tests use. See docs/bwr.md, "Code layout". |
@@ -33,7 +33,7 @@ Pages are at the repo root; the TypeScript sources are under `src/`, tests under
 | `docs/mimic-controls.md` | BWR mimic faceplates and symbols: short spec and the link to the approved design canvas. |
 | `docs/roadmap.md` | BWR roadmap: what is done (one line each) and the steps left, with the owner's decisions. |
 | `docs/backlog.md` | Ideas for next iterations, roughly prioritised. |
-| `tools/build.mjs` | `npm run build`: packs each page into one self-contained file in `dist/` (git-ignored): esbuild bundles the page's module script with everything it imports into one inline script, and the Geist font (npm `@fontsource-variable/geist`, latin + latin-ext) is inlined as base64 woff2 in place of the Google Fonts links. The footer gets ` · build <sha>`. Fails if a page still references any file or host. The built pages open from `file://`. Dev dependencies: `esbuild`, `@fontsource-variable/geist` (`npm ci`). |
+| `tools/build.mjs` | `npm run build`: packs each page into one self-contained file in `dist/` (git-ignored): esbuild bundles the page's module script with everything it imports into one inline script, and the Geist font (npm `@fontsource-variable/geist`, latin + latin-ext) is inlined as base64 woff2 in place of the Google Fonts links. The version label gets ` · build <sha>`. Fails if a page still references any file or host. The built pages open from `file://`. Dev dependencies: `esbuild`, `@fontsource-variable/geist` (`npm ci`). |
 | `tools/screenshot.mjs` | Playwright (Node): renders both pages at 3 widths × light/dark (`--page` for one), fails on JS errors or horizontal overflow. Serves the repo itself over http. `--dist` renders the built pages instead and also opens each from `file://` offline, checking that the script finished and the inlined font loaded. |
 | `wrangler.jsonc` | Cloudflare Workers config: static assets from `dist/`, no Worker script. Dev dependency `wrangler` (pinned). |
 | `tools/serve.mjs` | Static server for `npm run serve` (port 8000, or `node tools/serve.mjs <port>`); serves `.ts` as JavaScript with the types stripped (esbuild); also exports `serve(port)`. |
@@ -231,7 +231,7 @@ live version; don't republish there.
 
 **Version:** every change you push bumps the last number of `VERSION` in `src/version.ts` by one (0.1.0 →
 0.1.1 → …), once per push, whatever files changed. Keep `version` in package.json equal to it. Mention the new version in your reply. The owner
-uses the footer to check that the browser isn't showing a cached copy.
+uses the version next to the title to check that the browser isn't showing a cached copy.
 
 **When you finish a task that changed a page or any of the scripts, commit and push it, then end your reply with
 the Cloudflare preview URL for the branch you pushed** (as Cloudflare posts it on the PR).
